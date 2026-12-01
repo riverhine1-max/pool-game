@@ -432,10 +432,11 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.play('tick');
     this.cuesFrom = { fromScreen, fromView };
-    on(fromScreen, false);
+    on(fromScreen, false);                          // the menu controls fade out as the camera starts to move
     buildSwatches();
-    await cam.go('cues', 1.1);                      // the camera glides down to the cue lying on the felt
-    on('cues-screen', true);
+    const move = cam.go('cues', 1.1);               // the same table, a closer angle: the cue and both balls stay put
+    await sleep(900); on('cues-screen', true);      // the collection controls fade in as the camera settles
+    await move;
     this.busy = false;
   },
   async closeCues() {
@@ -443,9 +444,10 @@ const flow = {
     audio.play('tick');
     const { fromScreen, fromView } = this.cuesFrom;
     on('cues-screen', false);
-    await cam.go(fromView, 1.1);                    // and back to where it was opened from
-    if (fromView === 'select') positionBoardUI();
-    on(fromScreen, true);
+    if (world) world.displayCue.setFinish(progress.lookFor(progress.cue));      // the table shows the equipped cue again
+    const move = cam.go(fromView, 1.1);             // the camera moves back across the same table to the exact framing it left
+    await sleep(900); if (fromView === 'select') positionBoardUI(); on(fromScreen, true);
+    await move;
     this.busy = false;
   },
 };

@@ -63,9 +63,9 @@ export const VIEWS = {
     light: { key: 2.6, fill: 0.5, kp: [-1.7, 1.2, 0.5], kt: [0, 0.8, -1.6] },
   },
   cues: {
-    // butt (brass cap) lower-right, shaft running away to the upper-left, as in the reference
-    pos: [0.40, 0.17, 0.66], target: [-0.20, 0.0, 0.05], fov: 38,
-    focus: 0.45, aperture: 0.0022, maxblur: 0.013,
+    // the same table from a higher angle further along the rail: the 1 and 9, the cue and the room, all in view
+    pos: [-1.70, 0.35, 0.30], target: [-0.80, 0.0, -0.30], fov: 46,
+    focus: 1.05, aperture: 0.0012, maxblur: 0.008,
     light: MENU_LIGHT,
   },
   results: {
@@ -79,8 +79,8 @@ export const VIEWS = {
     menuOne: [-0.98, 0.0486, -0.34], menuOneRot: [0, 0.1, -0.45],
     menuNine: [-0.80, 0.0486, -0.20], menuNineRot: [0, 0.05, -0.5],
     board: [0, 0.8, -1.62],
-    cueTip: [-1.07, 0.0155, -0.08], cueDir: [0.964, 0.0, 0.268],
-    menuCueTip: [-0.55, 0.0155, -0.1], menuCueDir: [-0.9, 0.0, 0.43],     // where the same cue rests in the menu shot
+    // the one cue lies on the menu table beside the 1 and 9; the collection camera simply moves in on it
+    cueTip: [0.0, 0.0155, -0.3], cueDir: [-0.85, 0.0, 0.52],
     resultBallScale: 1.45,
     resultBall: [1.235, 0.058, 0.640], resultBallRot: [0.2, 0.5, 0.1], resultBallFace: [-0.3, 0.35, -0.9],
     resultCueTip: [0.85, 0.0155, 0.28], resultCueDir: [1, 0, 0.12],

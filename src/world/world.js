@@ -203,7 +203,7 @@ export class World {
     this.board.position.set(...P.board);
     this.loadBall.scale.setScalar(P.loadBallScale); this.loadBall.position.set(...P.loadBall); this.loadBall.quaternion.setFromEuler(new THREE.Euler(0.1, 0.18, 0.04, 'YXZ'));
     this.loadLamp.position.set(...P.loadLamp);
-    this.setCuePose(this._cuePose || 0);
+    this._placeCue();
     this.resultBalls.eight.scale.setScalar(P.resultBallScale || 1); this.resultBalls.nine.scale.setScalar(P.resultBallScale || 1);
     const flip = this.resultsFlip ? -1 : 1;                 // 180 degrees about Y
     const rot = (a) => [a[0] * flip, a[1], a[2] * flip];
@@ -217,13 +217,10 @@ export class World {
     rc.position.set(...rot(P.resultCueTip)); rc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(rot(P.resultCueDir)).normalize());
   }
 
-  /** 0 = resting in the menu shot, 1 = lying in the collection shot. The same cue slides between the two as the camera moves. */
-  setCuePose(t) {
+  /** The display cue lies on the table at one fixed pose for the menu, the names screen, the career screen and the collection. Only the camera moves. */
+  _placeCue() {
     const P = VIEWS.props, c = this.displayCue.group;
-    this._cuePose = t;
-    const tip = new THREE.Vector3(...P.menuCueTip).lerp(V3(P.cueTip), t);
-    const dir = new THREE.Vector3(...P.menuCueDir).lerp(V3(P.cueDir), t).normalize();
-    c.position.copy(tip); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    c.position.set(...P.cueTip); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(P.cueDir).normalize());
   }
 
   /** Equip a cue: used in play and in the results shot (the collection screen previews separately). */
@@ -351,7 +348,7 @@ export class World {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
     this.balls.group.visible = has('gameplay', 'entrance', 'card');
     this.cue.group.visible = has('gameplay') && !!this._cueWanted;
-    this.menuBalls.one.visible = this.menuBalls.nine.visible = has('menu', 'menuStart', 'players', 'career');
+    this.menuBalls.one.visible = this.menuBalls.nine.visible = has('menu', 'menuStart', 'players', 'career', 'cues');
     this.loadBall.visible = this.loadLamp.visible = has('loading');
     this.pickerProps.visible = has('picker');
     this.displayCue.group.visible = has('cues', 'menu', 'menuStart', 'players', 'career');
@@ -367,7 +364,6 @@ export class World {
     for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity; });
     this.room.dress.visible = name !== 'gameplay';
     this.state = { view: name, cur: this._viewState(name), anim: null };
-    this.setCuePose(name === 'cues' ? 1 : 0);
     this._stage(name);
     this._applyLights(this._lightFor(name));
     this._applyCamera(this.state.cur);
@@ -411,7 +407,6 @@ export class World {
     const k = Math.min(1, an.t / an.d), e = ease(k);
     const { a, b } = an;
     if (an.orbit) { this._orbit(an, e, k); return; }
-    if (an.to === 'cues') this.setCuePose(e); else if (an.from === 'cues') this.setCuePose(1 - e);
     const cur = {
       pos: a.pos.clone().lerp(b.pos, e), target: a.target.clone().lerp(b.target, e),
       fov: THREE.MathUtils.lerp(a.fov, b.fov, e), up: a.up.clone().lerp(b.up, e * e).normalize(),
