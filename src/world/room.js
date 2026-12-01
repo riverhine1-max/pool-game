@@ -6,11 +6,12 @@ import * as THREE from 'three';
 import { FLOOR_Y } from './dims.js';
 import { woodTexture, tuftedLeather, photoTexture, clothTextures, bokehSprite, cueTexture, CUE_FINISHES } from './textures.js';
 import { Cue3D } from './balls3d.js';
+import { venueArtTexture, ART_W, ART_H } from './venueArt.js';
 
 const mat = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
 const BRASS = () => new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.26 });
 
-function canvasTex(w, h, draw, { repeat = null } = {}) {
+export function canvasTex(w, h, draw, { repeat = null } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -33,14 +34,12 @@ export function buildLamp({ radius = 0.26, height = 0.2, drop = 1.0, intensity =
   bulb.position.y = 0.05;
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, drop, 8), mat(0x15110d, 0.7));
   cord.position.y = height + drop / 2;
-  const light = new THREE.PointLight(0xffc88a, intensity, 7, 1.6);
-  light.position.y = -0.04;
-  g.add(dome, inner, bulb, cord, light);
-  g.userData.light = light; g.userData.glow = [inner, bulb];
+  g.add(dome, inner, bulb, cord);
+  g.userData.glow = [inner, bulb];
   return g;
 }
 
-function buildPicture(w, h, kind) {
+export function buildPicture(w, h, kind) {
   const g = new THREE.Group();
   const frame = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.035), new THREE.MeshStandardMaterial({ color: 0x7a5a2c, metalness: 0.7, roughness: 0.38 }));
   const mat1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, h * 0.9, 0.04), mat(0xcfc7b4, 0.9));
@@ -50,7 +49,7 @@ function buildPicture(w, h, kind) {
   return g;
 }
 
-function buildPlant(scale = 1) {
+export function buildPlant(scale = 1) {
   const g = new THREE.Group();
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.38, 28), new THREE.MeshStandardMaterial({ color: 0xb89240, metalness: 1, roughness: 0.38 }));
   pot.position.y = 0.19; g.add(pot);
@@ -66,7 +65,7 @@ function buildPlant(scale = 1) {
   return g;
 }
 
-function buildSofa() {
+export function buildSofa() {
   const g = new THREE.Group();
   const leather = new THREE.MeshPhysicalMaterial({ map: tuftedLeather({ base: '#3d180d' }), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.3, 0.86), leather); seat.position.y = 0.34;
@@ -82,7 +81,7 @@ function buildSofa() {
   return g;
 }
 
-function buildSideTable() {
+export function buildSideTable() {
   const g = new THREE.Group();
   const b = BRASS();
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 40), b); top.position.y = 0.62;
@@ -99,7 +98,7 @@ function buildSideTable() {
   return g;
 }
 
-function buildCueRack(count = 6) {
+export function buildCueRack(count = 6) {
   const g = new THREE.Group();
   const b = BRASS();
   for (const y of [0.62, 1.25]) {
@@ -167,17 +166,20 @@ export function buildRoom() {
   // --- floor
   const floorTex = woodTexture({ w: 1024, h: 1024, base: '#150a05', dark: '#060201', light: '#2a150a', seed: 51, repeat: [6, 6] });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.45, metalness: 0.05, color: 0x55484a }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(1, FLOOR_Y, 0); floor.receiveShadow = true; g.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(1, FLOOR_Y, 0); floor.receiveShadow = true;
+  const floorBase = new THREE.Group(); floorBase.add(floor); g.add(floorBase);
   // a rug under the table
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.2), new THREE.MeshStandardMaterial({ map: canvasTex(512, 384, (c, w, h) => { c.fillStyle = '#120a05'; c.fillRect(0, 0, w, h); c.strokeStyle = '#4a3416'; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28); c.strokeStyle = '#33210c'; c.lineWidth = 3; c.strokeRect(30, 30, w - 60, h - 60);  }), roughness: 1 }));
-  rug.rotation.x = -Math.PI / 2; rug.position.set(0, FLOOR_Y + 0.004, 0); rug.receiveShadow = true; g.add(rug);
+  rug.rotation.x = -Math.PI / 2; rug.position.set(0, FLOOR_Y + 0.004, 0); rug.receiveShadow = true; floorBase.add(rug);
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(ART_W, ART_H), new THREE.MeshBasicMaterial({ map: venueArtTexture('walnut'), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  art.rotation.x = -Math.PI / 2; art.position.set(0, FLOOR_Y + 0.012, 0); art.visible = false; art.renderOrder = -1; g.add(art);
 
   // --- walls
   const panelTex = (base) => canvasTex(512, 512, (c, w, h) => {
     c.fillStyle = base; c.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 64) { const gr = c.createLinearGradient(x, 0, x + 64, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.05)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.02)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = gr; c.fillRect(x, 0, 64, h); }
   }, { repeat: [6, 2] });
-  const wallMat = new THREE.MeshStandardMaterial({ map: panelTex('#0c2f2b'), roughness: 0.75 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: panelTex('#2a1409'), roughness: 0.75 });
   const north = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); north.position.set(1, 1.2, -2.7); dress.add(north);
   const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), wallMat); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); dress.add(west);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); dress.add(south);
@@ -222,5 +224,5 @@ export function buildRoom() {
   const sprite = new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 });
   for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sprite); s.position.set(6 + Math.random() * 2, -0.3 + Math.random() * 2.2, -4 + Math.random() * 6); s.scale.setScalar(0.05 + Math.random() * 0.1); dress.add(s); }
 
-  return { group: g, dress, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
+  return { group: g, dress, floorBase, art, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
 }

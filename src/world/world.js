@@ -10,7 +10,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TABLE } from '../physics/table.js';
 import { R } from '../physics/constants.js';
 import { buildTable } from './table3d.js';
-import { buildRoom, buildSignBoard } from './room.js';
+import { buildRoom, buildSignBoard, buildLamp } from './room.js';
+import { buildVenue, applyTableTheme } from './venues.js';
+import { arenaById, ARENAS } from './arenas.js';
+import { newRack, mulberry32 } from '../rules/rack.js';
 import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
 import { ballTexture } from './textures.js';
 import { VIEWS } from './views.js';
@@ -40,7 +43,7 @@ export class World {
   constructor() {
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.lowFx = new URLSearchParams(location.search).get('fx') === 'low';
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = !this.lowFx;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -52,7 +55,9 @@ export class World {
     this._environment();
     this._lights();
 
-    this.room = buildRoom(); this.scene.add(this.room.group);
+    this.venues = { walnut: buildRoom() };
+    this.scene.add(this.venues.walnut.group);
+    this.room = this.venues.walnut; this.arena = arenaById('walnut');
     this.table = buildTable(); this.scene.add(this.table);
     this.balls = new Balls3D(); this.scene.add(this.balls.group);
     this.cue = new Cue3D('maple'); this.scene.add(this.cue.group); this.cue.group.visible = false;
@@ -72,12 +77,56 @@ export class World {
     this.dofOn = true;
   }
 
+  /** Build a venue the first time it is needed (they are all built while the loading screen shows). */
+  ensureVenue(id) {
+    if (!this.venues[id]) { const v = buildVenue(id); v.group.visible = false; this.venues[id] = v; this.scene.add(v.group); }
+    return this.venues[id];
+  }
+
+  /** Move the game into one of the four rooms: its table skin, its walls, its floor painting. */
+  setArena(id) {
+    const arena = arenaById(id); const v = this.ensureVenue(arena.id);
+    for (const [k, venue] of Object.entries(this.venues)) venue.group.visible = k === arena.id;
+    this.room = v; this.arena = arena;
+    applyTableTheme(this.table, arena);
+    this.lightPresets.room.color = this.lightPresets.gameplay.color = arena.keyColor;
+    this.state && this._stage(this.state.view);
+    this._syncFloor();
+  }
+
+  /** Render each arena's entrance shot once, as card art for the Choose Difficulty screen. */
+  snapshotArenas(w = 420, h = 600) {
+    const out = {}, keep = { arena: this.arena.id, view: this.state.view, w: this.width, h: this.height, dpr: this._baseDpr };
+    const keepAnim = this.state.anim; this.state.anim = null;
+    const rack = newRack(TABLE, mulberry32(11)); rack.cue.x = TABLE.L * 0.25; rack.cue.y = TABLE.W * 0.46;
+    for (const a of ARENAS) {
+      this.setArena(a.id); this.cut('card'); this.setSize(w, h, 1);
+      this.balls.sync(rack, {}); this.balls.group.visible = true; this.room.dress.visible = true;
+      this.render();
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(this.canvas, 0, 0, w, h);
+      out[a.id] = c.toDataURL('image/jpeg', 0.9);
+    }
+    this.setArena(keep.arena); this.cut(keep.view); this.state.anim = keepAnim;
+    if (keep.w) this.setSize(keep.w, keep.h, keep.dpr);
+    return out;
+  }
+
+  /** Cinematic views show the real floor; the overhead shows the painted strip (faded in on landing). */
+  _syncFloor(artOpacity) {
+    const v = this.room; if (!v) return;
+    const gp = this.state && this.state.view === 'gameplay';
+    const op = artOpacity != null ? artOpacity : (gp && !this.state.anim ? 1 : 0);
+    v.art.visible = op > 0.001; v.art.material.opacity = op;
+    v.floorBase.visible = op < 0.999;
+  }
+
   /** Compile every shader up front so no view hitches the first time it is shown. */
   warmUp() {
     const was = [];
     this.scene.traverse((o) => { if (o.visible === false) { was.push(o); o.visible = true; } });
     try { this.renderer.compile(this.scene, this.persp); } catch (e) { /* ignore */ }
     for (const o of was) o.visible = false;
+    this._stage(this.state.view);
   }
 
   // -------------------------------------------------------------------------------- quality
@@ -138,6 +187,9 @@ export class World {
     this.displayCue = new Cue3D('maple');
     this.resultCue = new Cue3D('maple');
     this.props.add(this.menuBalls.one, this.menuBalls.nine, this.resultBalls.eight, this.resultBalls.nine, this.displayCue.group, this.resultCue.group);
+    this.loadBall = ball(8); this.loadBall.visible = false; this.props.add(this.loadBall);
+    this.loadLamp = buildLamp({ radius: 0.25, height: 0.2, drop: 2.7, glow: 1.0 }); this.loadLamp.visible = false; this.props.add(this.loadLamp);
+    this.loadLamp.userData.glow[0].material.color.setRGB(1.0, 0.66, 0.26);       // a warm amber glow inside the shade
     this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
     this._placeProps();
   }
@@ -148,6 +200,8 @@ export class World {
     this.menuBalls.one.position.set(...P.menuOne); this.menuBalls.one.quaternion.setFromEuler(new THREE.Euler(...P.menuOneRot));
     this.menuBalls.nine.position.set(...P.menuNine); this.menuBalls.nine.quaternion.setFromEuler(new THREE.Euler(...P.menuNineRot));
     this.board.position.set(...P.board);
+    this.loadBall.scale.setScalar(P.loadBallScale); this.loadBall.position.set(...P.loadBall); this.loadBall.quaternion.setFromEuler(new THREE.Euler(0.1, 0.18, 0.04, 'YXZ'));
+    this.loadLamp.position.set(...P.loadLamp);
     const c = this.displayCue.group;
     c.position.set(...P.cueTip); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(P.cueDir).normalize());
     this.resultBalls.eight.scale.setScalar(P.resultBallScale || 1); this.resultBalls.nine.scale.setScalar(P.resultBallScale || 1);
@@ -278,9 +332,10 @@ export class World {
 
   _stage(name) {
     const gp = name === 'gameplay';
-    this.balls.group.visible = gp;
+    this.balls.group.visible = gp || name === 'entrance' || name === 'card';
     this.cue.group.visible = gp && this._cueWanted;
-    this.menuBalls.one.visible = this.menuBalls.nine.visible = name === 'menu';
+    this.menuBalls.one.visible = this.menuBalls.nine.visible = name === 'menu' || name === 'menuStart';
+    this.loadBall.visible = this.loadLamp.visible = name === 'loading';
     this.displayCue.group.visible = name === 'cues';
     this.resultBalls.eight.visible = name === 'results' && this.resultKind !== 9;
     this.resultBalls.nine.visible = name === 'results' && this.resultKind === 9;
@@ -295,6 +350,7 @@ export class World {
     this._stage(name);
     this._applyLights(this._lightFor(name));
     this._applyCamera(this.state.cur);
+    this._syncFloor();
   }
 
   /**
@@ -330,6 +386,8 @@ export class World {
     };
     if (a.ortho) { cur.fov = THREE.MathUtils.lerp(a.fov, b.fov, e); }
     this.state.cur = cur;
+    // the painted floor comes in over the last quarter of the move into the overhead (and leaves at the start of a move out)
+    this._syncFloor(b.ortho ? Math.max(0, (k - 0.7) / 0.3) : (a.ortho ? Math.max(0, 1 - k / 0.3) : 0));
     const la = an.la, lb = an.lb;
     this._applyLights({ key: la.key + (lb.key - la.key) * e, fill: la.fill + (lb.fill - la.fill) * e, hemi: la.hemi + (lb.hemi - la.hemi) * e, env: la.env + (lb.env - la.env) * e, color: lb.color, kp: lb.kp, kt: lb.kt });
     this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov; this.persp.lookAt(cur.target);
@@ -342,6 +400,7 @@ export class World {
       this._stage(this.state.view);
       this.room.dress.visible = this.state.view !== 'gameplay';
       this._applyCamera(b);                       // hand over (to the ortho camera when the view is overhead)
+      this._syncFloor();
       done();
     }
   }
@@ -354,7 +413,11 @@ export class World {
 
   render() {
     this.camera.updateMatrixWorld();
-    if (this.lowFx || !this.composer) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.render(this.scene, this.camera); return; }
+    // The overhead gameplay view has no depth of field or bloom, so it skips the post-processing chain
+    // entirely: one forward pass straight to the screen with hardware antialiasing. Only the cinematic
+    // views pay for the HDR targets and passes.
+    const direct = this.lowFx || !this.composer || (this.state.view === 'gameplay' && !this.state.anim);
+    if (direct) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.render(this.scene, this.camera); return; }
     this.composer.render();
   }
 

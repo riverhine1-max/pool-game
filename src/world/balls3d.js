@@ -45,14 +45,37 @@ export class Balls3D {
       }
     }
     for (const a of pocketAnims) {
-      const k = Math.min(1, (time - a.t0) / a.dur);
-      if (k >= 1) continue;
-      const m = this.meshes[a.ball.id];
-      const ease = k * k, p = TABLE.pockets[a.pocket];
+      const t = time - a.t0;
+      if (t >= a.dur) continue;
+      const m = this.meshes[a.ball.id], pk = TABLE.pockets[a.pocket];
+      // The ball keeps the velocity it had at the lip, is pulled toward the middle of the cup, and
+      // drops under gravity once it is over the hole: it rolls in and falls, it is not dragged.
+      let vx = a.vx || 0, vy = a.vy || 0;
+      const sp = Math.hypot(vx, vy);
+      const tx = pk.x - a.x, ty = pk.y - a.y, td = Math.hypot(tx, ty) || 1;
+      if (sp < 0.7) { const k = sp > 1e-3 ? 0.7 / sp : 0; vx = sp > 1e-3 ? vx * k : (tx / td) * 0.7; vy = sp > 1e-3 ? vy * k : (ty / td) * 0.7; }
+      let x = a.x, y = a.y;
+      const h = 1 / 120;
+      for (let u = 0; u < t; u += h) {
+        const dt = Math.min(h, t - u);
+        const dx = pk.x - x, dy = pk.y - y, d = Math.hypot(dx, dy) || 1;
+        const pull = 14;                                    // the cup funnels the ball in
+        vx += (dx / d) * pull * dt; vy += (dy / d) * pull * dt;
+        const damp = Math.exp(-3 * dt); vx *= damp; vy *= damp;
+        if (d < 0.01) { vx *= 0.2; vy *= 0.2; }             // hits the back of the cup and stops
+        x += vx * dt; y += vy * dt;
+      }
+      const fall = Math.max(0, t - 0.03);
+      const z = R - 0.5 * 9.81 * fall * fall;
+      const k = Math.min(1, t / a.dur);
       m.visible = true;
-      m.position.copy(planToThree(a.x + (p.x - a.x) * ease, a.y + (p.y - a.y) * ease, R - ease * 0.11));
+      m.position.copy(planToThree(x, y, z));
       q.set(a.ball.qx, a.ball.qz, -a.ball.qy, a.ball.qw); m.quaternion.copy(q);
+      m.scale.setScalar(1 - 0.14 * k);
+      m.material.color.setScalar(1 - 0.85 * k * k);         // down into the dark
+      (this._dark || (this._dark = new Set())).add(m);
     }
+    if (this._dark && this._dark.size) for (const m of this._dark) if (!pocketAnims.some((a) => this.meshes[a.ball.id] === m && time - a.t0 < a.dur)) { m.material.color.setScalar(1); this._dark.delete(m); }
     if (ghost) {
       this.ghost.visible = true;
       this.ghost.position.copy(planToThree(ghost.x, ghost.y, R));

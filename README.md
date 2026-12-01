@@ -10,23 +10,39 @@ npm test             # physics, rules (8-ball, 9-ball, practice) and AI tests, N
 npm run build        # dist/rail-club.html: one file (JS, CSS, fonts, AI worker inlined), opens from disk
 ```
 
-## The room and the cameras
+## Screens and the cameras
 
-One persistent room (walnut table with real pocket cut-outs, brass lips and diamonds, napped cloth, leather
-chesterfield, brass lamps, cue rack, a second table in the distance). Five named cameras live in
-`src/world/views.js`:
+Startup shows a **loading shot** (a low camera behind the 8-ball, the brass lamp over the far rail) rendered from the
+real room while everything else is built: all four venues, their card art and the shaders. Its three brass dots are a
+CSS animation (a seamless 1.2 s loop that keeps moving while the main thread is busy). When the game is ready the
+loading shot crossfades to the **main menu**: the camera eases a few inches along the walnut rail and settles into the
+reference framing, the wordmark fades in, then Play, Two Players, Practice, Settings; a brass underline glides to the
+focused item and a little dust drifts under the lamp.
+
+Flow: **Play** (vs computer) → game select (8-ball / 9-ball) → **Choose Difficulty** → low-angle arena entrance →
+straight-overhead play → results. **Two Players** asks for both names, then goes to game select and **Choose Arena**.
+**Practice** goes straight from the menu to the overhead table.
+
+Each difficulty is a venue (`src/world/arenas.js`): Club Rookie in the Walnut Room (teal cloth, walnut rails, brass),
+League Regular in the Break Room (brick, ebony rails, nickel), Pro Challenger in the Pro Hall (royal blue, black rails,
+chrome, a light frame and blue-lit tiers), World Champ in the Championship Arena (stands, banner, trophy, ring of
+spotlights, gold). The cards are real renders of each room's entrance shot. The overhead view shows a painted floor
+plan of the venue around the table (`src/world/venueArt.js`) that fades in as the camera lands.
 
 | View | Camera | Notes |
 |---|---|---|
-| `menu` | low, beside the near rail, balls 1 and 9 large | shallow depth of field |
+| `loading` | low behind the 8-ball | held still; drawn before anything else is built |
+| `menu` / `menuStart` | low, beside the near rail, balls 1 and 9 large | shallow depth of field; `menuStart` is a few inches along the rail |
 | `select` | square-on to the wooden sign board | the board's HTML controls are projected onto the 3D board |
+| `entrance` | low, over the rack, per arena | held still for a beat, then the dolly-zoom to the overhead |
 | `cues` | close, the cue lying diagonally across the felt | camera stays still while you change finishes |
-| `gameplay` | **orthographic overhead** | still for the whole match; the room is not even drawn |
+| `gameplay` | **orthographic overhead** | still for the whole match; the room is not drawn, post-processing is skipped |
 | `results` | low, beside the winning pocket | the 8 or the 9 at the pocket lip |
 
-Moves are eased (about 0.8 s into the board, 1.1 s into the overhead view). Moving into gameplay is a dolly-zoom:
-the lens narrows while the camera rises, so the perspective frame converges on the orthographic one and the
-hand-over has no jump. `prefers-reduced-motion` makes every move a short fade.
+Moves are eased and timed on the wall clock, so a 0.8 s move takes 0.8 s at any frame rate. Moving into gameplay is a
+dolly-zoom: the lens narrows while the camera rises, so the perspective frame converges on the orthographic one and the
+hand-over has no jump. Camera moves always animate unless you pick **Camera moves: follow my system** in Settings and
+your system asks for reduced motion (then every move is a short dip to black).
 
 ## Playing
 
@@ -42,9 +58,8 @@ hand-over has no jump. `prefers-reduced-motion` makes every move a short fade.
 | Call the 8-ball pocket | click a pocket (otherwise it picks the one you aim at) | |
 | Pause | `Esc` or the menu button | |
 
-Modes: **8-ball**, **9-ball**, **Practice** (free table). Matches are race-to-N (default 3). Settings hold both
-player names, opponent level, race length, aim guide, sound, graphics, **Pool Pool** and **Wavepool**
-(a water table with ripples and drag, and a wave machine that pushes moving balls), and the cue collection.
+Modes: **8-ball**, **9-ball**, **Practice** (free table). Matches are race-to-N (default 3). Settings hold your name, race length, aim guide, sound, graphics, camera moves, **Pool Pool** and **Wavepool**
+(a water table with ripples and drag, and a wave machine that pushes moving balls), and the cue collection. The computer gets a fresh random name each match; Two Players asks for both names.
 
 Rules are WPA-style. 8-ball: open table, groups from the first legal pocket, called pocket for the 8, spotted 8 on
 the break. 9-ball: lowest ball first, the 9 wins on any legal shot, a 9 pocketed on a foul is spotted.

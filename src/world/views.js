@@ -11,6 +11,30 @@ export const VIEWS = {
     focus: 0.55, aperture: 0.0026, maxblur: 0.013,
     light: { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] },
   },
+  // the loading shot: a low camera behind the 8-ball, looking down the cloth toward the lamp
+  loading: {
+    pos: [-0.78, 0.125, 0.0], target: [0.5, 0.105, 0.0], fov: 40,
+    focus: 0.78, aperture: 0.0032, maxblur: 0.012,
+    light: { key: 5.0, fill: 0.7, hemi: 0.3, env: 0.3, kp: [0.15, 1.3, 0.75], kt: [0.1, 0, 0.0] },
+  },
+  // the settling move at the start: a few inches further along the walnut rail
+  menuStart: {
+    pos: [-1.60, 0.205, -0.30], target: [-0.9, 0.10, -0.5], fov: 48,
+    focus: 0.55, aperture: 0.0026, maxblur: 0.013,
+    light: { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] },
+  },
+  // the low-angle entrance used for every arena, from the head of the table over the rack
+  entrance: {
+    pos: [-1.55, 0.42, 0.98], target: [0.75, 0.06, -0.85], fov: 42,
+    focus: 2.6, aperture: 0.0009, maxblur: 0.006,
+    light: { key: 3.0, fill: 1.3, hemi: 0.95, env: 0.55, kp: [-0.9, 1.5, 0.1], kt: [0.3, 0, -0.2] },
+  },
+  // the portrait framing used for the arena cards on the Choose Difficulty screen (same angle, wider lens)
+  card: {
+    pos: [-1.55, 0.40, 0.98], target: [0.9, 0.05, -0.9], fov: 60,
+    focus: 2.6, aperture: 0.0008, maxblur: 0.005,
+    light: { key: 3.0, fill: 1.3, hemi: 0.95, env: 0.55, kp: [-0.9, 1.5, 0.1], kt: [0.3, 0, -0.2] },
+  },
   select: {
     // the board is 70% of the frame wide at this distance (the reference measurement)
     pos: [0, 0.55, 1.21], target: [0, 0.84, -1.62], fov: 34,
@@ -29,6 +53,7 @@ export const VIEWS = {
     light: { key: 3.0, fill: 0.5, kp: [0.85, 1.0, 0.1], kt: [1.26, 0, 0.62] },
   },
   props: {
+    loadBall: [-0.02, 0.0486, 0.0], loadBallScale: 1.9, loadLamp: [1.1, 0.6, 0.0],
     menuBallScale: 1.7,
     menuOne: [-0.98, 0.0486, -0.34], menuOneRot: [0, 0.1, -0.45],
     menuNine: [-0.80, 0.0486, -0.20], menuNineRot: [0, 0.05, -0.5],

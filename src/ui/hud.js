@@ -84,7 +84,7 @@ export class HUD {
     const el = $('coach');
     const touch = document.body.classList.contains('touch');
     let t = '';
-    if (game.phase === 'place' && game.rules.current === 1) t = touch ? 'TAP TO PLACE THE CUE BALL' : 'CLICK TO PLACE  ·  SPACE KEEPS IT HERE';
+    if (game.phase === 'place' && game.humanTurn()) t = touch ? 'TAP TO PLACE THE CUE BALL' : 'CLICK TO PLACE  ·  SPACE KEEPS IT HERE';
     else if (game.canAct) {
       if (game.charging) t = 'RELEASE TO SHOOT';
       else if ((this.settings.get('shots') || 0) < 4) t = touch ? 'DRAG TO AIM  ·  HOLD SHOOT, RELEASE TO FIRE' : 'MOVE TO AIM  ·  HOLD CLICK  ·  RELEASE TO SHOOT  ·  SHIFT = PRECISE';
@@ -174,33 +174,34 @@ export class HUD {
     const r = game.rules, who = r.current;
     this._refresh(game);
     const nm = game.names[who - 1];
+    const two = game.twoPlayer, mine = (w) => !two && w === 1;     // "YOUR shot" only makes sense against the computer
     let text;
     if (game.mode === 'practice') text = game.phase === 'place' ? 'PLACE THE CUE BALL' : 'PRACTICE';
     else if (game.phase === 'place') text = r.ballInHand && r.ballInHand.kitchen ? 'PLACE THE CUE BALL BEHIND THE HEAD STRING' : 'BALL IN HAND — PLACE THE CUE BALL';
     else if (r.phase === 'break') text = `BREAK — ${nm}`;
-    else if (who === 1 && r.needsCall(1)) text = 'CALL THE 8-BALL — CLICK A POCKET';
-    else if (r.type === '9ball') text = `${who === 1 ? 'YOUR' : nm + "'S"} SHOT — LOWEST BALL IS THE ${r.lowest()}`;
-    else text = `${who === 1 ? 'YOUR' : nm + "'S"} SHOT — ${r.groupLabel(who)}`;
+    else if (game.humanTurn() && r.needsCall(who)) text = two ? `${nm}: CALL THE 8-BALL — CLICK A POCKET` : 'CALL THE 8-BALL — CLICK A POCKET';
+    else if (r.type === '9ball') text = `${mine(who) ? 'YOUR' : nm + "'S"} SHOT — LOWEST BALL IS THE ${r.lowest()}`;
+    else text = `${mine(who) ? 'YOUR' : nm + "'S"} SHOT — ${r.groupLabel(who)}`;
     this.status(text);
-    this.setLocked(who !== 1 || game.phase === 'rolling' || !!game.hold);
+    this.setLocked(!game.humanTurn() || game.phase === 'rolling' || !!game.hold);
     this.coach(game);
-    if (intro && game.mode !== 'practice') this.toast(r.phase === 'break' ? (who === 1 ? 'BREAK SHOT' : `${nm} BREAKS`) : '', '', who === 1 ? 'YOUR TURN' : '');
+    if (intro && game.mode !== 'practice') this.toast(r.phase === 'break' ? (mine(who) ? 'BREAK SHOT' : `${nm} BREAKS`) : '', '', mine(who) ? 'YOUR TURN' : (two ? `${nm}'S TURN` : ''));
     game.audio.setRolling(0);
   }
 
   afterShot(game, result, prevPlayer) {
     this._refresh(game);
-    const you = prevPlayer === 1;
+    const two = game.twoPlayer, you = !two && prevPlayer === 1, nmOf = (p) => (!two && p === 1 ? 'YOU' : game.names[p - 1]);
     if (result.gameOver || game.mode === 'practice') return;
     if (result.foul) {
-      const next = result.nextPlayer === 1 ? 'YOU' : game.names[1];
+      const next = nmOf(result.nextPlayer);
       this.toast('FOUL', 'foul', `${(result.foulText[0] || '').toUpperCase()} · BALL IN HAND FOR ${next}`);
     } else if (result.assigned) {
       const a = result.assigned;
-      this.toast(`${a.player === 1 ? 'YOU ARE' : game.names[1] + ' IS'} ${a.group.toUpperCase()}`, 'good');
+      this.toast(`${nmOf(a.player)} ${!two && a.player === 1 ? 'ARE' : 'IS'} ${a.group.toUpperCase()}`, 'good');
     } else if (result.respot8 || (result.respot && result.respot.length)) this.toast(result.respot8 ? '8-BALL SPOTTED' : '9-BALL SPOTTED', 'good');
-    else if (result.continues) this.toast(you ? 'NICE SHOT' : `${game.names[1]} SHOOTS AGAIN`, 'good');
-    else if (result.pocketed.length === 0 && game.rules.phase !== 'break') this.toast(you ? 'MISS' : `${game.names[1]} MISSES`, '');
+    else if (result.continues) this.toast(you ? 'NICE SHOT' : `${game.names[prevPlayer - 1]} SHOOTS AGAIN`, 'good');
+    else if (result.pocketed.length === 0 && game.rules.phase !== 'break') this.toast(you ? 'MISS' : `${game.names[prevPlayer - 1]} MISSES`, '');
   }
 
   rackOver(game, info) {

@@ -203,7 +203,8 @@ export function buildTable() {
   const studPos = [];
   for (const k of [1, 2, 3, 5, 6, 7]) { studPos.push([(L / 8) * k, -off], [(L / 8) * k, W + off]); }
   for (const k of [1, 2, 3]) { studPos.push([-off, (W / 4) * k], [L + off, (W / 4) * k]); }
-  const studs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.003, 20), brass, studPos.length);
+  const studMat = brass.clone();
+  const studs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.003, 20), studMat, studPos.length);
   const mtx = new THREE.Matrix4();
   studPos.forEach(([x, y], i) => { mtx.makeTranslation(...planToThree(x, y, RAIL_TOP + 0.0012).toArray()); studs.setMatrixAt(i, mtx); });
   g.add(studs);
@@ -222,7 +223,7 @@ export function buildTable() {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, legH, 0.17), apronMat);
     leg.position.set(sx * (L / 2 - 0.05), FLOOR_Y + legH / 2, sz * (W / 2 - 0.02)); g.add(leg);
   }
-  const mid = new THREE.Mesh(new THREE.BoxGeometry(0.2, legH, 0.17), apronMat); mid.position.set(0, FLOOR_Y + legH / 2, 0); void mid;
+  g.userData.mats = { wood: woodMat, side: sideMat, cloth: clothMat, brass, studs: studMat, apron: apronMat, woodMap: wood, sideMap: woodSide };
 
   return g;
 }

@@ -408,8 +408,9 @@ export class Engine {
     b.pocketed = true; b.pocket = pk.index;
     b.pocketSpeed = speed;
     b.px = b.x; b.py = b.y;
+    const pvx = b.vx, pvy = b.vy;
     b.vx = b.vy = b.wx = b.wy = b.wz = 0;
-    this._emit({ type: 'pocket', ball: b.id, pocket: pk.index, speed, x: b.x, y: b.y, how });
+    this._emit({ type: 'pocket', ball: b.id, pocket: pk.index, speed, x: b.x, y: b.y, vx: pvx, vy: pvy, how });
   }
 
   /** Safety net: anything that somehow leaves the cloth is sunk in the nearest pocket. */

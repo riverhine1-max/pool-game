@@ -56,8 +56,8 @@ export class Game {
   // ------------------------------------------------------------------ lifecycle
 
   /** Begin a match (or practice session). */
-  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false } = {}) {
-    this.hold = hold;
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer } = {}) {
+    this.hold = hold; this.twoPlayer = !!twoPlayer;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
     this.paused = false;
@@ -93,9 +93,13 @@ export class Game {
 
   restartMatch() { this.startMatch({}); }
 
+  /** Whose turn it is, and whether a person (not the computer) is taking it. */
+  _aiTurn() { return !this.twoPlayer && this.mode !== 'practice' && this.rules.current === 2; }
+  humanTurn() { return this.twoPlayer || this.rules.current === 1; }
+
   setDifficulty(d) {
     this.difficulty = d;
-    if (this.rules && this.rules.current === 2 && this.phase === 'aim') { this.ai.cancel(); this._scheduleAI(); }
+    if (this.rules && this._aiTurn() && this.phase === 'aim') { this.ai.cancel(); this._scheduleAI(); }
   }
 
   // ------------------------------------------------------------------ modes (Pool Pool / Wavepool)
@@ -164,7 +168,7 @@ export class Game {
   release() {
     this.hold = false;
     this.hud.turn(this, {});
-    if (this.rules && this.rules.current === 2 && this.phase === 'aim') this._scheduleAI();
+    if (this.rules && this._aiTurn() && this.phase === 'aim') this._scheduleAI();
   }
 
   /** Advance the simulation without drawing (used by automated tests on slow renderers). */
@@ -179,7 +183,7 @@ export class Game {
   }
 
   async _runAI() {
-    if (this.phase !== 'aim' || this.rules.current !== 2) return;
+    if (this.phase !== 'aim' || !this._aiTurn()) return;
     const token = ++this._aiToken || (this._aiToken = 1);
     this.hud.thinking(true, this.names[1]);
     const plan = await this.ai.choose({
@@ -187,7 +191,7 @@ export class Game {
       calledPocketFor8: (p) => { this.calledPocket = p; },
     });
     this.hud.thinking(false);
-    if (this.phase !== 'aim' || this.rules.current !== 2 || !plan) return;
+    if (this.phase !== 'aim' || !this._aiTurn() || !plan) return;
     await this._aiPerform(plan);
   }
 
@@ -232,7 +236,7 @@ export class Game {
 
   // ------------------------------------------------------------------ human input
 
-  get canAct() { return this.phase === 'aim' && this.rules.current === 1 && !this.over && !this.hold; }
+  get canAct() { return this.phase === 'aim' && this.humanTurn() && !this.over && !this.hold; }
 
   // Controls
   //   mouse : the cue follows the pointer. HOLD the button to charge (power ramps up, aim is
@@ -245,7 +249,7 @@ export class Game {
 
   pointerMove(x, y, { shift = false, touch = false } = {}) {
     this.mouseWorld = { x, y };
-    if (this.phase === 'place' && this.rules.current === 1) {
+    if (this.phase === 'place' && this.humanTurn()) {
       const kitchen = !!(this.rules.ballInHand && this.rules.ballInHand.kitchen);
       this.ghost = { x, y, valid: validPlacement(this.engine, x, y, kitchen) };
       return;
@@ -277,7 +281,7 @@ export class Game {
 
   /** Space / Enter while placing: keep the cue ball where it is. */
   acceptPlacement() {
-    if (this.phase !== 'place' || this.rules.current !== 1) return;
+    if (this.phase !== 'place' || !this.humanTurn()) return;
     const kitchen = !!(this.rules.ballInHand && this.rules.ballInHand.kitchen);
     const c = this.engine.cue;
     const p = nearestPlacement(this.engine, this.ghost ? this.ghost.x : c.x, this.ghost ? this.ghost.y : c.y, kitchen);
@@ -286,7 +290,7 @@ export class Game {
 
   pointerDown(x, y, button, { touch = false } = {}) {
     this.audio.unlock();
-    if (this.phase === 'place' && this.rules.current === 1) { this.placeCue(x, y); return; }
+    if (this.phase === 'place' && this.humanTurn()) { this.placeCue(x, y); return; }
     if (!this.canAct) return;
     if (button === 2) { this.cancelCharge(); return; }
     // while the 8-ball must be called, clicking near a pocket picks it
@@ -500,7 +504,7 @@ export class Game {
       const b = this.engine.byId[ev.ball];
       this.audio.play('pocket', { speed: ev.speed });
       if (this.water && this.poolMode) { const pk = TABLE.pockets[ev.pocket]; this.water.splash(Math.min(TABLE.L, Math.max(0, pk.x)), Math.min(TABLE.W, Math.max(0, pk.y)), 0.012, 0.09); this.audio.play('splash', { amp: 1 }); }
-      this.pocketAnims.push({ ball: { ...b }, x: ev.x, y: ev.y, pocket: ev.pocket, t0: this.time, dur: 0.28 });
+      this.pocketAnims.push({ ball: { ...b }, x: ev.x, y: ev.y, pocket: ev.pocket, vx: ev.vx || 0, vy: ev.vy || 0, t0: this.time, dur: 0.5 });
     }
   }
 
@@ -558,13 +562,13 @@ export class Game {
     if (!this.engine) return;
     const sc = this.scene;
     const eng = this.engine;
-    const humanAim = this.rules.current === 1 && (this.phase === 'aim' || this.phase === 'striking');
-    const aiAim = this.rules.current === 2 && this.phase === 'aim';
+    const humanAim = this.humanTurn() && (this.phase === 'aim' || this.phase === 'striking');
+    const aiAim = this._aiTurn() && this.phase === 'aim';
     const showCue = (humanAim || aiAim || this.phase === 'striking' || (this.phase === 'rolling' && this.cueAlpha > 0)) && !eng.cue.pocketed;
     let guide = null;
     if (humanAim && this.phase === 'aim' && this.settings.get('guide') !== 'off') guide = computeGuide(eng, this.aim);
     const legal = this.rules.targets(this.owner);
-    const placing = this.phase === 'place' && this.rules.current === 1;
+    const placing = this.phase === 'place' && this.humanTurn();
     const needsCall = this.rules.needsCall(this.rules.current) && this.phase === 'aim';
 
     sc.draw({
@@ -578,7 +582,7 @@ export class Game {
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,
       calledPocket: needsCall || (this.rules.needsCall(this.rules.current) && this.phase !== 'place') ? this.calledPocket : null,
-      pocketHints: needsCall && this.rules.current === 1 ? TABLE.pockets.map((p) => p.index) : null,
+      pocketHints: needsCall && this.humanTurn() ? TABLE.pockets.map((p) => p.index) : null,
       pocketAnims: this.pocketAnims,
       charge: this.charging || (this.phase === 'striking') ? { p: this.power } : (this.canAct && this.power > 0 ? { p: this.power } : null),
       effects: this.effects,
