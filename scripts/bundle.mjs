@@ -1,5 +1,5 @@
 // Builds a single self-contained HTML file (JS, CSS and fonts inlined).
-//   node scripts/bundle.mjs                 -> dist/rail-club.html   (open straight from disk)
+//   node scripts/bundle.mjs                 -> dist/exploding-pool.html   (open straight from disk)
 //   node scripts/bundle.mjs --fragment out  -> an html fragment (no doctype/head/body) for embedding
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -29,14 +29,14 @@ const body = src.slice(src.indexOf('<body>') + 6, src.indexOf('</body>'))
   .trim();
 
 if (fragmentOut) {
-  const frag = `<title>Rail Club</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n${body}\n<script type="module">${js}</script>\n`;
+  const frag = `<title>Exploding Pool</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n${body}\n<script type="module">${js}</script>\n`;
   mkdirSync(dirname(fragmentOut), { recursive: true });
   writeFileSync(fragmentOut, frag);
   console.log(`fragment -> ${fragmentOut} (${(frag.length / 1024).toFixed(0)} KB)`);
 } else {
-  const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<meta name="theme-color" content="#070a09">\n<title>Rail Club — 8-Ball Pool</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n</head>\n<body>\n${body}\n<script type="module">${js}</script>\n</body>\n</html>\n`;
-  const out = join(root, 'dist/rail-club.html');
+  const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<meta name="theme-color" content="#070a09">\n<title>Exploding Pool</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n</head>\n<body>\n${body}\n<script type="module">${js}</script>\n</body>\n</html>\n`;
+  const out = join(root, 'dist/exploding-pool.html');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
-  console.log(`dist/rail-club.html (${(html.length / 1024).toFixed(0)} KB)`);
+  console.log(`dist/exploding-pool.html (${(html.length / 1024).toFixed(0)} KB)`);
 }

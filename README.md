@@ -1,4 +1,4 @@
-# Rail Club — 8-ball and 9-ball pool
+# Exploding Pool — 8-ball and 9-ball pool
 
 A pool game with real cue-sports physics, a lit 3D billiards room, a four-level AI opponent, and a camera
 that moves through the room between screens. Plain ES modules plus Three.js; no build step for development.
@@ -7,7 +7,7 @@ that moves through the room between screens. Plain ES modules plus Three.js; no 
 npm install          # three.js (runtime) and esbuild (only for the one-file build)
 npm start            # http://localhost:5173
 npm test             # physics, rules (8-ball, 9-ball, practice) and AI tests, Node 20+
-npm run build        # dist/rail-club.html: one file (JS, CSS, fonts, AI worker inlined), opens from disk
+npm run build        # dist/exploding-pool.html: one file (JS, CSS, fonts, AI worker inlined), opens from disk
 ```
 
 ## Screens and the cameras

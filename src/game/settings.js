@@ -1,7 +1,8 @@
 // Persistent settings. Storage can be blocked (private windows, embedded previews), so every
 // access is guarded and the game works fine without it.
 
-const KEY = 'railclub.settings.v1';
+const KEY = 'explodingpool.settings.v1';
+const OLD_KEYS = ['railclub.settings.v1'];      // saves from before the rename stay readable
 const DEFAULTS = {
   guide: 'pro',          // 'pro' (line + ghost + deflection lines) | 'line' | 'off'
   sfx: 0.8,              // 0..1
@@ -23,7 +24,8 @@ export class Settings {
   constructor() {
     this.data = { ...DEFAULTS };
     try {
-      const raw = localStorage.getItem(KEY);
+      let raw = localStorage.getItem(KEY);
+      if (!raw) for (const k of OLD_KEYS) { raw = localStorage.getItem(k); if (raw) break; }
       if (raw) Object.assign(this.data, JSON.parse(raw));
     } catch { /* storage unavailable */ }
   }

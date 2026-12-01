@@ -1,0 +1,90 @@
+// Progression rules: levels, XP, what unlocks when. Pure data and small functions, so menus,
+// the match code and the tests all read the same table.
+
+export const MAX_LEVEL = 25;
+
+/** XP awards. */
+export const XP = { ball: 10, bank: 25, combo: 30, double: 50, triple: 100, win: 150, flawless: 300 };
+
+/** XP needed to climb from `level` to `level + 1`. */
+export const needFor = (level) => 400 + 120 * level;
+/** Total XP at which `level` is reached. */
+export function xpToReach(level) { let t = 0; for (let k = 1; k < Math.min(level, MAX_LEVEL); k++) t += needFor(k); return t; }
+export function levelForXp(xp) { let l = 1; while (l < MAX_LEVEL && xp >= xpToReach(l + 1)) l++; return l; }
+
+export const POWER_IDS = ['explosion', 'ghost', 'pull', 'second'];
+export const POWERS = {
+  explosion: {
+    id: 'explosion', name: 'Explosion', short: 'On the cue ball\'s first legal contact, the object ball sends out one short-range impulse.',
+    tierLevels: [3, 9, 16], radius: [0.22, 0.25, 0.28], peak: [1.1, 1.3, 1.5], charge: [1, 1.12, 1.25],
+  },
+  ghost: {
+    id: 'ghost', name: 'Ghost Shot', short: 'Pick one blocking ball. The cue ball passes through it once.',
+    tierLevels: [12, 17, 22], charge: [1, 1.12, 1.25],
+  },
+  pull: {
+    id: 'pull', name: 'Pocket Pull', short: 'Pick a pocket. A moving legal ball near it bends toward the opening.',
+    tierLevels: [18, 21, 24], radius: [0.45, 0.5, 0.55], bendDeg: [5, 7, 9], charge: [1, 1.12, 1.25],
+  },
+  second: {
+    id: 'second', name: 'Second Chance', short: 'Undo your last shot before the opponent shoots. Once per match.',
+    tierLevels: [8, 14, 23], charge: [1, 1.12, 1.25],
+  },
+};
+
+export const CUES = [
+  { id: 'maple', name: 'Classic Maple', level: 1, builtIn: null },
+  { id: 'inferno', name: 'Inferno', level: 3, builtIn: 'explosion' },
+  { id: 'voltage', name: 'Voltage', level: 7, builtIn: null },
+  { id: 'phantom', name: 'Phantom', level: 12, builtIn: 'ghost' },
+  { id: 'frostbite', name: 'Frostbite', level: 15, builtIn: null },
+  { id: 'gravity', name: 'Gravity', level: 18, builtIn: 'pull' },
+  { id: 'royal', name: 'Royal', level: 25, builtIn: null },
+];
+export const cueById = (id) => CUES.find((c) => c.id === id) || CUES[0];
+
+/** Natural wood finishes: cosmetic options for the Classic Maple. */
+export const WOOD_FINISHES = ['maple', 'padauk', 'ebony'];
+
+export const ARENA_LEVELS = { walnut: 1, break: 5, prohall: 10, arena: 20 };
+
+/** Everything that unlocks, in order. */
+export const UNLOCKS = [
+  { level: 1, kind: 'cue', id: 'maple' }, { level: 1, kind: 'arena', id: 'walnut' },
+  { level: 3, kind: 'cue', id: 'inferno' }, { level: 3, kind: 'power', id: 'explosion' },
+  { level: 5, kind: 'arena', id: 'break' },
+  { level: 7, kind: 'cue', id: 'voltage' },
+  { level: 8, kind: 'power', id: 'second' },
+  { level: 10, kind: 'arena', id: 'prohall' },
+  { level: 12, kind: 'cue', id: 'phantom' }, { level: 12, kind: 'power', id: 'ghost' },
+  { level: 15, kind: 'cue', id: 'frostbite' },
+  { level: 18, kind: 'cue', id: 'gravity' }, { level: 18, kind: 'power', id: 'pull' },
+  { level: 20, kind: 'arena', id: 'arena' },
+  { level: 25, kind: 'cue', id: 'royal' }, { level: 25, kind: 'title', id: 'champion' },
+];
+
+export function unlockName(u) {
+  if (u.kind === 'cue') return `${cueById(u.id).name} cue`;
+  if (u.kind === 'power') return POWERS[u.id].name;
+  if (u.kind === 'arena') return { walnut: 'Rookie arena', break: 'Hustler arena', prohall: 'Elite arena', arena: 'World Champ arena' }[u.id];
+  return 'Champion title';
+}
+
+/** The next unlock above `level`, or null at the top. */
+export const nextUnlock = (level) => UNLOCKS.find((u) => u.level > level) || null;
+export const unlocksBetween = (from, to) => UNLOCKS.filter((u) => u.level > from && u.level <= to);
+
+export const powerUnlocked = (id, level) => level >= POWERS[id].tierLevels[0];
+/** 0 = locked, 1..3 = the tier reached at this level. */
+export const tierFor = (id, level) => POWERS[id].tierLevels.filter((l) => level >= l).length;
+/** The level at which the next tier of a power arrives, or null at tier III. */
+export function nextTierLevel(id, level) { return POWERS[id].tierLevels.find((l) => l > level) || null; }
+export const cueUnlocked = (id, level) => level >= cueById(id).level;
+export const arenaUnlocked = (id, level) => level >= (ARENA_LEVELS[id] || 1);
+
+/** Per-power numbers for a tier (1..3), clamped. */
+export function powerStats(id, tier) {
+  const t = Math.max(1, Math.min(3, tier || 1)) - 1, p = POWERS[id];
+  const pick = (a) => (a ? a[t] : undefined);
+  return { radius: pick(p.radius), peak: pick(p.peak), bendDeg: pick(p.bendDeg), charge: pick(p.charge) || 1 };
+}

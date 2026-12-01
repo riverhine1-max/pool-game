@@ -163,6 +163,9 @@ export class Engine {
     this.drag = 0;              // optional linear drag (1/s), used by Pool Pool
     this.forceField = null;     // optional (ball, t) => [ax, ay], used by Wavepool
     this.recordEvents = true;
+    this.hooks = null;          // { contact(a, b, engine) }: powers (Explosion) hang here
+    this.powerField = null;     // (ball, dt) => [ax, ay] | null: Pocket Pull
+    this.ghost = null;          // { id, state: 'armed' | 'passing' | 'done' }: Ghost Shot, the cue ball slips through ball `id` once
   }
 
   addBall(id, x, y) {
@@ -192,7 +195,7 @@ export class Engine {
 
   /** Advance the simulation by dt seconds (any dt; events are found exactly). */
   step(dt) {
-    if (this.forceField || this.drag) this._externalForces(dt);
+    if (this.forceField || this.drag || this.powerField) this._externalForces(dt);
     let remaining = dt;
     let guard = 0;
     const balls = this.balls;
@@ -203,6 +206,7 @@ export class Engine {
       let tHit = remaining;
       let kind = 0;            // 0 none, 1 ball-ball, 2 wall, 3 knuckle, 4 pocket
       let ia = -1, ib = -1;
+      const gh = this.ghost && this.ghost.state !== 'done' ? this.ghost : null;
 
       for (let i = 0; i < n; i++) {
         const a = balls[i];
@@ -215,6 +219,11 @@ export class Engine {
           if (b.pocketed) continue;
           if (!aMoving && b.vx === 0 && b.vy === 0) continue;
           const t = circleTOI(b.x - a.x, b.y - a.y, b.vx - a.vx, b.vy - a.vy, TWO_R);
+          if (gh && ((a.id === 0 && b.id === gh.id) || (b.id === 0 && a.id === gh.id))) {
+            // Ghost Shot: the cue ball does not collide with this ball; it slips through, once
+            if (gh.state === 'armed' && t < tHit) { tHit = t; kind = 5; ia = i; ib = j; }
+            continue;
+          }
           if (t < tHit) { tHit = t; kind = 1; ia = i; ib = j; }
         }
         if (!aMoving) continue;
@@ -253,6 +262,10 @@ export class Engine {
         this.time += tHit;
         remaining -= tHit;
       }
+      if (this.ghost && this.ghost.state === 'passing') {
+        const cb = this.byId[0], gb = this.byId[this.ghost.id];
+        if (!cb || !gb || gb.pocketed || cb.pocketed || Math.hypot(gb.x - cb.x, gb.y - cb.y) > TWO_R + 1e-4) this.ghost.state = 'done';
+      }
       // The time-of-impact search assumes constant velocity over the step; friction makes the
       // real ball travel slightly less. Only resolve if the surfaces really touch, otherwise
       // loop and search again from the true positions. (This is what keeps results
@@ -260,7 +273,13 @@ export class Engine {
       const TOL = 3e-7;
       if (kind === 1) {
         const a = balls[ia], b = balls[ib];
-        if (Math.hypot(b.x - a.x, b.y - a.y) - TWO_R <= TOL) this._ballBall(a, b);
+        if (Math.hypot(b.x - a.x, b.y - a.y) - TWO_R <= TOL) {
+          this._ballBall(a, b);
+          if (this.hooks && this.hooks.contact) this.hooks.contact(a, b, this);
+        }
+      } else if (kind === 5) {
+        const a = balls[ia], b = balls[ib];
+        if (Math.hypot(b.x - a.x, b.y - a.y) - TWO_R <= TOL) { this.ghost.state = 'passing'; this._emit({ type: 'ghost', ball: this.ghost.id, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); }
       } else if (kind === 2) {
         const a = balls[ia], wl = walls[ib];
         if (a.x * wl.n[0] + a.y * wl.n[1] - (wl.c + R) <= TOL) this._rail(a, wl);
@@ -273,6 +292,16 @@ export class Engine {
       }
     }
     this._guardBounds();
+  }
+
+  /** End of a Ghost Shot: if the cue ball came to rest inside the ghost ball, ease it out to touching. */
+  finishGhost() {
+    const g = this.ghost; this.ghost = null;
+    if (!g) return;
+    const cb = this.byId[0], gb = this.byId[g.id];
+    if (!cb || !gb || cb.pocketed || gb.pocketed) return;
+    const dx = cb.x - gb.x, dy = cb.y - gb.y, d = Math.hypot(dx, dy);
+    if (d < TWO_R + 1e-4) { const nx = d > 1e-9 ? dx / d : 1, ny = d > 1e-9 ? dy / d : 0; cb.x = gb.x + nx * (TWO_R + 2e-4); cb.y = gb.y + ny * (TWO_R + 2e-4); }
   }
 
   /** Run until everything stops (or maxTime), returning the elapsed sim time. */
@@ -288,6 +317,10 @@ export class Engine {
       if (b.pocketed) continue;
       if (this.forceField) {
         const f = this.forceField(b, this.time);
+        if (f) { b.vx += f[0] * dt; b.vy += f[1] * dt; }
+      }
+      if (this.powerField) {
+        const f = this.powerField(b, dt);
         if (f) { b.vx += f[0] * dt; b.vy += f[1] * dt; }
       }
       if (drag !== 1 && (b.vx !== 0 || b.vy !== 0)) {

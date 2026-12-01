@@ -131,15 +131,19 @@ export function ballTexture(id) {
 }
 
 // ---------------------------------------------------------------------------------- cues
+import { SPECIAL_CUES, specialCueCanvases } from './cueStyles.js';
 
 export const CUE_FINISHES = [
   { id: 'maple', name: 'Classic Maple', swatch: ['#f5e1b0', '#d9a860'], shaft: { base: '#ecc88a', dark: '#b07a3a', light: '#fbe9c0' }, butt: { base: '#1a0e0a', dark: '#050201', light: '#3a2218' }, accent: '#e8d9b0' },
   { id: 'padauk', name: 'Padauk Heritage', swatch: ['#c0501c', '#6e2208'], shaft: { base: '#d89a5a', dark: '#9a5a2a', light: '#f0c890' }, butt: { base: '#7a2a0c', dark: '#3a0f03', light: '#b2481c' }, accent: '#f0d8a8' },
   { id: 'ebony', name: 'Midnight Ebony', swatch: ['#3a2418', '#120804'], shaft: { base: '#e2bb7c', dark: '#a8742e', light: '#f6dfa8' }, butt: { base: '#120806', dark: '#020100', light: '#2a1812' }, accent: '#d9b15c' },
+  ...Object.entries(SPECIAL_CUES).map(([id, v]) => ({ id, name: v.name, special: v })),
 ];
+const cueMapCache = {};
 
 /** Colour map for a cue, mapped along its length (u) and around (v). Maple shaft, dark butt, inlays. */
 export function cueTexture(finish) {
+  if (finish.special) { if (!cueMapCache[finish.id]) cueMapCache[finish.id] = tex(specialCueCanvases(finish.id).map, { wrap: false, aniso: 16 }); return cueMapCache[finish.id]; }
   const W = 4096, H = 256;
   const c = canvas(W, H), g = c.getContext('2d'), r = rng(77);
   const f = finish;
@@ -167,6 +171,14 @@ export function cueTexture(finish) {
     g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(cx - 58, cy); g.lineTo(cx, cy - 35); g.lineTo(cx + 58, cy); g.lineTo(cx, cy + 35); g.closePath(); g.fill();
   }
   return tex(c, { wrap: false, aniso: 16 });
+}
+
+/** The glow map for a special cue (null for the wood finishes). */
+export function cueGlowTexture(finish) {
+  if (!finish.special) return null;
+  const k = finish.id + ':glow';
+  if (!cueMapCache[k]) cueMapCache[k] = tex(specialCueCanvases(finish.id).glow, { wrap: false, aniso: 16 });
+  return cueMapCache[k];
 }
 
 // ---------------------------------------------------------------------------------- set dressing

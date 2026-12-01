@@ -6,7 +6,7 @@ import { TABLE } from '../physics/table.js';
 import { planToThree } from './table3d.js';
 
 const HALF_L = TABLE.L / 2, HALF_W = TABLE.W / 2;
-import { ballTexture, cueTexture, CUE_FINISHES } from './textures.js';
+import { ballTexture, cueTexture, cueGlowTexture, CUE_FINISHES } from './textures.js';
 
 const CUE_LEN = 1.47;
 
@@ -138,7 +138,8 @@ export class Cue3D {
   setFinish(id) {
     const f = CUE_FINISHES.find((x) => x.id === id) || CUE_FINISHES[0];
     this.finish = f;
-    this.body.material = new THREE.MeshPhysicalMaterial({ map: cueTexture(f), roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 });
+    const glow = cueGlowTexture(f);
+    this.body.material = new THREE.MeshPhysicalMaterial({ map: cueTexture(f), roughness: f.special ? f.special.rough : 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, ...(glow ? { emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: f.special.glow } : {}) });
   }
 }
 
