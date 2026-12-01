@@ -1,0 +1,81 @@
+// Racking and ball setup.
+
+import { R } from '../physics/constants.js';
+import { Engine } from '../physics/engine.js';
+import { TABLE } from '../physics/table.js';
+
+/** Small, fast, seedable PRNG so races and AI tests can be reproduced. */
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function rng() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const isSolid = (id) => id >= 1 && id <= 7;
+export const isStripe = (id) => id >= 9 && id <= 15;
+export const groupOf = (id) => (isSolid(id) ? 'solids' : isStripe(id) ? 'stripes' : null);
+
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function randomOrientation(b, rng) {
+  // uniform random unit quaternion
+  const u1 = rng(), u2 = rng(), u3 = rng();
+  const s1 = Math.sqrt(1 - u1), s2 = Math.sqrt(u1);
+  b.qx = s1 * Math.sin(2 * Math.PI * u2);
+  b.qy = s1 * Math.cos(2 * Math.PI * u2);
+  b.qz = s2 * Math.sin(2 * Math.PI * u3);
+  b.qw = s2 * Math.cos(2 * Math.PI * u3);
+}
+
+/** Standard 8-ball rack: 8 in the middle of the third row, one solid and one stripe in the
+ *  back corners, everything else random. Apex sits on the foot spot. */
+export function rackPositions(table = TABLE, rng = Math.random) {
+  const solids = shuffle([1, 2, 3, 4, 5, 6, 7], rng);
+  const stripes = shuffle([9, 10, 11, 12, 13, 14, 15], rng);
+  const corners = rng() < 0.5 ? [solids.pop(), stripes.pop()] : [stripes.pop(), solids.pop()];
+  const rest = shuffle([...solids, ...stripes], rng);
+
+  const slots = new Array(15);
+  slots[4] = 8;
+  slots[10] = corners[0];
+  slots[14] = corners[1];
+  for (let i = 0; i < 15; i++) if (slots[i] === undefined) slots[i] = rest.pop();
+
+  const out = [];
+  const dx = Math.sqrt(3) * R + 1e-5;   // a hair of air between rows, like a real rack
+  let idx = 0;
+  for (let row = 0; row < 5; row++) {
+    for (let k = 0; k <= row; k++) {
+      const jitter = 1.5e-5;
+      out.push({
+        id: slots[idx++],
+        x: table.footSpot.x + row * dx + (rng() - 0.5) * jitter,
+        y: table.footSpot.y + (k - row / 2) * (2 * R + 2e-5) + (rng() - 0.5) * jitter,
+      });
+    }
+  }
+  return out;
+}
+
+/** A fresh table: cue ball on the head spot, fifteen balls racked. */
+export function newRack(table = TABLE, rng = Math.random, opts = {}) {
+  const engine = new Engine(table, opts);
+  const cue = engine.addBall(0, table.headSpot.x, table.headSpot.y);
+  randomOrientation(cue, rng);
+  for (const p of rackPositions(table, rng)) {
+    const b = engine.addBall(p.id, p.x, p.y);
+    randomOrientation(b, rng);
+  }
+  return engine;
+}
