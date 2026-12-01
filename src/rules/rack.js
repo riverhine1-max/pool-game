@@ -28,14 +28,22 @@ function shuffle(arr, rng) {
   return arr;
 }
 
+/** Orientation for a ball sitting on the table: the number pole faces mostly up (the way a
+ *  racker sets them), with a random spin about the vertical and a little tilt. */
 function randomOrientation(b, rng) {
-  // uniform random unit quaternion
-  const u1 = rng(), u2 = rng(), u3 = rng();
-  const s1 = Math.sqrt(1 - u1), s2 = Math.sqrt(u1);
-  b.qx = s1 * Math.sin(2 * Math.PI * u2);
-  b.qy = s1 * Math.cos(2 * Math.PI * u2);
-  b.qz = s2 * Math.sin(2 * Math.PI * u3);
-  b.qw = s2 * Math.cos(2 * Math.PI * u3);
+  const mul = (a, c) => [
+    a[0] * c[0] - a[1] * c[1] - a[2] * c[2] - a[3] * c[3],
+    a[0] * c[1] + a[1] * c[0] + a[2] * c[3] - a[3] * c[2],
+    a[0] * c[2] - a[1] * c[3] + a[2] * c[0] + a[3] * c[1],
+    a[0] * c[3] + a[1] * c[2] - a[2] * c[1] + a[3] * c[0],
+  ];
+  const axisAngle = (x, y, z, ang) => { const h = ang / 2, s = Math.sin(h); return [Math.cos(h), x * s, y * s, z * s]; };
+  const toUp = axisAngle(0, 1, 0, -Math.PI / 2);                 // local +x -> world +z
+  const spin = axisAngle(0, 0, 1, rng() * Math.PI * 2);
+  const tiltDir = rng() * Math.PI * 2;
+  const tilt = axisAngle(Math.cos(tiltDir), Math.sin(tiltDir), 0, rng() * 0.5);
+  const q = mul(tilt, mul(spin, toUp));
+  b.qw = q[0]; b.qx = q[1]; b.qy = q[2]; b.qz = q[3];
 }
 
 /** Standard 8-ball rack: 8 in the middle of the third row, one solid and one stripe in the
