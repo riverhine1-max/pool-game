@@ -92,11 +92,48 @@
     <div class="cues-label"><b></b>CUE COLLECTION</div>
     <h2 id="cue-name">CLASSIC MAPLE</h2>
     <div class="cue-rule"></div>
-    <div class="swatches" id="swatches" role="radiogroup" aria-label="Cue finish"></div>
-    <button id="cue-equip" class="outline-gold" type="button">EQUIP</button>
+    <div class="cue-finish hidden" id="cue-finish" role="radiogroup" aria-label="Wood finish"></div>
   </div>
+  <aside class="cue-side" id="cue-side">
+    <div class="side-label">BUILT-IN:</div>
+    <button id="cue-builtin" class="power-row" type="button"></button>
+    <div class="side-label">EQUIPPED SLOT:</div>
+    <button id="cue-slot" class="power-row" type="button"></button>
+    <div id="cue-tiers" class="tiers"></div>
+    <div id="cue-next" class="tier-note"></div>
+    <button id="cue-equip" class="equip-btn" type="button">EQUIP</button>
+  </aside>
+  <div class="cue-strip"><button id="cue-prev" class="strip-arrow" type="button" aria-label="Previous cue">&#8249;</button><div id="cue-carousel" class="carousel" role="radiogroup" aria-label="Cues"></div><button id="cue-next-btn" class="strip-arrow" type="button" aria-label="Next cue">&#8250;</button></div>
   <button id="cues-back" class="back-link" type="button">‹ BACK</button>
 </section>
+
+<!-- ============================== power locker ============================== -->
+<section id="locker-screen" class="screen modal">
+  <div class="locker-panel" role="dialog" aria-label="Power Locker">
+    <h2 class="pt-title"><i></i>POWER LOCKER<i></i></h2>
+    <div class="locker-sub" id="locker-sub">Choose a power for the Classic Maple's slot</div>
+    <div class="locker-grid" id="locker-grid"></div>
+    <div class="modal-buttons"><button id="locker-clear" class="outline-btn" type="button">CLEAR SLOT</button><button id="locker-done" class="brass-btn" type="button">DONE</button></div>
+  </div>
+</section>
+
+<!-- ============================== career ============================== -->
+<section id="career-screen" class="screen">
+  <div class="career-panel">
+    <h2 class="pt-title"><i></i>CAREER<i></i></h2>
+    <div class="car-top"><div class="hex"><small>LVL</small><b id="car-level">1</b></div>
+      <div class="car-xp"><div id="car-xptext" class="car-xptext">0 / 0 XP</div><div class="xp-bar"><i id="car-xpfill"></i></div><div id="car-title" class="car-title"></div></div></div>
+    <div class="car-stats"><div><small>WINS</small><b id="car-wins">0</b></div><div><small>LOSSES</small><b id="car-losses">0</b></div><div><small>TRICK SHOTS</small><b id="car-trick">0</b></div></div>
+    <div class="car-stats small"><div><small>MATCHES</small><b id="car-matches">0</b></div><div><small>WIN RATE</small><b id="car-rate">0%</b></div><div><small>BALLS POCKETED</small><b id="car-balls">0</b></div><div><small>BEST STREAK</small><b id="car-streak">0</b></div></div>
+    <div class="car-sub">UNLOCKED CUES <span id="car-cuecount"></span></div>
+    <div class="car-cues" id="car-cues"></div>
+    <div class="car-sub">POWERS <span id="car-powercount"></span></div>
+    <div class="car-powers" id="car-powers"></div>
+    <div class="car-next" id="car-next"></div>
+    <button id="career-back" class="outline-btn" type="button">BACK</button>
+  </div>
+</section>
+
 
 <!-- ============================== gameplay HUD ============================== -->
 <div id="hud" class="hidden">
@@ -108,6 +145,9 @@
   <button id="menu-button" class="icon-btn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 
   <div id="venue-caption" aria-hidden="true"><i></i><b id="venue-name">The Walnut Room</b><i></i><em id="venue-tier">Club Rookie</em></div>
+  <div id="power-hud" aria-label="Powers"></div>
+  <div id="power-tip" class="hidden"></div>
+  <div id="rewind-bar" class="hidden"><button id="rewind-btn" type="button"><span>SECOND CHANCE</span><b>REWIND LAST SHOT</b><em id="rewind-count"></em></button><button id="rewind-skip" type="button">CONTINUE</button></div>
   <div id="status" class="pill">Break</div>
   <div id="coach" class="pill hidden"></div>
   <div id="toast" role="status"></div>
@@ -151,6 +191,14 @@
     <div class="res-rule"></div>
     <h2 id="res-title">RIVER WINS</h2>
     <div class="res-score"><i></i><span id="res-score">3 – 1</span><i></i></div>
+    <div id="res-xp" class="res-xp hidden">
+      <div class="xp-rows" id="xp-rows"></div>
+      <div class="xp-total"><span>TOTAL</span><b id="xp-total">+0 XP</b></div>
+      <div class="xp-level"><div class="lvl-badge" id="xp-lvl">1</div><div class="xp-bar"><i id="xp-fill"></i></div></div>
+      <div class="xp-text" id="xp-text"></div>
+      <div class="xp-unlocks" id="xp-unlocks"></div>
+    </div>
+    <div id="res-noxp" class="res-noxp hidden"></div>
     <button id="rematch-button" class="brass-btn" type="button">REMATCH</button>
     <button id="results-menu" class="outline-btn" type="button">MAIN MENU</button>
   </div>

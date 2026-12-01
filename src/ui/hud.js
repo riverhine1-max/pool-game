@@ -2,6 +2,8 @@
 
 import { TABLE } from '../physics/table.js';
 import { BORDER } from '../world/dims.js';
+import { powerIcon } from './icons.js';
+import { POWERS } from '../progress/data.js';
 
 const BALL_CSS = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#16161a' };
 const $ = (id) => document.getElementById(id);
@@ -43,6 +45,16 @@ export class HUD {
     pad.addEventListener('pointerup', () => { dragging = false; });
     pad.addEventListener('dblclick', () => { g.setEnglish(0, 0); this.english(g); });
 
+    // power circles: click to arm (Second Chance is used from the rewind bar)
+    $('power-hud').addEventListener('click', (e) => {
+      const b = e.target.closest('.pw'); if (!b) return;
+      g.audio.unlock();
+      if (b.dataset.id === 'second') { if (!g.useRewind()) this.toast('SECOND CHANCE', 'warn', g.rewind ? 'NOT READY' : 'AVAILABLE AFTER YOUR SHOT'); }
+      else g.armPower(b.dataset.id);
+    });
+    $('rewind-btn').addEventListener('click', () => { g.audio.unlock(); g.useRewind(); });
+    $('rewind-skip').addEventListener('click', () => g.skipRewind());
+
     $('chalk-button').addEventListener('click', () => g.chalkUp());
     $('chalk-meter').addEventListener('click', () => g.chalkUp());
     for (const [id, dir] of [['aim-left', 1], ['aim-right', -1]]) {
@@ -66,6 +78,8 @@ export class HUD {
     put($('status'), L + tw * 0.27, B - wood);
     put($('coach'), L + tw * 0.73, T + wood);
     $('toast').style.top = Math.round(T + rail + 12) + 'px';
+    const pw = $('power-hud');
+    if (pw) { const mL = L; pw.style.left = (mL > 78 ? Math.round(mL / 2) : 28) + 'px'; pw.style.top = Math.round(cy + 76) + 'px'; }
     if (document.body.classList.contains('rail-ui')) {
       const pad = Math.max(30, Math.min(70, Math.round(rail - 6)));
       rs.setProperty('--pad', pad + 'px');
@@ -102,6 +116,42 @@ export class HUD {
     el.textContent = t;
     el.classList.toggle('hidden', !t);
   }
+
+  // ------------------------------------------------------------------ powers
+
+  /** The compact charge circles: one per power the shooter brought, with a gold glow when full. */
+  powers(game) {
+    const box = $('power-hud'); if (!box) return;
+    const who = game.humanTurn() ? game.owner : 1;
+    const ps = game.powers[who - 1];
+    if (!ps || !ps.slots.length) { box.innerHTML = ''; box.classList.add('empty'); $('power-tip').classList.add('hidden'); return; }
+    box.classList.remove('empty');
+    const html = ps.slots.map((s) => {
+      const full = !s.spent && s.charge >= 100, armed = ps.armed === s.id;
+      const cls = ['pw', full ? 'ready' : '', armed ? 'armed' : '', s.spent ? 'spent' : '', s.builtIn ? 'builtin' : ''].join(' ').trim();
+      return `<button type="button" class="${cls}" data-id="${s.id}" style="--p:${s.spent ? 0 : Math.round(s.charge)}" aria-label="${POWERS[s.id].name}, ${s.spent ? 'used' : Math.round(s.charge) + ' percent'}">${powerIcon(s.id, 30)}<i>${s.builtIn ? 'BUILT-IN' : 'SLOT'}</i></button>`;
+    }).join('');
+    if (box._html !== html) { box.innerHTML = html; box._html = html; }
+    const tip = $('power-tip');
+    if (ps.armed) {
+      const need = ps.needsTarget(), got = ps.target != null;
+      tip.innerHTML = `<b>${POWERS[ps.armed].name.toUpperCase()}</b><span>${need && !got ? (ps.armed === 'ghost' ? 'Click the ball to pass through' : 'Click a pocket') : POWERS[ps.armed].short}</span>`;
+      tip.classList.remove('hidden');
+    } else tip.classList.add('hidden');
+  }
+
+  /** The Second Chance bar: shown after a shot that can still be undone. */
+  rewind(game) {
+    const bar = $('rewind-bar'); if (!bar) return;
+    const show = !!game.rewind && game.phase !== 'rewinding' && game.phase !== 'rolling' && game.phase !== 'striking' && !game.over;
+    bar.classList.toggle('hidden', !show);
+    if (!show) return;
+    $('rewind-count').textContent = game.rewindHold ? Math.max(0, Math.ceil(game.rewindT)) + 's' : '';
+    $('rewind-skip').classList.toggle('hidden', !game.rewindHold);
+  }
+
+  /** BANK SHOT, COMBO, DOUBLE POCKET, PERFECT CLEAR. */
+  notice(text) { this.toast(text, 'good'); }
 
   // ------------------------------------------------------------------ small displays
 
@@ -143,6 +193,7 @@ export class HUD {
     this.thinking(false);
     $('p2').classList.toggle('hidden', practice);
     this._scores(game);
+    this.powers(game); this.rewind(game);
   }
 
   _scores(game) { $('s1').textContent = game.score[0]; $('s2').textContent = game.score[1]; }

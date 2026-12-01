@@ -44,6 +44,12 @@ export const VIEWS = {
     focus: 0.6, aperture: 0.0026, maxblur: 0.013,
     light: MENU_LIGHT,
   },
+  // the career screen: the long way down the rail toward the night windows
+  career: {
+    pos: [-0.5, 0.30, 0.92], target: [3.0, 0.6, -0.5], fov: 46,
+    focus: 2.4, aperture: 0.0016, maxblur: 0.008,
+    light: MENU_LIGHT,
+  },
   // behind the Choose Difficulty cards: a dark walnut wall, a brass sconce, the edge of a round table
   picker: {
     pos: [-2.7, 0.52, 0.2], target: [-2.75, 0.9, -2.6], fov: 40,

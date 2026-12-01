@@ -29,6 +29,13 @@ export class Balls3D {
     this.group.add(this.ghost);
   }
 
+  /** Ghost Shot: the cue ball turns translucent violet while it passes through a ball, then quickly returns to white. */
+  setCueGhost(on) {
+    const m = this.meshes[0].material, k = (this._ghostK = (this._ghostK || 0) + ((on ? 1 : 0) - (this._ghostK || 0)) * (on ? 0.35 : 0.22));
+    if (k < 0.01 && !on) { if (m.transparent) { m.transparent = false; m.opacity = 1; m.color.setRGB(1, 1, 1); m.emissive.setRGB(0, 0, 0); } return; }
+    m.transparent = true; m.opacity = 1 - 0.5 * k; m.color.setRGB(1 - 0.35 * k, 1 - 0.6 * k, 1); m.emissive.setRGB(0.25 * k, 0.08 * k, 0.5 * k);
+  }
+
   /** Mirror the engine: positions, orientations, pocket drop animations, placement ghost. */
   sync(engine, { pocketAnims = [], time = 0, ghost = null } = {}) {
     const q = this._q || (this._q = new THREE.Quaternion());

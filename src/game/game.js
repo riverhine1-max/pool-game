@@ -12,6 +12,14 @@ import { Practice } from '../rules/practice.js';
 import { EightBall, validPlacement, nearestPlacement, respotPosition } from '../rules/eightBall.js';
 import { computeGuide } from '../render/guide.js';
 import { AIClient } from '../ai/aiClient.js';
+import { explosionHook, pullField } from '../physics/powers.js';
+import { PowerSet } from './powers.js';
+import { Ledger } from '../progress/ledger.js';
+import { analyseShot, legalPots } from '../progress/shots.js';
+import { powerStats, POWERS } from '../progress/data.js';
+
+const REWIND_WINDOW = 4.0;                      // seconds the rewind button is held out before the next player moves
+const cloneRules = (r) => Object.setPrototypeOf(structuredClone({ ...r }), Object.getPrototypeOf(r));
 
 const STEP = 1 / 240;
 const STRIKE_MS = 110;
@@ -50,14 +58,23 @@ export class Game {
     this.owner = 1;            // whose shot it is (mirrors rules.current)
     this.ai = new AIClient();
     this.lastTs = 0;
+    this.powers = [new PowerSet(), new PowerSet()];
+    this.ledger = new Ledger(); this.xpMatch = false; this.practice = false;
+    this.rewind = null; this.rewindHold = false; this.rewindT = 0; this.rewindAnim = null; this._shot = null;
     this._loop = this._loop.bind(this);
   }
 
   // ------------------------------------------------------------------ lifecycle
 
   /** Begin a match (or practice session). */
-  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null } = {}) {
-    this.hold = hold; this.twoPlayer = !!twoPlayer; this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false } = {}) {
+    this.hold = hold; this.twoPlayer = !!twoPlayer;
+    // powers are chosen before the match and locked for its length
+    if (powers) this.powers = [new PowerSet(powers[0] || []), new PowerSet(powers[1] || [])];
+    this.practice = mode === 'practice';
+    if (this.practice) for (const ps of this.powers) { ps.free = true; ps.gain(100); }
+    this.xpMatch = !!xp && !this.twoPlayer && mode !== 'practice';
+    this.ledger = new Ledger(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
     this.paused = false;
@@ -152,7 +169,10 @@ export class Game {
       this.ghost = null;
     }
     this.aim = this._defaultAim();
+    // Second Chance: when the turn passes, hold the next player back for a few seconds so the rewind can be used
+    if (this.rewind && this.rewind.player !== this.owner && !this.rewindHold && !this.hold) { this.rewindHold = true; this.rewindT = REWIND_WINDOW; }
     this.hud.turn(this, { intro });
+    this.hud.powers(this); this.hud.rewind(this);
     if (this.owner === 2) this._scheduleAI();
   }
 
@@ -178,7 +198,7 @@ export class Game {
   stop() { this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
 
   _scheduleAI() {
-    if (this.hold) return;
+    if (this.hold || this.rewindHold) return;
     clearTimeout(this.aiTimer);
     this.aiTimer = setTimeout(() => this._runAI(), 650);
   }
@@ -208,6 +228,7 @@ export class Game {
       this.rules.ballInHand = null;
     }
     this.calledPocket = plan.calledPocket != null ? plan.calledPocket : null;
+    this._aiPower(plan);
     // swing the cue round to the line
     const from = this.aim, to = plan.angle;
     let d = to - from; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -237,7 +258,7 @@ export class Game {
 
   // ------------------------------------------------------------------ human input
 
-  get canAct() { return this.phase === 'aim' && this.humanTurn() && !this.over && !this.hold; }
+  get canAct() { return this.phase === 'aim' && this.humanTurn() && !this.over && !this.hold && !this.rewindHold; }
 
   // Controls
   //   mouse : the cue follows the pointer. HOLD the button to charge (power ramps up, aim is
@@ -293,7 +314,9 @@ export class Game {
     this.audio.unlock();
     if (this.phase === 'place' && this.humanTurn()) { this.placeCue(x, y); return; }
     if (!this.canAct) return;
-    if (button === 2) { this.cancelCharge(); return; }
+    const ps = this.powers[this.owner - 1];
+    if (button === 2) { this.cancelCharge(); if (ps.armed) { ps.disarm(); this.hud.powers(this); } return; }
+    if (ps.armed && ps.needsTarget() && this._pickTarget(ps, x, y)) return;
     // while the 8-ball must be called, clicking near a pocket picks it
     if (this.rules.needsCall(1)) {
       for (const p of TABLE.pockets) {
@@ -379,6 +402,18 @@ export class Game {
     // 8-ball must be called: auto-pick the pocket the aim line points at if the player didn't click one
     if (this.rules.needsCall(this.owner) && this.calledPocket == null) this.calledPocket = this._autoCallPocket(a);
 
+    // what this shot is: its snapshot (for Second Chance), the power it spends, and what counted as legal beforehand
+    const ps = this.powers[this.owner - 1];
+    const snap = this._takeSnapshot();
+    const used = ps.commit();
+    this._shot = {
+      player: this.owner, used, idx: this.ledger.beginShot(), snap,
+      targets: this.rules.targets(this.owner).slice(), openTable: this.rules.phase === 'open' || this.rules.phase === 'break', brk: this.rules.phase === 'break',
+    };
+    this.rewind = null; this.rewindHold = false; this.hud.rewind(this);
+    if (used) this.hud.toast(POWERS[used.id].name.toUpperCase(), 'good');
+    this.hud.powers(this);
+
     this.phase = 'striking';
     this.strikeT = 0;
     if (human) this.settings.set('shots', (this.settings.get('shots') || 0) + 1);
@@ -409,6 +444,7 @@ export class Game {
     const s = this._pending;
     const eng = this.engine;
     eng.events.length = 0;
+    this._installPower(eng);
     eng.strike({ angle: s.angle, speed: s.speed, offsetX: s.offsetX, offsetY: s.offsetY, squirt: false });
     this.audio.play('cue', { power: Math.min(1, s.speed / CUE.maxSpeed), miscue: s.miscue });
     if (s.miscue) this.hud.toast('MISCUE', 'warn');
@@ -438,6 +474,8 @@ export class Game {
 
   _update(dt) {
     if (!this.engine) return;
+    if (this.phase === 'rewinding') { this._tickRewind(); return; }
+    if (this.rewindHold) { this.rewindT -= dt; this.hud.rewind(this); if (this.rewindT <= 0) this.endRewindWindow(); }
     const ph = this.phase;
 
     if (this.charging) {
@@ -491,6 +529,7 @@ export class Game {
       this._eventFx(ev);
     }
     eng.events.length = 0;
+    this._powerFx();
     if (eng.settled || this.rollTime > 45) this._resolveShot();
   }
 
@@ -499,6 +538,8 @@ export class Game {
       if (this.water && this.poolMode && ev.speed > 0.8) this.water.splash(ev.x, ev.y, 0.0016 * Math.min(ev.speed, 6), 0.05);
       this.audio.play('ball', { speed: ev.speed });
       if (ev.speed > 1.2) this.effects.push({ kind: 'spark', x: ev.x, y: ev.y, t0: this.time, dur: 0.14, strength: Math.min(1.4, ev.speed / 5) });
+    } else if (ev.type === 'ghost') {
+      this.effects.push({ kind: 'ghostpass', x: ev.x, y: ev.y, t0: this.time, dur: 0.55 }); this.audio.play('whoosh');
     } else if (ev.type === 'rail') this.audio.play('rail', { speed: ev.speed });
     else if (ev.type === 'jaw') this.audio.play('jaw', { speed: ev.speed });
     else if (ev.type === 'pocket') {
@@ -513,8 +554,10 @@ export class Game {
     const eng = this.engine;
     const called = this.calledPocket;
     const prevPlayer = this.rules.current;
+    eng.hooks = null; eng.powerField = null; eng.finishGhost();
     const result = this.rules.resolveShot({ events: this.shotEvents, calledPocket: called });
     this.lastResult = result;
+    this._scoreShot(result, prevPlayer);
 
     // 8 on the break: put it back on the table
     if (result.respot8) {
@@ -553,7 +596,183 @@ export class Game {
     this.resolveT = result.foul || result.messages.length ? 1.15 : 0.45;
   }
 
+  /**
+   * Elite and World Champ opponents carry powers and use them situationally: Pocket Pull on a pot that
+   * is not a sure thing, Explosion to break up a cluster when there is no good pot.
+   */
+  _aiPower(plan) {
+    const ps = this.powers[1];
+    if (!ps || !ps.slots.length || this.powers[1].armed) return;
+    const meta = plan.meta || {};
+    let obj = meta.objId;
+    if (obj == null) { const gd = computeGuide(this.engine, plan.angle); if (gd && gd.type === 'ball') obj = gd.ballId; }
+    const legalHere = (id) => id != null && id !== 0 && (this.rules.phase === 'break' || this.rules.targets(2).includes(id));
+    if (ps.ready('pull') && meta.kind === 'pot' && meta.pocket != null && meta.phat != null && meta.phat > 0.15 && meta.phat < 0.8 && legalHere(obj) && obj !== 8 && obj !== 9) {
+      ps.armed = 'pull'; ps.target = meta.pocket; return;
+    }
+    if (ps.ready('explosion') && obj != null && legalHere(obj) && (meta.kind !== 'pot' || (meta.phat != null && meta.phat < 0.35))) {
+      const o = this.engine.byId[obj]; if (!o) return;
+      const crowd = this.engine.balls.filter((b) => !b.pocketed && b.id !== 0 && b.id !== obj && Math.hypot(b.x - o.x, b.y - o.y) < 0.32).length;
+      if (crowd >= 2) ps.armed = 'explosion';
+    }
+  }
+
+  /** Targeting rings while a power waits for its target. */
+  _powerOverlay() {
+    if (this.phase !== 'aim' || !this.humanTurn()) return null;
+    const ps = this.powers[this.owner - 1];
+    if (!ps.armed) return null;
+    const eng = this.engine, t = this.time;
+    return (g, v) => {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+      g.save(); g.lineWidth = 2 * v.dpr;
+      if (ps.armed === 'ghost') {
+        for (const b of eng.balls) {
+          if (b.id === 0 || b.pocketed) continue;
+          const sel = ps.target === b.id;
+          g.strokeStyle = sel ? 'rgba(190,140,255,.95)' : `rgba(190,150,255,${0.25 + 0.3 * pulse})`; g.setLineDash(sel ? [] : [4 * v.dpr, 4 * v.dpr]);
+          g.beginPath(); g.arc(v.X(b.x), v.Y(b.y), R * v.s * (sel ? 1.5 : 1.35), 0, Math.PI * 2); g.stroke();
+        }
+      } else if (ps.armed === 'pull') {
+        for (const p of TABLE.pockets) {
+          const sel = ps.target === p.index;
+          g.strokeStyle = sel ? 'rgba(200,120,255,.95)' : `rgba(190,110,255,${0.25 + 0.35 * pulse})`; g.setLineDash([]);
+          g.beginPath(); g.arc(v.X(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x))), v.Y(Math.min(TABLE.W - 0.02, Math.max(0.02, p.y))), 0.075 * v.s * (sel ? 1.15 : 1), 0, Math.PI * 2); g.stroke();
+        }
+      } else if (ps.armed === 'explosion') {
+        const c = eng.cue; g.strokeStyle = `rgba(255,140,40,${0.45 + 0.4 * pulse})`;
+        g.beginPath(); g.arc(v.X(c.x), v.Y(c.y), R * v.s * 1.7, 0, Math.PI * 2); g.stroke();
+      }
+      g.restore();
+    };
+  }
+
   _afterResolve() {
+    this.beginTurn({});
+  }
+
+  // ------------------------------------------------------------------ powers
+
+  _takeSnapshot() {
+    return {
+      balls: this.engine.balls.map((b) => ({ ...b })), rules: cloneRules(this.rules), score: [...this.score], lastBreaker: this.lastBreaker,
+      powers: [this.powers[0].snapshot(), this.powers[1].snapshot()],
+    };
+  }
+
+  /** Put the armed power's physics into the engine for this shot. */
+  _installPower(eng) {
+    eng.hooks = null; eng.powerField = null; eng.ghost = null;
+    const sh = this._shot, u = sh && sh.used;
+    if (!u) return;
+    const st = powerStats(u.id, u.tier);
+    const legal = (id) => sh.brk || sh.targets.includes(id);
+    if (u.id === 'explosion') { sh.hook = explosionHook({ radius: st.radius, peak: st.peak, isLegal: legal }); eng.hooks = { contact: sh.hook }; }
+    else if (u.id === 'ghost') eng.ghost = { id: u.target, state: 'armed' };
+    else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
+  }
+
+  /** Visuals and sounds for a power as it fires during the shot. */
+  _powerFx() {
+    const sh = this._shot; if (!sh || !sh.used) return;
+    const u = sh.used;
+    if (u.id === 'explosion' && sh.hook && sh.hook.fired && !sh.fxDone) {
+      sh.fxDone = true; const f = sh.hook.fired;
+      if (f.skipped) this.hud.toast('EXPLOSION', 'warn', 'FIRST CONTACT WAS NOT LEGAL — NO BLAST');
+      else { this.effects.push({ kind: 'blast', x: f.x, y: f.y, radius: powerStats('explosion', u.tier).radius + 2 * R, t0: this.time, dur: 0.6 }); this.audio.play('boom'); }
+    }
+    if (u.id === 'pull' && sh.field && sh.field.active) {
+      const pk = TABLE.pockets[u.target];
+      if (!sh.pullFx) { sh.pullFx = { kind: 'pull', x: pk.x, y: pk.y, t0: this.time, dur: 4.5, pts: [] }; this.effects.push(sh.pullFx); this.audio.play('pull'); }
+      const b = this.engine.byId[sh.field.lastBall];
+      if (b && !b.pocketed && sh.pullFx.pts.length < 140) sh.pullFx.pts.push({ x: b.x, y: b.y });
+    }
+  }
+
+  /** After the rules have ruled: charge the powers, book XP, and open the Second Chance window. */
+  _scoreShot(result, player) {
+    const sh = this._shot; if (!sh) return;
+    const legal = legalPots({ result, targetsBefore: sh.targets, openTable: sh.openTable, mode: this.mode });
+    const a = analyseShot(this.shotEvents, legal);
+    const ps = this.powers[player - 1];
+    ps.gain(a.chargePoints);
+    if (ps.free) for (const s of ps.slots) { s.charge = 100; s.spent = false; }     // Practice: always ready
+    if (this.xpMatch) {
+      if (player === 1) { this.ledger.addShot(a); if (a.notices.length) this.hud.notice(a.notices.join('  ·  ')); }
+      else this.ledger.noteOpponentPots(legal.length);
+    }
+    sh.analysis = a;
+    this.rewind = (!result.gameOver && !result.cleared && ps.canRewind()) ? { player, shot: sh.idx, snap: sh.snap } : null;
+    this.hud.powers(this);
+  }
+
+  armPower(id) {
+    if (!this.canAct || this.charging) return false;
+    const ps = this.powers[this.owner - 1];
+    if (!ps.has(id) || id === 'second') return false;
+    if (!ps.ready(id)) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', 'NOT CHARGED YET'); return false; }
+    ps.arm(id); this.audio.play('tick');
+    if (ps.armed) this.hud.toast(POWERS[id].name.toUpperCase(), 'good', id === 'ghost' ? 'CLICK THE BALL TO PASS THROUGH' : id === 'pull' ? 'CLICK A POCKET' : 'ON THE FIRST LEGAL CONTACT');
+    this.hud.powers(this);
+    return true;
+  }
+
+  _pickTarget(ps, x, y) {
+    if (ps.armed === 'ghost') {
+      let best = null, bd = 1.8 * R;
+      for (const b of this.engine.balls) { if (b.id === 0 || b.pocketed) continue; const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
+      if (best) { ps.target = best.id; this.audio.play('tick'); this.hud.toast('GHOST SHOT', 'good', 'THROUGH THE ' + best.id); this.hud.powers(this); return true; }
+    } else if (ps.armed === 'pull') {
+      let best = null, bd = 0.22;
+      for (const p of TABLE.pockets) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+      if (best) { ps.target = best.index; this.audio.play('tick'); this.hud.toast('POCKET PULL', 'good', 'POCKET SELECTED'); this.hud.powers(this); return true; }
+    }
+    this.audio.play('deny'); return true;                      // while a target is needed, a click elsewhere does nothing
+  }
+
+  // ---- Second Chance
+  useRewind() {
+    const rw = this.rewind;
+    if (!rw || this.over || ['rolling', 'striking', 'rewinding'].includes(this.phase)) return false;
+    const ps = this.powers[rw.player - 1];
+    if (!ps.canRewind()) return false;
+    this.rewindHold = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false);
+    const from = this.engine.balls.map((b) => ({ id: b.id, x: b.x, y: b.y }));
+    const pairs = [];
+    for (const f of from) { const sv = rw.snap.balls.find((b) => b.id === f.id); if (sv && !sv.pocketed && Math.hypot(sv.x - f.x, sv.y - f.y) > 0.02) pairs.push({ from: { x: f.x, y: f.y }, to: { x: sv.x, y: sv.y } }); }
+    this.rewindAnim = { t0: this.time, dur: 0.8, from, snap: rw.snap, player: rw.player, shot: rw.shot };
+    this.effects.push({ kind: 'rewind', pairs, t0: this.time, dur: 0.95 });
+    this.pocketAnims = [];
+    this.phase = 'rewinding'; this.audio.play('rewind'); this.hud.setLocked(true); this.hud.rewind(this);
+    return true;
+  }
+  skipRewind() { if (this.rewindHold) this.endRewindWindow(); }
+  endRewindWindow() {
+    this.rewindHold = false;
+    if (this.rewind && this.rules.current !== this.rewind.player) this.rewind = null;     // the opponent is about to shoot: the window is over
+    this.hud.rewind(this); this.hud.turn(this, {});
+    if (this._aiTurn() && this.phase === 'aim') this._scheduleAI();
+  }
+  _tickRewind() {
+    const a = this.rewindAnim; if (!a) return;
+    const k = Math.min(1, (this.time - a.t0) / a.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    for (const f of a.from) {
+      const sv = a.snap.balls.find((b) => b.id === f.id), b = this.engine.byId[f.id];
+      if (!sv || !b || sv.pocketed) continue;
+      b.pocketed = false; b.x = f.x + (sv.x - f.x) * e; b.y = f.y + (sv.y - f.y) * e; b.vx = b.vy = 0;
+    }
+    if (k >= 1) this._finishRewind();
+  }
+  _finishRewind() {
+    const a = this.rewindAnim; this.rewindAnim = null;
+    for (const sv of a.snap.balls) Object.assign(this.engine.byId[sv.id], sv);
+    this.rules = cloneRules(a.snap.rules); this.score = [...a.snap.score]; this.lastBreaker = a.snap.lastBreaker;
+    this.powers[0].restore(a.snap.powers[0]); this.powers[1].restore(a.snap.powers[1]);
+    this.powers[a.player - 1].spendSecond();                       // spent after the table is back
+    if (this.xpMatch) this.ledger.revertShot(a.shot);              // the rewound shot gives its XP and charge back
+    this.rewind = null; this.rewindHold = false; this._shot = null;
+    this.engine.events.length = 0; this.shotEvents = []; this.engine.ghost = null;
+    this.hud.toast('SECOND CHANCE', 'good', 'SHOT REWOUND');
     this.beginTurn({});
   }
 
@@ -567,7 +786,15 @@ export class Game {
     const aiAim = this._aiTurn() && this.phase === 'aim';
     const showCue = (humanAim || aiAim || this.phase === 'striking' || (this.phase === 'rolling' && this.cueAlpha > 0)) && !eng.cue.pocketed;
     let guide = null;
-    if (humanAim && this.phase === 'aim' && this.settings.get('guide') !== 'off') guide = computeGuide(eng, this.aim);
+    // Aiming help follows the opponent: Rookie is generous, World Champ shows only a short line. Practice has the full guide.
+    const rank = { off: 0, short: 1, line: 2, pro: 3 };
+    const cap = this.practice || this.twoPlayer ? 'pro' : ({ easy: 'pro', medium: 'pro', hard: 'line', impossible: 'short' }[this.difficulty] || 'pro');
+    const want = this.settings.get('guide') || 'pro';
+    const style = rank[want] <= rank[cap] ? want : cap;
+    if (humanAim && this.phase === 'aim' && style !== 'off') {
+      guide = computeGuide(eng, this.aim);
+      if (guide && style === 'short') { const c = eng.cue, L = 0.55; guide = { ...guide, type: 'none', end: { x: c.x + Math.cos(this.aim) * L, y: c.y + Math.sin(this.aim) * L }, bounce: null, deflect: null }; }
+    }
     const legal = this.rules.targets(this.owner);
     const placing = this.phase === 'place' && this.humanTurn();
     const needsCall = this.rules.needsCall(this.rules.current) && this.phase === 'aim';
@@ -578,7 +805,7 @@ export class Game {
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
-      guide, guideStyle: this.settings.get('guide'),
+      guide, guideStyle: style === 'short' ? 'line' : style,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,
@@ -587,6 +814,8 @@ export class Game {
       pocketAnims: this.pocketAnims,
       charge: this.charging || (this.phase === 'striking') ? { p: this.power } : (this.canAct && this.power > 0 ? { p: this.power } : null),
       effects: this.effects,
+      cueGhost: !!(eng.ghost && eng.ghost.state === 'passing'),
+      overlay: this._powerOverlay(),
       overlayUnder: this.water && (this.poolMode || this.waveMode) ? (g, v) => this.water.draw(g, v, this.engine) : null,
     });
   }

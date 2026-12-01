@@ -351,10 +351,10 @@ export class World {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
     this.balls.group.visible = has('gameplay', 'entrance', 'card');
     this.cue.group.visible = has('gameplay') && !!this._cueWanted;
-    this.menuBalls.one.visible = this.menuBalls.nine.visible = has('menu', 'menuStart', 'players');
+    this.menuBalls.one.visible = this.menuBalls.nine.visible = has('menu', 'menuStart', 'players', 'career');
     this.loadBall.visible = this.loadLamp.visible = has('loading');
     this.pickerProps.visible = has('picker');
-    this.displayCue.group.visible = has('cues', 'menu', 'menuStart', 'players');
+    this.displayCue.group.visible = has('cues', 'menu', 'menuStart', 'players', 'career');
     this.resultBalls.eight.visible = has('results') && this.resultKind !== 9;
     this.resultBalls.nine.visible = has('results') && this.resultKind === 9;
     this.resultCue.group.visible = has('results');

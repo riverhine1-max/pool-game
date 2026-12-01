@@ -63,6 +63,7 @@ export class Scene3D {
     const inPlay = w.state.view === 'gameplay' && !w.state.anim;
     // table contents mirror the engine
     w.balls.sync(f.engine, { pocketAnims: f.pocketAnims || [], time: f.time || 0, ghost: inPlay ? f.ghostCue : null });
+    w.balls.setCueGhost(!!f.cueGhost);
     this._cue(f);
     if (f.water && f.water.pool) { f.water.paint(); w.setWater(f.water.canvas); } else w.setWater(null);
     w.update(f.dt || 1 / 60);

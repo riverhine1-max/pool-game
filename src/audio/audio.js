@@ -151,6 +151,13 @@ export class AudioEngine {
   _foul() { this._tone(150, 0.22, 0.28, { type: 'triangle', slideTo: 110 }); this._tone(112, 0.3, 0.26, { type: 'triangle', slideTo: 80, delay: 0.14 }); }
   _splash({ amp = 0.5 }) { this._burst(0.35, 0.16 * amp, { type: 'bandpass', freq: 1500, q: 0.5, sweepTo: 400 }); }
 
+  _boom() { this._tone(70, 0.35, 0.55, { type: 'sine', slideTo: 38 }); this._burst(0.3, 0.45, { type: 'lowpass', freq: 1400, sweepTo: 200 }); this._burst(0.05, 0.3, { type: 'highpass', freq: 2500 }); this._tone(180, 0.12, 0.2, { type: 'triangle', slideTo: 90 }); }
+  _whoosh() { this._burst(0.28, 0.2, { type: 'bandpass', freq: 600, q: 1.2, sweepTo: 2600 }); this._tone(420, 0.2, 0.07, { type: 'sine', slideTo: 880 }); }
+  _pull() { this._tone(320, 0.5, 0.12, { type: 'sine', slideTo: 90 }); this._burst(0.45, 0.1, { type: 'bandpass', freq: 900, q: 3, sweepTo: 220 }); }
+  _rewind() { for (let i = 0; i < 6; i++) this._tone(1200 - i * 150, 0.1, 0.1, { type: 'triangle', slideTo: 700 - i * 90, delay: i * 0.07 }); this._burst(0.5, 0.1, { type: 'bandpass', freq: 3000, q: 1, sweepTo: 600 }); }
+  _charged() { this._tone(880, 0.08, 0.12, { type: 'sine' }); this._tone(1320, 0.14, 0.12, { type: 'sine', delay: 0.07 }); }
+  _unlock() { [660, 880, 1100, 1320].forEach((f, i) => { this._tone(f, 0.5, 0.14, { type: 'sine', delay: i * 0.09 }); this._tone(f * 2, 0.3, 0.04, { delay: i * 0.09 }); }); }
+
   _win() {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       this._tone(f, 1.1, 0.18, { type: 'sine', delay: i * 0.13, attack: 0.005 });

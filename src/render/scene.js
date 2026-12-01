@@ -247,6 +247,40 @@ export class Scene {
       gr.addColorStop(1, 'rgba(255,248,225,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(v.X(e.x), v.Y(e.y), r, 0, Math.PI * 2); g.fill();
       g.restore();
+    } else if (e.kind === 'blast') {
+      // Explosion: a quick orange ring from the impact point, a bright core and a few streaks
+      const cx = v.X(e.x), cy = v.Y(e.y), rr = e.radius * v.s * (0.15 + 0.85 * Math.min(1, k * 1.6));
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 3);
+      core.addColorStop(0, `rgba(255,220,150,${0.9 * (1 - k)})`); core.addColorStop(1, 'rgba(255,120,20,0)');
+      g.fillStyle = core; g.beginPath(); g.arc(cx, cy, R * v.s * 3, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = `rgba(255,140,40,${0.95 * (1 - k)})`; g.lineWidth = (4 - 2.5 * k) * v.dpr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = `rgba(255,210,120,${0.6 * (1 - k)})`; g.lineWidth = 1.5 * v.dpr; g.beginPath(); g.arc(cx, cy, rr * 0.82, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + 0.3, r0 = rr * 0.55, r1 = rr * (0.8 + 0.25 * ((i * 7) % 3) / 2); g.strokeStyle = `rgba(255,170,60,${0.7 * (1 - k)})`; g.lineWidth = 1.6 * v.dpr; g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke(); }
+      g.restore();
+    } else if (e.kind === 'pull') {
+      // Pocket Pull: tight purple orbital rings at the pocket and a short curved trail behind the bent ball
+      const cx = v.X(Math.min(TABLE.L, Math.max(0, e.x))), cy = v.Y(Math.min(TABLE.W, Math.max(0, e.y))), fade = k < 0.1 ? k * 10 : Math.max(0, 1 - (k - 0.55) / 0.45);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { const rr = (0.05 + i * 0.017) * v.s; g.strokeStyle = `rgba(190,110,255,${0.8 * fade})`; g.lineWidth = (2.2 - i * 0.5) * v.dpr; g.setLineDash([7 * v.dpr, 5 * v.dpr]); g.lineDashOffset = -(e.t0 + k * 4) * (i % 2 ? -40 : 40) * v.dpr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke(); }
+      g.setLineDash([]);
+      if (e.pts && e.pts.length > 1) { g.lineCap = 'round'; for (let i = 1; i < e.pts.length; i++) { const a = e.pts[i - 1], b = e.pts[i], q = i / e.pts.length; g.strokeStyle = `rgba(190,120,255,${0.65 * q * fade})`; g.lineWidth = (1 + 4 * q) * v.dpr; g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(b.x), v.Y(b.y)); g.stroke(); } }
+      g.restore();
+    } else if (e.kind === 'ghostpass') {
+      const cx = v.X(e.x), cy = v.Y(e.y);
+      g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(190,140,255,${0.8 * (1 - k)})`; g.lineWidth = 2 * v.dpr;
+      g.beginPath(); g.arc(cx, cy, R * v.s * (1 + 2 * k), 0, Math.PI * 2); g.stroke(); g.restore();
+    } else if (e.kind === 'rewind') {
+      // Second Chance: blue rewind trails from where the balls were to where they return
+      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+      const p = Math.min(1, k * 1.25);
+      for (const pr of e.pairs) {
+        const hx = pr.from.x + (pr.to.x - pr.from.x) * p, hy = pr.from.y + (pr.to.y - pr.from.y) * p;
+        const grd = g.createLinearGradient(v.X(pr.from.x), v.Y(pr.from.y), v.X(hx), v.Y(hy));
+        grd.addColorStop(0, 'rgba(80,170,255,0)'); grd.addColorStop(1, `rgba(120,200,255,${0.85 * (1 - k)})`);
+        g.strokeStyle = grd; g.lineWidth = 5 * v.dpr * (1 - 0.5 * k); g.beginPath(); g.moveTo(v.X(pr.from.x), v.Y(pr.from.y)); g.lineTo(v.X(hx), v.Y(hy)); g.stroke();
+      }
+      g.restore();
     } else if (e.kind === 'chalk') {
       g.save();
       for (const p of e.parts) {

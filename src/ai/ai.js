@@ -285,7 +285,7 @@ export class AIPlayer {
     }
 
     const plan = {
-      meta: { kind: best.tag || 'pot', phat: best.sh && best.sh.phat, simPot: !!best.simPot, E: best.E },
+      meta: { kind: best.tag || 'pot', phat: best.sh && best.sh.phat, simPot: !!best.simPot, E: best.E, pocket: best.sh && best.sh.pocket, objId: best.sh && best.sh.id },
       tolCue: best.tag ? undefined : measured ? measured.half : best.sh && best.sh.tolCue * 0.5,
       angle: (best.angle !== undefined ? best.angle : best.sh.angle) + (measured ? measured.shift : 0),
       power: best.power,
