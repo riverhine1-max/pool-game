@@ -32,8 +32,8 @@ export class Game {
     this.effects = []; this.pocketAnims = [];
     this.chalk = 100;
     this.english = { x: 0, y: 0 };
-    this.power = 0; this.charging = false; this.chargeDir = 1;
-    this.pull = null;          // drag-pullback state
+    this.power = 0; this.charging = false;
+    this.chargeT = 0; this.chargeSource = null; this.touchAiming = false; this.lastMouseAngle = null;
     this.mouseWorld = { x: 1, y: 0.6 };
     this.aim = 0; this.fine = 0;
     this.ghost = null;
@@ -71,7 +71,7 @@ export class Game {
     this.rules = new EightBall({ breaker });
     this.effects = []; this.pocketAnims = [];
     this.calledPocket = null;
-    this.power = 0; this.charging = false; this.pull = null;
+    this.power = 0; this.charging = false;
     this.cuePull = 0; this.cueAlpha = 1;
     this.shotEvents = [];
     this.over = null;
@@ -116,7 +116,7 @@ export class Game {
     }
     this.calledPocket = null; this.autoCall = true;
     this.power = 0; this.cuePull = 0; this.cueAlpha = 1; this.strikeT = 0;
-    this.pull = null; this.charging = false;
+    this.charging = false;
     this.fine = 0;
     this.shotEvents = [];
     this.engine.events.length = 0;
@@ -209,60 +209,77 @@ export class Game {
 
   get canAct() { return this.phase === 'aim' && this.rules.current === 1 && !this.over; }
 
-  pointerMove(x, y) {
+  // Controls
+  //   mouse : the cue follows the pointer. HOLD the button to charge (power ramps up, aim is
+  //           locked so reaching for anything can't move it), RELEASE to shoot. Shift = precise aim.
+  //   touch : DRAG on the table to aim, then hold SHOOT (or drag the power bar).
+  _angleTo(x, y) {
+    const c = this.engine.cue;
+    return Math.hypot(x - c.x, y - c.y) > 0.02 ? Math.atan2(y - c.y, x - c.x) : null;
+  }
+
+  pointerMove(x, y, { shift = false, touch = false } = {}) {
     this.mouseWorld = { x, y };
     if (this.phase === 'place' && this.rules.current === 1) {
       const kitchen = !!(this.rules.ballInHand && this.rules.ballInHand.kitchen);
-      const valid = validPlacement(this.engine, x, y, kitchen);
-      this.ghost = { x, y, valid };
+      this.ghost = { x, y, valid: validPlacement(this.engine, x, y, kitchen) };
       return;
     }
-    if (this.canAct && !this.pull) {
-      const c = this.engine.cue;
-      if (Math.hypot(x - c.x, y - c.y) > 0.02) this.aim = Math.atan2(y - c.y, x - c.x);
-    } else if (this.pull) {
-      const dx = Math.cos(this.aim), dy = Math.sin(this.aim);
-      const back = -((x - this.pull.sx) * dx + (y - this.pull.sy) * dy);
-      this.pull.dist = Math.max(0, back);
-      this.power = Math.min(1, this.pull.dist / PULL_MAX);
-      this.cuePull = this.pull.dist > PULL_MAX ? PULL_MAX : this.pull.dist;
-      this.hud.power(this);
-    }
+    if (!this.canAct || this.charging) return;       // aim is locked while charging
+    const a = this._angleTo(x, y);
+    if (a === null) return;
+    if (touch) { if (this.touchAiming) this.aim = a; return; }
+    if (shift && this.lastMouseAngle != null) {
+      let d = a - this.lastMouseAngle;
+      while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+      this.aim += d * 0.12;                          // precision: 8x finer than the mouse
+    } else this.aim = a;
+    this.lastMouseAngle = a;
   }
 
-  pointerDown(x, y, button) {
+  /** Accept the cue ball where the ghost is (or the nearest legal spot). */
+  placeCue(x, y) {
+    const kitchen = !!(this.rules.ballInHand && this.rules.ballInHand.kitchen);
+    if (!validPlacement(this.engine, x, y, kitchen)) { this.audio.play('deny'); this.hud.toast('CAN\'T PLACE THERE', 'foul'); return; }
+    this.engine.cue.x = x; this.engine.cue.y = y;
+    this.rules.ballInHand = null; this.ghost = null;
+    this.phase = 'aim';
+    this.aim = this._defaultAim();
+    this.lastMouseAngle = null;
+    this.audio.play('place');
+    this.hud.turn(this, {});
+  }
+
+  /** Space / Enter while placing: keep the cue ball where it is. */
+  acceptPlacement() {
+    if (this.phase !== 'place' || this.rules.current !== 1) return;
+    const kitchen = !!(this.rules.ballInHand && this.rules.ballInHand.kitchen);
+    const c = this.engine.cue;
+    const p = nearestPlacement(this.engine, this.ghost ? this.ghost.x : c.x, this.ghost ? this.ghost.y : c.y, kitchen);
+    this.placeCue(p.x, p.y);
+  }
+
+  pointerDown(x, y, button, { touch = false } = {}) {
     this.audio.unlock();
-    if (this.phase === 'place' && this.rules.current === 1) {
-      const kitchen = !!(this.rules.ballInHand && this.rules.ballInHand.kitchen);
-      if (validPlacement(this.engine, x, y, kitchen)) {
-        this.engine.cue.x = x; this.engine.cue.y = y;
-        this.rules.ballInHand = null; this.ghost = null;
-        this.phase = 'aim';
-        this.audio.play('place');
-        this.hud.turn(this, {});
-      } else this.audio.play('deny');
-      return;
-    }
+    if (this.phase === 'place' && this.rules.current === 1) { this.placeCue(x, y); return; }
     if (!this.canAct) return;
-    if (button === 2) { this.pull = null; this.cuePull = 0; this.power = 0; this.hud.power(this); return; }
-    // clicking a pocket calls it for the 8-ball
+    if (button === 2) { this.cancelCharge(); return; }
+    // while the 8-ball must be called, clicking near a pocket picks it
     if (this.rules.needsCall(1)) {
       for (const p of TABLE.pockets) {
-        if (Math.hypot(p.x - x, p.y - y) < 0.11) { this.calledPocket = p.index; this.autoCall = false; this.audio.play('tick'); this.hud.turn(this, {}); return; }
+        if (Math.hypot(p.x - x, p.y - y) < 0.12) { this.calledPocket = p.index; this.autoCall = false; this.audio.play('tick'); this.hud.turn(this, {}); return; }
       }
     }
-    this.pull = { sx: x, sy: y, dist: 0 };
+    if (touch) { this.touchAiming = true; const a = this._angleTo(x, y); if (a !== null) this.aim = a; return; }
+    this.chargeStart('mouse');
   }
 
-  pointerUp() {
-    if (!this.pull) return;
-    const pw = this.power;
-    this.pull = null;
-    if (pw > 0.035 && this.canAct) this._fire({ angle: this.aim, power: pw });
-    else { this.cuePull = 0; this.power = 0; this.hud.power(this); }
+  pointerUp({ touch = false } = {}) {
+    if (touch) { this.touchAiming = false; return; }
+    if (this.charging && this.chargeSource === 'mouse') this.chargeEnd();
   }
 
-  nudgeAim(delta) { if (this.canAct && !this.pull) this.aim += delta; }
+  nudgeAim(delta) { if (this.canAct && !this.charging) this.aim += delta; }
 
   /** Set the power directly (power meter / keyboard) and move the cue back to match. */
   setPower(p) {
@@ -277,17 +294,27 @@ export class Game {
     else this.setPower(0);
   }
 
-  // SHOOT button / space: hold to charge (power sweeps up and down), release to fire
-  chargeStart() {
+  // SHOOT button / Space / mouse hold: power ramps up while held; release to shoot.
+  chargeStart(source = 'button') {
     this.audio.unlock();
     if (!this.canAct || this.charging) return;
-    this.charging = true; this.power = 0; this.chargeDir = 1;
+    this.charging = true; this.chargeSource = source; this.chargeT = 0; this.power = 0;
+    this.hud.clearToast(); this.hud.coach(this);
   }
   chargeEnd() {
     if (!this.charging) return;
     this.charging = false;
-    if (this.canAct && this.power > 0.035) this._fire({ angle: this.aim, power: this.power });
-    else { this.power = 0; this.cuePull = 0; this.hud.power(this); }
+    const held = this.chargeT, pw = this.power;
+    if (this.canAct && held > 0.14 && pw > 0.04) this._fire({ angle: this.aim, power: pw });
+    else {
+      this.power = 0; this.cuePull = 0; this.hud.power(this);
+      if (this.canAct) this.hud.toast('HOLD TO CHARGE', '', 'RELEASE TO SHOOT');
+    }
+    this.hud.coach(this);
+  }
+  cancelCharge() {
+    this.charging = false; this.power = 0; this.cuePull = 0;
+    this.hud.power(this); this.hud.coach(this);
   }
 
   setEnglish(x, y) {
@@ -324,6 +351,7 @@ export class Game {
 
     this.phase = 'striking';
     this.strikeT = 0;
+    if (human) this.settings.set('shots', (this.settings.get('shots') || 0) + 1);
     this._pending = { angle: a, power: p, offsetX: ox, offsetY: oy, miscue, speed: powerToSpeed(p) };
     this.charging = false;
     this.hud.setLocked(true);
@@ -382,9 +410,8 @@ export class Game {
     const ph = this.phase;
 
     if (this.charging) {
-      this.power += this.chargeDir * dt * 0.95;
-      if (this.power >= 1) { this.power = 1; this.chargeDir = -1; }
-      if (this.power <= 0) { this.power = 0; this.chargeDir = 1; }
+      this.chargeT += dt;
+      this.power = Math.min(1, this.chargeT / 1.5);
       this.cuePull = this.power * PULL_MAX;
       this.hud.power(this);
     }
@@ -511,6 +538,7 @@ export class Game {
       calledPocket: needsCall || (this.rules.needsCall(this.rules.current) && this.phase !== 'place') ? this.calledPocket : null,
       pocketHints: needsCall && this.rules.current === 1 ? TABLE.pockets.map((p) => p.index) : null,
       pocketAnims: this.pocketAnims,
+      charge: this.charging || (this.phase === 'striking') ? { p: this.power } : (this.canAct && this.power > 0 ? { p: this.power } : null),
       effects: this.effects,
       overlayUnder: this.water && (this.poolMode || this.waveMode) ? (g, v) => this.water.draw(g, v, this.engine) : null,
     });

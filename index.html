@@ -41,7 +41,8 @@
   </div>
 </header>
 
-<div id="status" class="hidden">Break — YOU</div>
+<div id="status" class="pill hidden">Break — YOU</div>
+<div id="coach" class="pill hidden"></div>
 <div id="toast" role="status"></div>
 <div id="thinking" class="hidden"><i></i><i></i><i></i><span>OPPONENT IS LINING UP</span></div>
 
@@ -51,7 +52,7 @@
   <div id="english-readout" class="english-readout">CENTER</div>
   <div id="chalk-control">
     <span class="chalk-label">CHALK</span>
-    <div class="chalk-meter"><span id="chalk-fill"></span></div>
+    <div class="chalk-meter" id="chalk-meter" title="Chalk the cue (C)"><span id="chalk-fill"></span></div>
     <span id="chalk-readout" class="chalk-readout">100%</span>
   </div>
   <button id="chalk-button" class="btn tiny ghost" type="button">CHALK UP</button>
@@ -62,9 +63,9 @@
   <div id="power-meter" class="power-meter" aria-label="Shot power"><span id="power-fill"></span><b id="power-readout">0</b></div>
   <button id="shoot-button" class="btn plate" type="button">SHOOT</button>
   <div class="hint-small">HOLD TO CHARGE</div>
+  <div class="fine-aim"><button id="aim-left" class="btn tiny ghost" type="button" aria-label="Aim left">◄</button><span>AIM</span><button id="aim-right" class="btn tiny ghost" type="button" aria-label="Aim right">►</button></div>
 </aside>
 
-<div id="help" class="hidden">MOVE TO AIM &nbsp;·&nbsp; DRAG BACK TO SHOOT &nbsp;·&nbsp; SCROLL OR ← → FOR FINE AIM &nbsp;·&nbsp; SPACE TO CHARGE</div>
 
 <!-- ============================ start screen ============================ -->
 <section id="start-screen" class="screen">

@@ -13,17 +13,19 @@ straight from disk won't work.
 
 ## Playing
 
-| Action | Desktop | Touch |
+| Action | Mouse + keyboard | Touch |
 |---|---|---|
-| Aim | move the mouse | drag on the table |
-| Fine aim | mouse wheel, `←` `→` (hold `Shift` for finer) | |
-| Shoot | press, **drag back** along the cue, release | drag the power bar, or hold **SHOOT** and release |
-| Power | pull-back distance, power bar, `↑` `↓`, or hold `Space` | |
+| Aim | move the mouse; the cue follows it | drag on the table |
+| Precise aim | hold `Shift` while moving, or mouse wheel / `←` `→` | the ◄ ► buttons |
+| Shoot | **hold the button** (power builds, aim locks), **release** to shoot | hold **SHOOT** and release, or drag the power bar |
+| Cancel a charge | right-click or `Esc` | |
 | English / spin | drag the dot on the cue-ball pad (double-click resets) | |
-| Chalk | **CHALK UP** or `C` (low chalk + big english risks a miscue) | |
-| Place cue ball (ball in hand) | click a legal spot | tap |
+| Chalk | click the chalk bar or press `C` (low chalk + big english risks a miscue) | **CHALK UP** |
+| Place cue ball (ball in hand) | click a spot, or `Space` to keep it where it is | tap |
 | Call the 8-ball pocket | click a pocket (otherwise it picks the one you're aiming at) | |
 | Pause / settings | `Esc` | menu button |
+
+On a mouse the controls sit on the table's own rails so the table can fill the window.
 
 Modes (top right): **Pool Pool** turns the table into a shallow pool (ripples from every ball, water drag).
 **Wavepool** adds a wave machine whose swells push moving balls around.

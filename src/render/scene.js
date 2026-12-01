@@ -111,6 +111,7 @@ export class Scene {
     if (f.pocketAnims) for (const a of f.pocketAnims) this._pocketAnim(g, v, a, f.time || 0);
 
     if (f.effects) for (const e of f.effects) this._effect(g, v, e, f.time || 0);
+    if (f.charge && eng && eng.cue && !eng.cue.pocketed) this._chargeRing(g, v, eng.cue, f.charge.p);
     if (f.cue && f.cue.visible && eng && eng.cue && !eng.cue.pocketed) this._cue(g, v, eng.cue, f.cue);
     if (f.overlay) f.overlay(g, v);
   }
@@ -309,6 +310,25 @@ export class Scene {
     hl.addColorStop(0, 'rgba(255,255,255,0.28)'); hl.addColorStop(0.35, 'rgba(255,255,255,0)'); hl.addColorStop(1, 'rgba(0,0,0,0.18)');
     g.fillStyle = hl;
     g.beginPath(); g.moveTo(-0.034 * s, -0.006 * s); g.lineTo(-L * s, -0.0149 * s); g.lineTo(-L * s, 0.0149 * s); g.lineTo(-0.034 * s, 0.006 * s); g.closePath(); g.fill();
+    g.restore();
+  }
+
+  /** A ring around the cue ball that fills as power builds: green -> amber -> red. */
+  _chargeRing(g, v, cueBall, p) {
+    if (p <= 0.005) return;
+    const cx = v.X(cueBall.x), cy = v.Y(cueBall.y), r = R * v.s * 2.5;
+    const col = p < 0.5 ? `rgb(${Math.round(80 + 250 * p)},210,120)` : `rgb(240,${Math.round(210 - 300 * (p - 0.5))},80)`;
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 5 * v.dpr;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = col; g.lineWidth = 3.2 * v.dpr;
+    g.shadowColor = col; g.shadowBlur = 8 * v.dpr;
+    g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = '#fff'; g.font = `600 ${Math.round(13 * v.dpr)}px Oswald, Arial Narrow, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(Math.round(p * 100), cx, cy - r - 11 * v.dpr);
     g.restore();
   }
 

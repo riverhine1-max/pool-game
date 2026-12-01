@@ -1,5 +1,8 @@
 // HUD: everything that lives in the DOM on top of the canvas.
 
+import { TABLE } from '../physics/table.js';
+import { BORDER } from '../render/tableArt.js';
+
 const BALL_CSS = {
   1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#16161a',
 };
@@ -47,7 +50,7 @@ export class HUD {
 
     // SHOOT: hold to charge, release to fire
     const sb = $('shoot-button');
-    sb.addEventListener('pointerdown', (e) => { e.preventDefault(); sb.setPointerCapture(e.pointerId); g.chargeStart(); });
+    sb.addEventListener('pointerdown', (e) => { e.preventDefault(); sb.setPointerCapture(e.pointerId); g.chargeStart('button'); });
     sb.addEventListener('pointerup', () => g.chargeEnd());
     sb.addEventListener('pointercancel', () => g.chargeEnd());
 
@@ -65,6 +68,63 @@ export class HUD {
     pad.addEventListener('dblclick', () => { g.setEnglish(0, 0); this.english(g); });
 
     $('chalk-button').addEventListener('click', () => g.chalkUp());
+    $('chalk-meter').addEventListener('click', () => g.chalkUp());
+
+    // fine-aim arrows (touch): hold to keep turning, speeds up after a moment
+    for (const [id, dir] of [['aim-left', 1], ['aim-right', -1]]) {
+      const el = $(id); let timer = null, t0 = 0;
+      const stop = () => { clearInterval(timer); timer = null; };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); el.setPointerCapture(e.pointerId); t0 = performance.now();
+        g.nudgeAim(dir * 0.0015);
+        timer = setInterval(() => g.nudgeAim(dir * (performance.now() - t0 > 700 ? 0.004 : 0.0012)), 30);
+      });
+      el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+    }
+  }
+
+  // ------------------------------------------------------------------ layout
+
+  /** Place the controls relative to the table. Called after every scene resize. */
+  layout(scene) {
+    const v = scene.view, d = v.dpr;
+    const L = v.X(-BORDER) / d, Rr = v.X(TABLE.L + BORDER) / d, T = v.Y(TABLE.W + BORDER) / d, B = v.Y(-BORDER) / d;
+    const rail = BORDER * v.s / d, wood = 0.041 * v.s / d;
+    const cx = (L + Rr) / 2, cy = (T + B) / 2, tw = Rr - L;
+    const rootStyle = document.documentElement.style;
+    // prompt pills ride on the rails, away from the pockets
+    const put = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
+    put($('status'), L + tw * 0.27, B - wood);
+    put($('coach'), L + tw * 0.73, T + wood);
+    $('toast').style.top = Math.round(T + rail + 10) + 'px';
+
+    if (document.body.classList.contains('rail-ui')) {
+      const pad = Math.max(30, Math.min(70, Math.round(rail - 6)));
+      rootStyle.setProperty('--pad', pad + 'px');
+      const meter = Math.max(90, Math.min(240, Math.round((B - T) * 0.4)));
+      rootStyle.setProperty('--meter', meter + 'px');
+      const eng = $('english-control'), sho = $('shot-control');
+      eng.style.left = Math.round(L + (rail - pad) / 2) + 'px';
+      eng.style.top = Math.round(cy - (pad + 13) / 2) + 'px';
+      sho.style.left = Math.round(Rr - rail + (rail - pad) / 2) + 'px';
+      sho.style.right = 'auto';
+      sho.style.top = Math.round(cy - (meter + 6 + 30) / 2) + 'px';
+      eng.style.bottom = 'auto';
+    }
+  }
+
+  /** The one-line "what do I do now" hint, shown until the player has taken a few shots. */
+  coach(game) {
+    const el = $('coach');
+    const touch = document.body.classList.contains('touch');
+    let t = '';
+    if (game.phase === 'place' && game.rules.current === 1) t = touch ? 'TAP TO PLACE THE CUE BALL' : 'CLICK TO PLACE  ·  SPACE KEEPS IT HERE';
+    else if (game.canAct) {
+      if (game.charging) t = 'RELEASE TO SHOOT';
+      else if ((this.settings.get('shots') || 0) < 4) t = touch ? 'DRAG TO AIM  ·  HOLD SHOOT, RELEASE TO FIRE' : 'MOVE TO AIM  ·  HOLD CLICK  ·  RELEASE TO SHOOT  ·  SHIFT = PRECISE';
+    }
+    el.textContent = t;
+    el.classList.toggle('hidden', !t);
   }
 
   // ------------------------------------------------------------------ small displays
@@ -104,6 +164,8 @@ export class HUD {
     this.toastTimer = setTimeout(() => { t.classList.remove('show'); }, 1500);
   }
 
+  clearToast() { clearTimeout(this.toastTimer); $('toast').classList.remove('show'); }
+
   status(text) { $('status').textContent = text; }
 
   // ------------------------------------------------------------------ game state
@@ -113,7 +175,6 @@ export class HUD {
     $('status').classList.remove('hidden');
     $('english-control').classList.remove('hidden');
     $('shot-control').classList.remove('hidden');
-    $('help').classList.remove('hidden');
     game.english = { x: 0, y: 0 };
     this.english(game); this.power(game); this.chalk(game); this.setLocked(false);
     this._buildTrays();
@@ -173,6 +234,7 @@ export class HUD {
     else text = `${who === 1 ? 'YOUR' : "OPPONENT'S"} SHOT — ${r.groupLabel(who)}`;
     this.status(text);
     this.setLocked(who !== 1 || game.phase === 'rolling');
+    this.coach(game);
     if (intro) this.toast(r.phase === 'break' ? (who === 1 ? 'BREAK SHOT' : 'OPPONENT BREAKS') : '', '', who === 1 ? 'YOUR TURN' : '');
     game.audio.setRolling(0);
   }
@@ -205,5 +267,6 @@ export class HUD {
     $('over-score').textContent = `${game.score[0]} – ${game.score[1]}`;
     setTimeout(() => $('over-screen').classList.remove('hidden'), 900);
     this.status(win ? 'RACK WON' : 'RACK LOST');
+    $('coach').classList.add('hidden');
   }
 }

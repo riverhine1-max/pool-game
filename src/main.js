@@ -15,6 +15,9 @@ window.addEventListener('error', (e) => {
 });
 
 const $ = (id) => document.getElementById(id);
+// Mouse + keyboard get controls mounted on the table rails; touch keeps big side panels.
+const touchUI = matchMedia('(pointer: coarse)').matches;
+document.body.classList.add(touchUI ? 'touch' : 'rail-ui');
 const settings = new Settings();
 const canvas = $('game');
 const audio = new AudioEngine(settings);
@@ -113,7 +116,7 @@ function toMenu() {
   game.running = false; game.phase = 'menu';
   clearTimeout(game.aiTimer); game.ai.cancel();
   $('over-screen').classList.add('hidden');
-  for (const id of ['topbar', 'status', 'english-control', 'shot-control', 'help', 'thinking']) $(id).classList.add('hidden');
+  for (const id of ['topbar', 'status', 'english-control', 'shot-control', 'coach', 'thinking']) $(id).classList.add('hidden');
   $('start-screen').classList.remove('hidden');
   menuBackdrop();
 }
@@ -126,16 +129,17 @@ $('menu-return-button').addEventListener('click', toMenu);
 
 // ---------------------------------------------------------------- canvas input
 const pt = (e) => scene.toWorld(e.clientX, e.clientY);
-canvas.addEventListener('pointermove', (e) => { if (game.running && !game.paused) { const p = pt(e); game.pointerMove(p.x, p.y); } });
+const opts = (e) => ({ shift: e.shiftKey, touch: e.pointerType !== 'mouse' });
+canvas.addEventListener('pointermove', (e) => { if (game.running && !game.paused) { const p = pt(e); game.pointerMove(p.x, p.y, opts(e)); } });
 canvas.addEventListener('pointerdown', (e) => {
   if (!game.running || game.paused) return;
   canvas.setPointerCapture(e.pointerId);
   const p = pt(e);
-  game.pointerMove(p.x, p.y);
-  game.pointerDown(p.x, p.y, e.button);
+  game.pointerMove(p.x, p.y, opts(e));
+  game.pointerDown(p.x, p.y, e.button, opts(e));
 });
-canvas.addEventListener('pointerup', () => game.pointerUp());
-canvas.addEventListener('pointercancel', () => game.pointerUp());
+canvas.addEventListener('pointerup', (e) => game.pointerUp(opts(e)));
+canvas.addEventListener('pointercancel', (e) => game.pointerUp(opts(e)));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => {
   if (!game.running || game.paused) return;
@@ -145,30 +149,27 @@ canvas.addEventListener('wheel', (e) => {
 
 addEventListener('keydown', (e) => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;
-  if (e.key === 'Escape') { game.paused ? closePause() : openPause(); return; }
+  if (e.key === 'Escape') { if (game.charging) { game.cancelCharge(); return; } game.paused ? closePause() : openPause(); return; }
   if (!game.running || game.paused) return;
   const fine = e.shiftKey ? 0.0006 : 0.003;
   if (e.key === 'ArrowLeft') { game.nudgeAim(fine); e.preventDefault(); }
   else if (e.key === 'ArrowRight') { game.nudgeAim(-fine); e.preventDefault(); }
-  else if (e.key === ' ' && !e.repeat) { game.chargeStart(); e.preventDefault(); }
+  else if ((e.key === ' ' || e.key === 'Enter') && game.phase === 'place') { game.acceptPlacement(); e.preventDefault(); }
+  else if (e.key === ' ' && !e.repeat) { game.chargeStart('key'); e.preventDefault(); }
   else if (e.key === 'c' || e.key === 'C') game.chalkUp();
-  else if (e.key === 'ArrowUp') { game.setPower(Math.min(1, game.power + 0.05)); e.preventDefault(); }
-  else if (e.key === 'ArrowDown') { game.setPower(Math.max(0, game.power - 0.05)); e.preventDefault(); }
-  else if (e.key === 'Enter' && game.canAct && game.power > 0.035) game.releasePower();
 });
-addEventListener('keyup', (e) => { if (e.key === ' ') game.chargeEnd(); });
+addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.chargeSource === 'key') game.chargeEnd(); });
+// the page losing focus mid-charge must not fire a shot
+addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
 
 // ---------------------------------------------------------------- resize
 function applyMargins() {
-  const short = innerHeight < 520, narrow = innerWidth < 760;
-  if (short) Object.assign(scene.margin, { top: 58, bottom: 6, left: 96, right: 92 });
-  else if (narrow) Object.assign(scene.margin, { top: 126, bottom: 30, left: 10, right: 10 });
-  else Object.assign(scene.margin, { top: 92, bottom: 30, left: 128, right: 122 });
+  const compact = innerHeight < 700;
+  document.body.classList.toggle('compact', compact);
+  if (touchUI) Object.assign(scene.margin, innerHeight < 520 ? { top: 58, bottom: 6, left: 96, right: 92 } : { top: 92, bottom: 30, left: 128, right: 122 });
+  else Object.assign(scene.margin, { top: compact ? 62 : 82, bottom: 8, left: 8, right: 8 }); // the table fills the window
 }
+function relayout() { applyMargins(); scene.resize(); hud.layout(scene); }
 let rz;
-addEventListener('resize', () => {
-  clearTimeout(rz);
-  rz = setTimeout(() => { applyMargins(); scene.resize(); }, 80);
-});
-applyMargins();
-scene.resize();
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayout, 80); });
+relayout();
