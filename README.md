@@ -58,7 +58,7 @@ scales its execution error to that window. **It runs in a Web Worker**, so think
 
 ## Performance
 
-Overhead gameplay draws about 60 draw calls and 53,000 triangles per frame. Only balls and the cue cast shadows,
+Overhead gameplay draws about 70 draw calls and 80,000 triangles per frame (shadow pass included; it was 116 and 153,000). Only balls and the cue cast shadows,
 the room is skipped from the overhead camera, and the AI is off the main thread. Quality adapts: **Graphics: Auto**
 steps from High (MSAA, bloom, 2x pixels) to Medium to Low if frames stay slow. Force a tier with Settings or `?q=1..3`.
 
