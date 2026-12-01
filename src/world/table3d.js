@@ -145,7 +145,7 @@ export function buildTable() {
   const { map: clothMap, bump } = clothTextures({ repeat: [8, 8] });
   const clothMat = new THREE.MeshStandardMaterial({ map: clothMap, bumpMap: bump, bumpScale: 1.6, roughness: 0.97, metalness: 0, color: 0xffffff });
   const brass = new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
-  const leather = new THREE.MeshStandardMaterial({ map: leatherTexture({ repeat: [4, 2] }), roughness: 0.7, side: THREE.BackSide, color: 0x6a5048 });
+  const leather = new THREE.MeshStandardMaterial({ map: leatherTexture({ repeat: [4, 2] }), roughness: 0.7, side: THREE.BackSide, color: 0x2e2420 });
   const dark = new THREE.MeshBasicMaterial({ color: 0x000000 });     // unlit: a lit black still reads grey under strong lamps
 
   // --- cloth bed

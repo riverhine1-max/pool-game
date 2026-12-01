@@ -11,7 +11,8 @@ const w = +(q.get('w') || 1672), h = +(q.get('h') || 941);
 await document.fonts.load('700 40px Oswald').catch(()=>{});
 const num = (k) => (q.get(k) || '').split(',').map(Number);
 if (q.get('cam')) { const c = num('cam'); Object.assign(VIEWS[view], { pos: c.slice(0, 3), target: c.slice(3, 6), fov: c[6] }); if (q.get('dof')) { const d = num('dof'); Object.assign(VIEWS[view], { focus: d[0], aperture: d[1], maxblur: d[2] }); } }
-for (const k of ['menuOne', 'menuNine', 'board', 'cueTip', 'cueDir', 'resultBall', 'resultCueTip', 'resultCueDir']) if (q.get(k)) VIEWS.props[k] = num(k);
+if (q.get('light')) { const l = num('light'); VIEWS[view].light = { key: l[0], kp: l.slice(1, 4), kt: l.slice(4, 7) }; }
+for (const k of ['resultBallFace', 'menuOne', 'menuNine', 'board', 'cueTip', 'cueDir', 'resultBall', 'resultCueTip', 'resultCueDir']) if (q.get(k)) VIEWS.props[k] = num(k);
 const world = new World();
 document.body.appendChild(world.canvas);
 world.setSize(w, h, 1);

@@ -65,7 +65,7 @@ export class Balls3D {
 
 function cueGeometry() {
   // radius profile along the length: tip -> ferrule -> shaft -> joint -> butt
-  const pts = [[0.0, 0.0059], [0.012, 0.0062], [0.06, 0.0064], [0.84, 0.0112], [0.86, 0.0116], [1.30, 0.0152], [CUE_LEN - 0.012, 0.0158], [CUE_LEN, 0.0152]];
+  const pts = [[0.0, 0.0059], [0.012, 0.0062], [0.06, 0.0064], [1.08, 0.0125], [1.10, 0.0129], [1.36, 0.0153], [CUE_LEN - 0.012, 0.0158], [CUE_LEN, 0.0152]];
   const rings = 120, seg = 40;
   const radiusAt = (l) => { for (let i = 0; i < pts.length - 1; i++) { if (l <= pts[i + 1][0]) { const t = (l - pts[i][0]) / (pts[i + 1][0] - pts[i][0]); return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t; } } return pts[pts.length - 1][1]; };
   const pos = [], uv = [], idx = [];
@@ -101,7 +101,7 @@ export class Cue3D {
     const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0059, 0.007, 24), tipMat); tip.position.y = -0.0035; tip.castShadow = true;
     const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0063, 0.026, 24), new THREE.MeshPhysicalMaterial({ color: 0xf2ede0, roughness: 0.35, clearcoat: 0.6 })); ferrule.position.y = 0.013;
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0152, 0.0152, 0.012, 40), new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.22 })); cap.position.y = CUE_LEN + 0.004;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.012, 32), new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.25 })); collar.position.y = 0.85;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.012, 32), new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.25 })); collar.position.y = 1.095;
     this.group.add(tip, ferrule, cap, collar);
     this.setFinish(finishId);
   }

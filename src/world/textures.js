@@ -48,7 +48,7 @@ export function woodTexture({ w = 1024, h = 512, base = '#4a2111', dark = '#1d0a
 }
 
 /** Napped billiard cloth: colour map and a bump map from the same weave. */
-export function clothTextures({ color = [0, 58, 92], size = 512, repeat = [6, 3] } = {}) {
+export function clothTextures({ color = [0, 68, 82], size = 512, repeat = [6, 3] } = {}) {
   const c = canvas(size, size), g = c.getContext('2d'), b = canvas(size, size), gb = b.getContext('2d');
   const img = g.createImageData(size, size), imb = gb.createImageData(size, size), r = rng(42);
   const field = new Float32Array(size * size);
@@ -144,7 +144,7 @@ export function cueTexture(finish) {
   const c = canvas(W, H), g = c.getContext('2d'), r = rng(77);
   const f = finish;
   // shaft: u 0 .. 0.57; wrap collar; butt beyond
-  const shaftEnd = 0.57, buttStart = 0.585;
+  const shaftEnd = 0.73, buttStart = 0.745;
   const shaft = woodTexture({ w: 2048, h: 256, ...f.shaft, seed: 21, figure: 1.6 }).image;
   g.drawImage(shaft, 0, 0, W * shaftEnd, H);
   // curly maple "bird's-eye" flecks
@@ -156,15 +156,15 @@ export function cueTexture(finish) {
   g.fillStyle = f.butt.base;
   for (let k = 0; k < 4; k++) {
     const cy = (k + 0.5) * (H / 4);
-    g.beginPath(); g.moveTo(W * buttStart, cy - 26); g.lineTo(W * (shaftEnd - 0.11), cy); g.lineTo(W * buttStart, cy + 26); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(W * buttStart, cy - 26); g.lineTo(W * (shaftEnd - 0.085), cy); g.lineTo(W * buttStart, cy + 26); g.closePath(); g.fill();
   }
   // brass rings + diamond inlays on the butt
   const ring = (u, wpx) => { g.fillStyle = '#d9b15c'; g.fillRect(W * u, 0, wpx, H); };
-  ring(0.61, 14); ring(0.628, 8); ring(0.96, 12); ring(0.975, 6);
-  for (const u of [0.72, 0.86]) {
+  ring(0.757, 14); ring(0.774, 8); ring(0.968, 12); ring(0.982, 6);
+  for (const u of [0.835, 0.92]) {
     const cx = W * u, cy = H * 0.5;
-    g.fillStyle = '#d9b15c'; g.beginPath(); g.moveTo(cx - 95, cy); g.lineTo(cx, cy - 50); g.lineTo(cx + 95, cy); g.lineTo(cx, cy + 50); g.closePath(); g.fill();
-    g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(cx - 80, cy); g.lineTo(cx, cy - 38); g.lineTo(cx + 80, cy); g.lineTo(cx, cy + 38); g.closePath(); g.fill();
+    g.fillStyle = '#d9b15c'; g.beginPath(); g.moveTo(cx - 70, cy); g.lineTo(cx, cy - 46); g.lineTo(cx + 70, cy); g.lineTo(cx, cy + 46); g.closePath(); g.fill();
+    g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(cx - 58, cy); g.lineTo(cx, cy - 35); g.lineTo(cx + 58, cy); g.lineTo(cx, cy + 35); g.closePath(); g.fill();
   }
   return tex(c, { wrap: false, aniso: 16 });
 }

@@ -27,9 +27,9 @@ export function buildLamp({ radius = 0.26, height = 0.2, drop = 1.0, intensity =
   const shell = new THREE.LatheGeometry(prof, 56);
   const brass = new THREE.MeshStandardMaterial({ color: 0xcfa24a, metalness: 1, roughness: 0.3, side: THREE.DoubleSide, envMapIntensity: 2.2, emissive: 0x3a2208, emissiveIntensity: 0.6 });
   const dome = new THREE.Mesh(shell, brass); dome.castShadow = false;
-  const inner = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.98, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.82, 0.52).multiplyScalar(1.6 * glow), toneMapped: false }));
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.98, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.82, 0.52).multiplyScalar(0.85 * glow), toneMapped: false }));
   inner.rotation.x = Math.PI / 2; inner.position.y = 0.002;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 0.7).multiplyScalar(3), toneMapped: false }));
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 0.7).multiplyScalar(1.4), toneMapped: false }));
   bulb.position.y = 0.05;
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, drop, 8), mat(0x15110d, 0.7));
   cord.position.y = height + drop / 2;
@@ -131,7 +131,7 @@ function buildSecondTable() {
 /** The wooden sign board for the game-selection screen: arched top, bolts, brass medallion. */
 export function buildSignBoard() {
   const g = new THREE.Group(); g.name = 'signboard';
-  const W = 2.18, H = 1.30, archH = 0.2, archW = 0.9;
+  const W = 2.18, H = 1.17, archH = 0.2, archW = 0.9;
   const s = new THREE.Shape();
   s.moveTo(-W / 2, -H / 2); s.lineTo(W / 2, -H / 2); s.lineTo(W / 2, H / 2); s.lineTo(archW / 2 + 0.16, H / 2);
   s.quadraticCurveTo(archW / 2 + 0.04, H / 2 + 0.02, archW / 2 - 0.05, H / 2 + archH * 0.7);
@@ -141,7 +141,7 @@ export function buildSignBoard() {
   s.lineTo(-W / 2, H / 2); s.closePath();
   const geo = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 4, curveSegments: 20 });
   const wood = woodTexture({ w: 2048, h: 1024, base: '#3a170b', dark: '#150602', light: '#7a3a1a', seed: 17, figure: 1.5, repeat: [0.5, 0.5] });
-  const board = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2 }));
+  const board = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.45 }));
   g.add(board);
   // recessed centre panel (slightly darker) and a thin brass inlay line
   const panel = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, H - 0.14, 0.012), new THREE.MeshPhysicalMaterial({ map: wood, color: 0xb8a08c, roughness: 0.4, clearcoat: 0.6 }));
@@ -203,17 +203,18 @@ export function buildRoom() {
 
   // --- lamps over the main table (and a pair over the second table)
   const lamps = [];
-  for (const [x, y, z, r, intensity] of [[-1.15, 1.22, -1.05, 0.27, 2.2], [1.15, 1.22, -1.05, 0.27, 2.2], [3.5, 1.45, -1.9, 0.2, 0.5], [4.45, 1.5, -1.9, 0.2, 0.5]]) {
+  for (const [x, y, z, r, intensity] of [[-1.2, 1.15, -1.25, 0.2, 0.5], [1.2, 1.15, -1.25, 0.2, 0.5], [3.5, 1.45, -1.9, 0.2, 0.3], [4.45, 1.5, -1.9, 0.2, 0.3]]) {
     const l = buildLamp({ radius: r, height: r * 0.8, drop: 3.2 - y, intensity }); l.position.set(x, y, z); lamps.push(l); g.add(l);
   }
   const hanging = lamps.slice(0, 2);
 
   // --- seating area against the north wall
-  const sofa = buildSofa(); sofa.position.set(-0.4, FLOOR_Y, -2.15); dress.add(sofa);
-  const side = buildSideTable(); side.position.set(-1.9, FLOOR_Y, -2.15); dress.add(side);
-  const plant = buildPlant(1.35); plant.position.set(-2.6, FLOOR_Y, -2.3); dress.add(plant);
+  const sofa = buildSofa(); sofa.position.set(0.55, FLOOR_Y, -2.15); dress.add(sofa);
+  const side = buildSideTable(); side.position.set(-0.75, FLOOR_Y, -2.2); dress.add(side);
+  const plant = buildPlant(0.95); plant.position.set(-1.25, FLOOR_Y, -2.35); dress.add(plant);
   const plant2 = buildPlant(0.8); plant2.position.set(5.6, FLOOR_Y, -2.2); dress.add(plant2);
-  const pic = buildPicture(0.9, 1.15, 'rack'); pic.position.set(-1.75, 0.95, -2.66); dress.add(pic);
+  const rack2 = buildCueRack(5); rack2.position.set(1.75, FLOOR_Y + 0.55, -2.64); dress.add(rack2);
+  const pic = buildPicture(0.9, 1.15, 'rack'); pic.position.set(-0.2, 0.95, -2.66); dress.add(pic);
   const pic2 = buildPicture(1.0, 0.8, 'lone'); pic2.position.set(-4.0, 0.9, -2.66); dress.add(pic2);
   const second = buildSecondTable(); second.position.set(4.3, FLOOR_Y + 0.82, -1.0); dress.add(second);
 

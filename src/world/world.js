@@ -122,7 +122,7 @@ export class World {
     this.scene.add(fill, hemi);
     this.lights = { key, fill, hemi };
     this.lightPresets = {
-      room: { key: 6, fill: 0.9, hemi: 0.14, env: 0.22, color: 0xffe2c0 },
+      room: { key: 4, fill: 0.5, hemi: 0.12, env: 0.2, color: 0xfff1e6 },
       gameplay: { key: 5, fill: 2.8, hemi: 0.22, env: 0.35, color: 0xfff6ec },
     };
     this.lightNow = { ...this.lightPresets.room };
@@ -150,12 +150,14 @@ export class World {
     this.board.position.set(...P.board);
     const c = this.displayCue.group;
     c.position.set(...P.cueTip); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(P.cueDir).normalize());
+    this.resultBalls.eight.scale.setScalar(P.resultBallScale || 1); this.resultBalls.nine.scale.setScalar(P.resultBallScale || 1);
     const flip = this.resultsFlip ? -1 : 1;                 // 180 degrees about Y
     const rot = (a) => [a[0] * flip, a[1], a[2] * flip];
     const yaw = this.resultsFlip ? Math.PI : 0;
     for (const b of [this.resultBalls.eight, this.resultBalls.nine]) {
       b.position.set(...rot(P.resultBall));
-      b.quaternion.setFromEuler(new THREE.Euler(P.resultBallRot[0], P.resultBallRot[1] + yaw, P.resultBallRot[2], 'YXZ'));
+      if (P.resultBallFace) b.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), V3(rot(P.resultBallFace)).normalize());   // number toward the lens
+      else b.quaternion.setFromEuler(new THREE.Euler(P.resultBallRot[0], P.resultBallRot[1] + yaw, P.resultBallRot[2], 'YXZ'));
     }
     const rc = this.resultCue.group;
     rc.position.set(...rot(P.resultCueTip)); rc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(rot(P.resultCueDir)).normalize());
@@ -190,7 +192,7 @@ export class World {
     this.composer.setPixelRatio(dpr); this.composer.setSize(width, height);
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.bokeh = new BokehPass(this.scene, this.camera, { focus: 1, aperture: 0.0002, maxblur: 0.01 });
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.30, 0.5, 0.9);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.4, 1.05);
     this.output = new OutputPass();
     this.composer.addPass(this.renderPass); this.composer.addPass(this.bokeh); this.composer.addPass(this.bloom); this.composer.addPass(this.output);
     this._syncPasses();
@@ -260,8 +262,16 @@ export class World {
   }
 
   /** Show only what belongs to the current view. */
+  /** Light settings for a view: the shared preset plus any `light` override in views.js. */
+  _lightFor(name) {
+    const base = { ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] };
+    const o = VIEWS[name] && VIEWS[name].light;
+    return o ? { ...base, ...o } : base;
+  }
+
   _applyLights(l) {
     this.lightNow = l;
+    if (l.kp) { this.lights.key.position.set(...l.kp); this.lights.key.target.position.set(...l.kt); this.lights.key.target.updateMatrixWorld(); }
     this.lights.key.intensity = l.key; this.lights.fill.intensity = l.fill; this.lights.hemi.intensity = l.hemi;
     this.scene.environmentIntensity = l.env; this.lights.key.color.setHex(l.color);
   }
@@ -283,7 +293,7 @@ export class World {
     this.room.dress.visible = name !== 'gameplay';
     this.state = { view: name, cur: this._viewState(name), anim: null };
     this._stage(name);
-    this._applyLights({ ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] });
+    this._applyLights(this._lightFor(name));
     this._applyCamera(this.state.cur);
   }
 
@@ -299,7 +309,7 @@ export class World {
       const d = this.reducedMotion ? 0.001 : duration;
       this.room.dress.visible = true;               // keep the room until the overhead camera has landed
       this._stage(name);
-      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, resolve, la: { ...this.lightNow }, lb: { ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] } } };
+      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, resolve, la: { ...this.lightNow }, lb: this._lightFor(name) } };
       this.board.visible = name === 'select' || this.state.cur === a && this.board.visible;
     });
   }
@@ -321,7 +331,7 @@ export class World {
     if (a.ortho) { cur.fov = THREE.MathUtils.lerp(a.fov, b.fov, e); }
     this.state.cur = cur;
     const la = an.la, lb = an.lb;
-    this._applyLights({ key: la.key + (lb.key - la.key) * e, fill: la.fill + (lb.fill - la.fill) * e, hemi: la.hemi + (lb.hemi - la.hemi) * e, env: la.env + (lb.env - la.env) * e, color: lb.color });
+    this._applyLights({ key: la.key + (lb.key - la.key) * e, fill: la.fill + (lb.fill - la.fill) * e, hemi: la.hemi + (lb.hemi - la.hemi) * e, env: la.env + (lb.env - la.env) * e, color: lb.color, kp: lb.kp, kt: lb.kt });
     this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov; this.persp.lookAt(cur.target);
     this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
     this.camera = this.persp;

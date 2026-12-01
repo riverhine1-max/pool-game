@@ -9,7 +9,7 @@ import { Cue3D } from './balls3d.js';
 function backdrop(ctx, w, h, seed) {
   // blurred room behind a felt table: warm bokeh above, teal cloth below
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.55);
-  sky.addColorStop(0, '#0a1514'); sky.addColorStop(1, '#13201d');
+  sky.addColorStop(0, '#142624'); sky.addColorStop(1, '#22372f');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
   let a = seed;
   const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
@@ -26,7 +26,7 @@ function backdrop(ctx, w, h, seed) {
     g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w * x, horizon - 14, 30, 0, 7); ctx.fill();
   }
   const felt = ctx.createLinearGradient(0, horizon, 0, h);
-  felt.addColorStop(0, '#0e5560'); felt.addColorStop(0.4, '#0a3f48'); felt.addColorStop(1, '#04181c');
+  felt.addColorStop(0, '#13707a'); felt.addColorStop(0.4, '#0c5058'); felt.addColorStop(1, '#052327');
   ctx.fillStyle = felt; ctx.fillRect(0, horizon, w, h - horizon);
   // felt grain
   for (let i = 0; i < 5000; i++) { ctx.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${0.012 + rnd() * 0.03})`; ctx.fillRect(rnd() * w, horizon + rnd() * (h - horizon), 2, 2); }
@@ -41,15 +41,15 @@ export function renderCardThumbs(size = [1030, 640]) {
   renderer.setSize(W, H, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
-  scene.environment = buildEnvironment(renderer); scene.environmentIntensity = 0.7;
+  scene.environment = buildEnvironment(renderer); scene.environmentIntensity = 1.0;
   const key = new THREE.DirectionalLight(0xffe2b8, 2.4); key.position.set(-2, 3, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0x8fd8ff, 0.5); rim.position.set(3, 1, -2); scene.add(rim);
   const camera = new THREE.PerspectiveCamera(24, W / H, 0.05, 20);
-  camera.position.set(0, 0.075, 0.42); camera.lookAt(0.02, 0.045, 0);
+  camera.position.set(0, 0.07, 0.34); camera.lookAt(0.03, 0.04, 0);
 
   const ballMat = (id) => new THREE.MeshPhysicalMaterial({ map: ballTexture(id), roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.4 });
   const geo = new THREE.SphereGeometry(0.0286, 96, 72); geo.rotateY(Math.PI / 2);
-  const ball = new THREE.Mesh(geo, null); ball.position.set(0.055, 0.0286, 0);
+  const ball = new THREE.Mesh(geo, null); ball.position.set(0.06, 0.0286, 0);
   scene.add(ball);
   const cue = new Cue3D('padauk');
   cue.group.rotation.set(0, 0, -Math.PI / 2 + 0.06); cue.group.position.set(-0.25, 0.017, -0.055); cue.group.scale.setScalar(1);
@@ -64,7 +64,7 @@ export function renderCardThumbs(size = [1030, 640]) {
     const g = c2.getContext('2d');
     backdrop(g, W, H, seed);
     // contact shadow under the ball
-    const sx = W * 0.66, sy = H * 0.77;
+    const sx = W * 0.62, sy = H * 0.80;
     const sh = g.createRadialGradient(sx, sy, 4, sx, sy, W * 0.16);
     sh.addColorStop(0, 'rgba(0,0,0,0.75)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
     g.save(); g.translate(sx, sy); g.scale(1.5, 0.34); g.translate(-sx, -sy); g.fillStyle = sh; g.beginPath(); g.arc(sx, sy, W * 0.16, 0, 7); g.fill(); g.restore();
