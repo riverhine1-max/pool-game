@@ -1,0 +1,28 @@
+// Persistent settings. Storage can be blocked (private windows, embedded previews), so every
+// access is guarded and the game works fine without it.
+
+const KEY = 'railclub.settings.v1';
+const DEFAULTS = {
+  guide: 'pro',          // 'pro' (line + ghost + deflection lines) | 'line' | 'off'
+  sfx: 0.8,              // 0..1
+  ambience: true,
+  difficulty: 'medium',
+  pool: false,
+  wave: false,
+  wins: [0, 0],          // lifetime: [you, opponent]
+};
+
+export class Settings {
+  constructor() {
+    this.data = { ...DEFAULTS };
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) Object.assign(this.data, JSON.parse(raw));
+    } catch { /* storage unavailable */ }
+  }
+  get(k) { return this.data[k]; }
+  set(k, v) {
+    this.data[k] = v;
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
+  }
+}

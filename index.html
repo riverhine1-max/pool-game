@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070a09">
+<title>Rail Club — 8-Ball Pool</title>
+<link rel="preload" href="assets/fonts/oswald-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Pool table"></canvas>
+
+<header id="topbar" class="hidden">
+  <div id="top-left">
+    <div class="wordmark">RAIL CLUB</div>
+    <div class="ctl">
+      <span class="ctl-label">OPPONENT</span>
+      <select id="ai-difficulty" aria-label="Opponent difficulty">
+        <option value="easy">What's a Scratch?</option>
+        <option value="medium">Local Bar Champ</option>
+        <option value="hard">Pool Shark</option>
+        <option value="impossible">World Champ</option>
+      </select>
+    </div>
+    <button id="new-game" class="btn small ghost" type="button">NEW GAME</button>
+  </div>
+
+  <div id="scoreboard" aria-live="polite">
+    <div class="pl active" id="p1"><span class="nm">YOU</span><span class="grp">OPEN TABLE</span><div class="tray" id="tray1"></div></div>
+    <div class="mid"><span id="s1">0</span><i>–</i><span id="s2">0</span></div>
+    <div class="pl" id="p2"><span class="nm">OPPONENT</span><span class="grp">OPEN TABLE</span><div class="tray" id="tray2"></div></div>
+  </div>
+
+  <div id="top-right">
+    <div class="mode" id="mode-control"><span class="mode-name">POOL POOL</span><label class="switch"><input id="pool-mode-toggle" type="checkbox" aria-label="Toggle Pool Pool"><span class="slider"></span></label></div>
+    <div class="mode" id="wave-control"><span class="mode-name">WAVEPOOL</span><label class="switch"><input id="wave-pool-toggle" type="checkbox" aria-label="Toggle Wavepool"><span class="slider"></span></label></div>
+    <button id="menu-button" class="icon-btn" type="button" aria-label="Menu">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="status" class="hidden">Break — YOU</div>
+<div id="toast" role="status"></div>
+<div id="thinking" class="hidden"><i></i><i></i><i></i><span>OPPONENT IS LINING UP</span></div>
+
+<aside id="english-control" class="panel hidden">
+  <div class="panel-title">ENGLISH</div>
+  <div id="english-pad" class="english-pad"><div id="english-dot" class="english-dot"></div></div>
+  <div id="english-readout" class="english-readout">CENTER</div>
+  <div id="chalk-control">
+    <span class="chalk-label">CHALK</span>
+    <div class="chalk-meter"><span id="chalk-fill"></span></div>
+    <span id="chalk-readout" class="chalk-readout">100%</span>
+  </div>
+  <button id="chalk-button" class="btn tiny ghost" type="button">CHALK UP</button>
+</aside>
+
+<aside id="shot-control" class="panel hidden">
+  <div class="panel-title">POWER</div>
+  <div id="power-meter" class="power-meter" aria-label="Shot power"><span id="power-fill"></span><b id="power-readout">0</b></div>
+  <button id="shoot-button" class="btn plate" type="button">SHOOT</button>
+  <div class="hint-small">HOLD TO CHARGE</div>
+</aside>
+
+<div id="help" class="hidden">MOVE TO AIM &nbsp;·&nbsp; DRAG BACK TO SHOOT &nbsp;·&nbsp; SCROLL OR ← → FOR FINE AIM &nbsp;·&nbsp; SPACE TO CHARGE</div>
+
+<!-- ============================ start screen ============================ -->
+<section id="start-screen" class="screen">
+  <div class="start-shade"></div>
+  <div class="start-panel">
+    <div class="wordmark big">RAIL CLUB</div>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <h1>Choose your opponent</h1>
+    <p class="lead">Pick a difficulty. It sets how well they aim, which shots they choose, and how often they make them.</p>
+    <div class="difficulty-cards" role="radiogroup" aria-label="Opponent difficulty">
+      <button type="button" class="difficulty-card" data-difficulty="easy" role="radio">
+        <span class="lvl">LEVEL 01</span><strong class="difficulty-name">What's a Scratch?</strong>
+        <span class="difficulty-description">A forgiving opponent that misses often and takes less reliable shots.</span>
+      </button>
+      <button type="button" class="difficulty-card" data-difficulty="medium" role="radio">
+        <span class="lvl">LEVEL 02</span><strong class="difficulty-name">Local Bar Champ</strong>
+        <span class="difficulty-description">A balanced opponent with solid aim and sensible shot selection.</span>
+      </button>
+      <button type="button" class="difficulty-card" data-difficulty="hard" role="radio">
+        <span class="lvl">LEVEL 03</span><strong class="difficulty-name">Pool Shark</strong>
+        <span class="difficulty-description">A sharp opponent that plays position and rarely loses focus.</span>
+      </button>
+      <button type="button" class="difficulty-card" data-difficulty="impossible" role="radio">
+        <span class="lvl">LEVEL 04</span><strong class="difficulty-name">World Champ</strong>
+        <span class="difficulty-description">A 95% pocketing opponent that hunts for the worst leave after every shot.</span>
+      </button>
+    </div>
+    <button id="start-game-button" class="btn plate big" type="button">PLAY GAME</button>
+    <p class="hint">You can change the difficulty from the game screen before starting a new game.</p>
+  </div>
+</section>
+
+<!-- ============================ pause ============================ -->
+<section id="pause-screen" class="screen hidden">
+  <div class="pause-panel">
+    <div class="wordmark">PAUSED</div>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <label class="row"><span>AIM GUIDE</span>
+      <select id="guide-select"><option value="pro">Pro (line, ghost ball, deflection)</option><option value="line">Line and ghost ball</option><option value="off">Off</option></select>
+    </label>
+    <label class="row"><span>SOUND</span><input id="sfx-volume" type="range" min="0" max="1" step="0.05"></label>
+    <label class="row"><span>AMBIENCE</span><span class="switch"><input id="ambience-toggle" type="checkbox"><span class="slider"></span></span></label>
+    <div class="pause-buttons">
+      <button id="resume-button" class="btn plate" type="button">RESUME</button>
+      <button id="restart-button" class="btn ghost" type="button">NEW GAME</button>
+      <button id="quit-button" class="btn ghost" type="button">MAIN MENU</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ game over ============================ -->
+<section id="over-screen" class="screen hidden">
+  <div class="over-panel">
+    <div class="wordmark">RAIL CLUB</div>
+    <svg class="laurel" viewBox="0 0 120 70" aria-hidden="true"><circle cx="60" cy="34" r="17" fill="#0e0e0f" stroke="#d9b15c" stroke-width="1.5"/><circle cx="60" cy="34" r="7" fill="#f4efe2"/><text x="60" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#111">8</text><path d="M30 55c-12-8-18-22-14-36M30 55c-5-3-9-6-11-11M20 38c-4-3-6-6-7-10M24 25c-3-2-5-4-6-8" stroke="#d9b15c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M90 55c12-8 18-22 14-36M90 55c5-3 9-6 11-11M100 38c4-3 6-6 7-10M96 25c3-2 5-4 6-8" stroke="#d9b15c" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    <div class="over-kicker">RACK COMPLETE</div>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <h2 id="over-title">YOU WIN</h2>
+    <div id="over-reason" class="over-reason"></div>
+    <div id="over-score" class="over-score">1 – 0</div>
+    <button id="rematch-button" class="btn plate" type="button">REMATCH</button>
+    <button id="menu-return-button" class="btn ghost" type="button">MAIN MENU</button>
+  </div>
+</section>
+
+<div id="rotate" aria-hidden="true"><svg viewBox="0 0 64 64" width="64" height="64"><rect x="18" y="6" width="28" height="52" rx="5" fill="none" stroke="#d9b15c" stroke-width="2.5"/><path d="M52 24c5 3 8 7 8 12 0 7-8 12-20 12m0 0l6-6m-6 6l6 6" fill="none" stroke="#d9b15c" stroke-width="2.5" stroke-linecap="round"/></svg><b>ROTATE YOUR DEVICE</b><span>Rail Club plays best in landscape.</span></div>
+<div id="error"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

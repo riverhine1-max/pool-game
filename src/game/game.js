@@ -52,11 +52,16 @@ export class Game {
   start(difficulty) {
     if (difficulty) this.difficulty = difficulty;
     this.score = [0, 0];
+    this.paused = false;
     this.newRack(1);
-    if (!this.running) { this.running = true; requestAnimationFrame(this._loop); }
+    if (!this.running) { this.running = true; this.lastTs = 0; requestAnimationFrame(this._loop); }
   }
 
+  /** Next rack of the same session: the breaker alternates. */
+  nextRack() { this.newRack(this.lastBreaker === 1 ? 2 : 1); }
+
   newRack(breaker) {
+    this.lastBreaker = breaker;
     clearTimeout(this.aiTimer);
     this.ai.cancel();
     const rng = mulberry32((Math.random() * 2 ** 32) >>> 0);
@@ -115,6 +120,7 @@ export class Game {
     this.fine = 0;
     this.shotEvents = [];
     this.engine.events.length = 0;
+    this.hud.power(this);
 
     if (inHand && this.owner === 1) {
       this.phase = 'place';
@@ -258,6 +264,19 @@ export class Game {
 
   nudgeAim(delta) { if (this.canAct && !this.pull) this.aim += delta; }
 
+  /** Set the power directly (power meter / keyboard) and move the cue back to match. */
+  setPower(p) {
+    if (!this.canAct) return;
+    this.power = Math.max(0, Math.min(1, p));
+    this.cuePull = this.power * PULL_MAX;
+    this.hud.power(this);
+  }
+  releasePower() {
+    if (!this.canAct) return;
+    if (this.power > 0.035) this._fire({ angle: this.aim, power: this.power });
+    else this.setPower(0);
+  }
+
   // SHOOT button / space: hold to charge (power sweeps up and down), release to fire
   chargeStart() {
     this.audio.unlock();
@@ -342,14 +361,17 @@ export class Game {
     this.shotEvents = [];
     this.phase = 'rolling';
     this.rollTime = 0;
+    if (this.water) this.water.shotStarted();
   }
 
   // ------------------------------------------------------------------ the loop
 
   _loop(ts) {
+    if (!this.running) return;
     requestAnimationFrame(this._loop);
     const dt = Math.min(0.05, (ts - (this.lastTs || ts)) / 1000);
     this.lastTs = ts;
+    if (this.paused) { this._draw(); return; }
     this.time += dt;
     this._update(dt);
     this._draw();
@@ -398,6 +420,7 @@ export class Game {
     const speedUp = maxV < 0.35 ? 2.4 : 1;
     let left = dt * speedUp;
     this.rollTime += dt;
+    this.audio.setRolling(Math.min(8, maxV * 1.3));
     while (left > 1e-9) {
       const h = Math.min(STEP, left);
       eng.step(h);
@@ -415,6 +438,7 @@ export class Game {
 
   _eventFx(ev) {
     if (ev.type === 'ball') {
+      if (this.water && this.poolMode && ev.speed > 0.8) this.water.splash(ev.x, ev.y, 0.0016 * Math.min(ev.speed, 6), 0.05);
       this.audio.play('ball', { speed: ev.speed });
       if (ev.speed > 1.2) this.effects.push({ kind: 'spark', x: ev.x, y: ev.y, t0: this.time, dur: 0.14, strength: Math.min(1.4, ev.speed / 5) });
     } else if (ev.type === 'rail') this.audio.play('rail', { speed: ev.speed });
@@ -422,6 +446,7 @@ export class Game {
     else if (ev.type === 'pocket') {
       const b = this.engine.byId[ev.ball];
       this.audio.play('pocket', { speed: ev.speed });
+      if (this.water && this.poolMode) { const pk = TABLE.pockets[ev.pocket]; this.water.splash(Math.min(TABLE.L, Math.max(0, pk.x)), Math.min(TABLE.W, Math.max(0, pk.y)), 0.012, 0.09); this.audio.play('splash', { amp: 1 }); }
       this.pocketAnims.push({ ball: { ...b }, x: ev.x, y: ev.y, pocket: ev.pocket, t0: this.time, dur: 0.28 });
     }
   }
@@ -442,6 +467,7 @@ export class Game {
     }
     this.hud.afterShot(this, result, prevPlayer);
 
+    this.audio.setRolling(0);
     if (result.gameOver) {
       this.over = result.gameOver;
       this.score[result.gameOver.winner - 1]++;
