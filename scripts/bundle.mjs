@@ -1,0 +1,39 @@
+// Builds a single self-contained HTML file (JS, CSS and fonts inlined).
+//   node scripts/bundle.mjs                 -> dist/rail-club.html   (open straight from disk)
+//   node scripts/bundle.mjs --fragment out  -> an html fragment (no doctype/head/body) for embedding
+import { build } from 'esbuild';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const fragIdx = args.indexOf('--fragment');
+const fragmentOut = fragIdx >= 0 ? args[fragIdx + 1] : null;
+
+const bundle = await build({
+  entryPoints: [join(root, 'src/main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', legalComments: 'none',
+});
+const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+
+const font = (f) => `data:font/woff2;base64,${readFileSync(join(root, 'assets/fonts', f)).toString('base64')}`;
+const css = readFileSync(join(root, 'src/ui/style.css'), 'utf8')
+  .replace(/url\("\.\.\/\.\.\/assets\/fonts\/([^"]+)"\)/g, (_, f) => `url("${font(f)}")`);
+
+const src = readFileSync(join(root, 'index.html'), 'utf8');
+const body = src.slice(src.indexOf('<body>') + 6, src.indexOf('</body>'))
+  .replace(/<script[^>]*src=[^>]*><\/script>/g, '')
+  .trim();
+
+if (fragmentOut) {
+  const frag = `<title>Rail Club</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n${body}\n<script type="module">${js}</script>\n`;
+  mkdirSync(dirname(fragmentOut), { recursive: true });
+  writeFileSync(fragmentOut, frag);
+  console.log(`fragment -> ${fragmentOut} (${(frag.length / 1024).toFixed(0)} KB)`);
+} else {
+  const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<meta name="theme-color" content="#070a09">\n<title>Rail Club — 8-Ball Pool</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n</head>\n<body>\n${body}\n<script type="module">${js}</script>\n</body>\n</html>\n`;
+  const out = join(root, 'dist/rail-club.html');
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, html);
+  console.log(`dist/rail-club.html (${(html.length / 1024).toFixed(0)} KB)`);
+}
