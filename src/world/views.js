@@ -71,6 +71,7 @@ export const VIEWS = {
     menuNine: [-0.80, 0.0486, -0.20], menuNineRot: [0, 0.05, -0.5],
     board: [0, 0.8, -1.62],
     cueTip: [-1.07, 0.0155, -0.08], cueDir: [0.964, 0.0, 0.268],
+    menuCueTip: [-0.55, 0.0155, -0.1], menuCueDir: [-0.9, 0.0, 0.43],     // where the same cue rests in the menu shot
     resultBallScale: 1.45,
     resultBall: [1.235, 0.058, 0.640], resultBallRot: [0.2, 0.5, 0.1], resultBallFace: [-0.3, 0.35, -0.9],
     resultCueTip: [0.85, 0.0155, 0.28], resultCueDir: [1, 0, 0.12],
