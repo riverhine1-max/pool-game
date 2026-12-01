@@ -29,11 +29,53 @@ export class Balls3D {
     this.group.add(this.ghost);
   }
 
-  /** Ghost Shot: the cue ball turns translucent violet while it passes through a ball, then quickly returns to white. */
-  setCueGhost(on) {
-    const m = this.meshes[0].material, k = (this._ghostK = (this._ghostK || 0) + ((on ? 1 : 0) - (this._ghostK || 0)) * (on ? 0.35 : 0.22));
-    if (k < 0.01 && !on) { if (m.transparent) { m.transparent = false; m.opacity = 1; m.color.setRGB(1, 1, 1); m.emissive.setRGB(0, 0, 0); } return; }
-    m.transparent = true; m.opacity = 1 - 0.5 * k; m.color.setRGB(1 - 0.35 * k, 1 - 0.6 * k, 1); m.emissive.setRGB(0.25 * k, 0.08 * k, 0.5 * k);
+  /** Orange cracks on a black field, used as the cue ball's glow map while Explosion is armed. */
+  _crackTexture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.lineCap = 'round'; g.lineJoin = 'round';
+    let a = 12345; const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let i = 0; i < 26; i++) {                       // thin jagged veins that branch once or twice
+      let x = r() * 512, y = r() * 256, ang = r() * 6.28;
+      const walk = (x0, y0, a0, len, w, depth) => {
+        g.strokeStyle = '#ff8a1c'; g.lineWidth = w; g.shadowColor = '#ff6a00'; g.shadowBlur = 5; g.beginPath(); g.moveTo(x0, y0);
+        let cx = x0, cy = y0, ca = a0;
+        for (let k = 0; k < len; k++) { ca += (r() - 0.5) * 1.1; cx += Math.cos(ca) * 9; cy += Math.sin(ca) * 9; g.lineTo(cx, cy); if (depth < 2 && r() < 0.12) walk(cx, cy, ca + (r() < 0.5 ? 0.8 : -0.8), len * 0.5, w * 0.7, depth + 1); }
+        g.stroke();
+      };
+      walk(x, y, ang, 9 + (r() * 8) | 0, 1.8, 0);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
+  }
+
+  /**
+   * The cue ball is plain white in ordinary play. This layers on the power looks:
+   *   fx.armed   'explosion' thin orange cracks glow | 'ghost' a violet shimmer
+   *   fx.passing translucent violet while it slips through the chosen ball
+   *   fx.flash   0..1 icy blue flash (Second Chance)
+   * and eases everything back to white when they end.
+   */
+  setCueFx(fx = {}, t = 0) {
+    const m = this.meshes[0].material, st = this._cueSt || (this._cueSt = { ghost: 0, flash: 0, crack: 0, shimmer: 0 });
+    if (!this._crackTex) { this._crackTex = this._crackTexture(); m.emissiveMap = this._crackTex; m.emissive.setRGB(0, 0, 0); m.needsUpdate = true; }
+    const ease = (a, b, k) => a + (b - a) * k;
+    st.ghost = ease(st.ghost, fx.passing ? 1 : 0, fx.passing ? 0.35 : 0.2);
+    st.flash = fx.flash || 0;
+    st.crack = ease(st.crack, fx.armed === 'explosion' ? 1 : 0, 0.25);
+    st.shimmer = ease(st.shimmer, fx.armed === 'ghost' ? 1 : 0, 0.25);
+    const any = st.ghost > 0.01 || st.flash > 0.01 || st.crack > 0.01 || st.shimmer > 0.01;
+    if (!any) {
+      if (this._cueDirty) { m.transparent = false; m.opacity = 1; m.color.setRGB(1, 1, 1); m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 1; this._cueDirty = false; }
+      return;
+    }
+    this._cueDirty = true;
+    let cr = 1, cg = 1, cb = 1, er = 0, eg = 0, eb = 0, op = 1;
+    if (st.crack > 0.01) { const p = st.crack * (0.6 + 0.4 * Math.sin(t * 5.5)); er += p; eg += p; eb += p; m.emissiveIntensity = 1.4; }           // the glow map is orange: white emissive shows it as is
+    if (st.shimmer > 0.01) { const p = st.shimmer * (0.12 + 0.12 * Math.sin(t * 6)); cr -= 0.12 * st.shimmer; cg -= 0.22 * st.shimmer; er += 0.55 * p; eg += 0.2 * p; eb += 1.0 * p; }
+    if (st.ghost > 0.01) { op = 1 - 0.5 * st.ghost; cr -= 0.35 * st.ghost; cg -= 0.6 * st.ghost; er += 0.25 * st.ghost; eg += 0.08 * st.ghost; eb += 0.5 * st.ghost; }
+    if (st.flash > 0.01) { const f = st.flash; cr -= 0.55 * f; cg -= 0.18 * f; er += 0.1 * f; eg += 0.55 * f; eb += 0.75 * f; }
+    if (st.crack <= 0.01) m.emissiveIntensity = 1;
+    m.transparent = op < 0.999; m.opacity = op;
+    m.color.setRGB(Math.max(0, cr), Math.max(0, cg), Math.max(0, cb)); m.emissive.setRGB(Math.min(1, er), Math.min(1, eg), Math.min(1, eb));
   }
 
   /** Mirror the engine: positions, orientations, pocket drop animations, placement ghost. */

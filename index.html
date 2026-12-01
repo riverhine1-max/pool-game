@@ -13,20 +13,9 @@
 <!-- ============================== loading (pure CSS so it paints before anything else loads) ============================== -->
 <section id="loading" aria-label="Loading">
   <div class="ld-wall"></div>
-  <svg class="ld-lamp" viewBox="0 0 400 200" aria-hidden="true">
-    <defs>
-      <radialGradient id="ldGlow" cx="50%" cy="78%" r="60%"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
-      <linearGradient id="ldBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8b05a"/><stop offset=".55" stop-color="#8a6420"/><stop offset="1" stop-color="#3a2a0e"/></linearGradient>
-    </defs>
-    <rect x="193" y="0" width="14" height="42" fill="#7a5a22"/><rect x="186" y="34" width="28" height="14" rx="3" fill="#a98230"/>
-    <path d="M200 44c-26 0-48 6-68 18-22 13-56 22-86 28-4 1-5 5-1 6 58 10 110 12 155 12s97-2 155-12c4-1 3-5-1-6-30-6-64-15-86-28-20-12-42-18-68-18z" fill="url(#ldBrass)"/>
-    <ellipse cx="200" cy="98" rx="150" ry="13" fill="#ffd488"/><ellipse cx="200" cy="96" rx="64" ry="7" fill="#fff0c4"/>
-    <ellipse cx="200" cy="140" rx="190" ry="60" fill="url(#ldGlow)"/>
-  </svg>
+  <canvas id="ld-still" aria-hidden="true"></canvas>
   <div class="ld-dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="ld-title">EXPLODING POOL</div>
-  <div class="ld-table"><i class="ld-rail l"></i><i class="ld-rail r"></i><i class="ld-cloth"></i></div>
-  <div class="ld-ball"><span>8</span></div>
   <div class="ld-text">LOADING</div>
   <div class="ld-dots" aria-hidden="true"><i></i><i></i><i></i></div>
 </section>
@@ -216,13 +205,38 @@
       <select id="guide-select"><option value="pro">Pro (line, ghost ball, deflection)</option><option value="line">Line and ghost ball</option><option value="off">Off</option></select></label>
     <label class="row"><span>CAMERA MOVES</span><select id="motion-select"><option value="on">Animated</option><option value="system">Follow my system (reduced motion = fade)</option></select></label>
     <label class="row"><span>GRAPHICS</span><select id="quality-select"><option value="auto">Auto (adapts to your machine)</option><option value="3">High</option><option value="2">Medium</option><option value="1">Low (fastest)</option></select></label>
-    <label class="row"><span>SOUND</span><input id="sfx-volume" type="range" min="0" max="1" step="0.05"></label>
-    <label class="row"><span>AMBIENCE</span><span class="switch"><input id="ambience-toggle" type="checkbox"><span class="slider"></span></span></label>
+    <div class="row-head">AUDIO</div>
+    <label class="row"><span>MUSIC VOLUME</span><span class="rng"><input id="music-volume" type="range" min="0" max="100" step="1" aria-label="Music volume"><b id="music-val">30%</b></span></label>
+    <label class="row"><span>SOUND EFFECTS</span><span class="rng"><input id="sfx-volume" type="range" min="0" max="100" step="1" aria-label="Sound effects volume"><b id="sfx-val">65%</b></span></label>
+    <label class="row"><span>MUTE ALL</span><span class="switch"><input id="mute-toggle" type="checkbox" aria-label="Mute all sound"><span class="slider"></span></span></label>
     <label class="row"><span>POOL POOL</span><span class="switch"><input id="pool-mode-toggle" type="checkbox" aria-label="Toggle Pool Pool"><span class="slider"></span></span></label>
     <label class="row"><span>WAVEPOOL</span><span class="switch"><input id="wave-pool-toggle" type="checkbox" aria-label="Toggle Wavepool"><span class="slider"></span></span></label>
     <div class="modal-buttons">
+      <button id="settings-credits" class="outline-btn" type="button">CREDITS</button>
       <button id="settings-close" class="brass-btn" type="button">DONE</button>
     </div>
+  </div>
+</section>
+
+<!-- ============================== credits ============================== -->
+<section id="credits-screen" class="screen modal">
+  <div class="modal-panel credits-panel" role="dialog" aria-label="Credits">
+    <div class="wordmark">CREDITS</div>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <div class="credits-body">
+      <h3>Music</h3>
+      <p><b>&ldquo;I Knew a Guy&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100199" target="_blank" rel="noopener">incompetech.com</a>. Edited: the last 5 seconds are crossfaded into the first 5 and the trailing silence removed so it loops cleanly, loudness-matched, re-encoded as MP3.</p>
+      <p><b>&ldquo;Local Forecast &ndash; Slower&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300011" target="_blank" rel="noopener">incompetech.com</a>. Edited: loudness-matched and re-encoded as MP3; it already loops cleanly, so it is used as is.</p>
+      <h3>Table sounds</h3>
+      <p>KVV Audio, via Freesound, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: <a href="https://freesound.org/people/KVV_Audio/sounds/851086/" target="_blank" rel="noopener">&ldquo;Billiard Ball Cue Hit 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851087/" target="_blank" rel="noopener">&ldquo;Billiard Ball Impact 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851088/" target="_blank" rel="noopener">&ldquo;Billiard Ball Impact Multiple 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851089/" target="_blank" rel="noopener">&ldquo;Dropping Ball In Full Pocket 01&rdquo;</a>. Edited: individual hits cut out of the recordings, normalised, faded, converted to 32 kHz mono. The files used are Freesound&rsquo;s HQ MP3 previews.</p>
+      <h3>Powers and interface</h3>
+      <p><a href="https://mixkit.co/free-sound-effects/whip/" target="_blank" rel="noopener">&ldquo;Whip small explosion&rdquo;</a> from Mixkit, under the <a href="https://mixkit.co/license/#sfxFree" target="_blank" rel="noopener">Mixkit Sound Effects Free License</a>. Trimmed, faded, normalised.</p>
+      <p><a href="https://freesound.org/people/Assetsmith/sounds/876167/" target="_blank" rel="noopener">&ldquo;Soft Magic Spell Cast Whoosh (Fantasy RPG)&rdquo;</a> by Assetsmith, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. Trimmed to a short cut.</p>
+      <p><a href="https://freesound.org/people/Sadiquecat/sounds/802450/" target="_blank" rel="noopener">&ldquo;Stick &ndash; Reverse Whooshes&rdquo;</a> by Sadiquecat, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. One sweep cut out and faded.</p>
+      <p>Cushion thump from Kenney&rsquo;s <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Impact Sounds</a> and the soft confirm/back clicks from Kenney&rsquo;s <a href="https://kenney.nl/assets/ui-audio" target="_blank" rel="noopener">UI Audio</a>, both <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. Cut from the packs&rsquo; preview recordings (the pack downloads were not reachable when the game was built).</p>
+      <p>The power-fill chime, arm blip, Pocket Pull tone and the level-up flourish are generated in the game. Display font: Oswald (SIL Open Font License).</p>
+    </div>
+    <div class="modal-buttons"><button id="credits-close" class="brass-btn" type="button">DONE</button></div>
   </div>
 </section>
 

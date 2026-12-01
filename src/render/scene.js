@@ -248,15 +248,39 @@ export class Scene {
       g.fillStyle = gr; g.beginPath(); g.arc(v.X(e.x), v.Y(e.y), r, 0, Math.PI * 2); g.fill();
       g.restore();
     } else if (e.kind === 'blast') {
-      // Explosion: a quick orange ring from the impact point, a bright core and a few streaks
-      const cx = v.X(e.x), cy = v.Y(e.y), rr = e.radius * v.s * (0.15 + 0.85 * Math.min(1, k * 1.6));
+      // Explosion: a compact white-hot burst, sparks, a little smoke and an orange ring
+      const cx = v.X(e.x), cy = v.Y(e.y), rr = e.radius * v.s * (0.15 + 0.85 * Math.min(1, k * 1.7));
+      g.save();
+      for (let i = 0; i < 6; i++) {                                    // smoke: soft grey puffs that drift out and fade
+        const a = i * 1.047 + 0.4, d = rr * (0.25 + 0.55 * k) * (0.6 + 0.4 * ((i * 5) % 3) / 2), pr = R * v.s * (1.1 + 1.6 * k);
+        const gr = g.createRadialGradient(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0, cx + Math.cos(a) * d, cy + Math.sin(a) * d, pr);
+        gr.addColorStop(0, `rgba(120,112,105,${0.28 * (1 - k)})`); gr.addColorStop(1, 'rgba(120,112,105,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, pr, 0, Math.PI * 2); g.fill();
+      }
+      g.globalCompositeOperation = 'lighter';
+      const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 2.6);
+      core.addColorStop(0, `rgba(255,255,245,${Math.min(1, 1.3 * (1 - k * 1.4))})`); core.addColorStop(0.4, `rgba(255,214,140,${0.7 * (1 - k)})`); core.addColorStop(1, 'rgba(255,120,20,0)');
+      g.fillStyle = core; g.beginPath(); g.arc(cx, cy, R * v.s * 2.6, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = `rgba(255,150,50,${0.9 * (1 - k)})`; g.lineWidth = (3.5 - 2.2 * k) * v.dpr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 18; i++) {                                    // sparks
+        const a = (i / 18) * 6.283 + 0.2 * Math.sin(i * 3.1), r0 = rr * (0.35 + 0.4 * k), r1 = rr * (0.7 + 0.5 * ((i * 7) % 4) / 3) * (0.6 + 0.6 * k);
+        g.strokeStyle = `rgba(255,${190 + (i * 13) % 60},90,${0.85 * (1 - k)})`; g.lineWidth = 1.4 * v.dpr;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
+      }
+      g.restore();
+    } else if (e.kind === 'ember') {
+      // Explosion on release: a short ember trail behind the cue ball
       g.save(); g.globalCompositeOperation = 'lighter';
-      const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 3);
-      core.addColorStop(0, `rgba(255,220,150,${0.9 * (1 - k)})`); core.addColorStop(1, 'rgba(255,120,20,0)');
-      g.fillStyle = core; g.beginPath(); g.arc(cx, cy, R * v.s * 3, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = `rgba(255,140,40,${0.95 * (1 - k)})`; g.lineWidth = (4 - 2.5 * k) * v.dpr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = `rgba(255,210,120,${0.6 * (1 - k)})`; g.lineWidth = 1.5 * v.dpr; g.beginPath(); g.arc(cx, cy, rr * 0.82, 0, Math.PI * 2); g.stroke();
-      for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + 0.3, r0 = rr * 0.55, r1 = rr * (0.8 + 0.25 * ((i * 7) % 3) / 2); g.strokeStyle = `rgba(255,170,60,${0.7 * (1 - k)})`; g.lineWidth = 1.6 * v.dpr; g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke(); }
+      for (let i = 0; i < e.pts.length; i++) {
+        const p = e.pts[i], age = (t - p.t) / 0.5; if (age < 0 || age > 1) continue;
+        const rr = R * v.s * (0.5 - 0.3 * age) * (1 + 0.4 * ((i * 7) % 3) / 2);
+        g.fillStyle = `rgba(255,${120 + 80 * (1 - age)},40,${0.7 * (1 - age)})`; g.beginPath(); g.arc(v.X(p.x) + ((i * 13) % 5 - 2) * v.dpr, v.Y(p.y) + ((i * 7) % 5 - 2) * v.dpr, Math.max(1, rr), 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    } else if (e.kind === 'afterimage') {
+      // Ghost Shot: a brief purple afterimage where the cue ball passed through
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (const p of e.pts) { const age = (t - p.t) / 0.45; if (age < 0 || age > 1) continue; g.fillStyle = `rgba(170,120,255,${0.35 * (1 - age)})`; g.beginPath(); g.arc(v.X(p.x), v.Y(p.y), R * v.s * (1 + 0.15 * age), 0, Math.PI * 2); g.fill(); }
       g.restore();
     } else if (e.kind === 'pull') {
       // Pocket Pull: tight purple orbital rings at the pocket and a short curved trail behind the bent ball
@@ -277,7 +301,7 @@ export class Scene {
       for (const pr of e.pairs) {
         const hx = pr.from.x + (pr.to.x - pr.from.x) * p, hy = pr.from.y + (pr.to.y - pr.from.y) * p;
         const grd = g.createLinearGradient(v.X(pr.from.x), v.Y(pr.from.y), v.X(hx), v.Y(hy));
-        grd.addColorStop(0, 'rgba(80,170,255,0)'); grd.addColorStop(1, `rgba(120,200,255,${0.85 * (1 - k)})`);
+        grd.addColorStop(0, 'rgba(40,220,255,0)'); grd.addColorStop(1, `rgba(120,240,255,${0.9 * (1 - k)})`);
         g.strokeStyle = grd; g.lineWidth = 5 * v.dpr * (1 - 0.5 * k); g.beginPath(); g.moveTo(v.X(pr.from.x), v.Y(pr.from.y)); g.lineTo(v.X(hx), v.Y(hy)); g.stroke();
       }
       g.restore();

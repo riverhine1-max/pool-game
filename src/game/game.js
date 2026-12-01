@@ -74,7 +74,8 @@ export class Game {
     this.practice = mode === 'practice';
     if (this.practice) for (const ps of this.powers) { ps.free = true; ps.gain(100); }
     this.xpMatch = !!xp && !this.twoPlayer && mode !== 'practice';
-    this.ledger = new Ledger(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
+    this.ledger = new Ledger(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null;
+    this.effects = []; this.flashT0 = null; if (this.audio) { this.audio.quiet = false; this.audio.suppressBallUntil = 0; }       // a restart or rematch clears every pending effect this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
     this.paused = false;
@@ -195,7 +196,7 @@ export class Game {
   /** Advance the simulation without drawing (used by automated tests on slow renderers). */
   fastForward(seconds, step = 1 / 30) { for (let t = 0; t < seconds; t += step) { this.time += step; this._update(step); } }
 
-  stop() { this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
+  stop() { this.effects = []; this.flashT0 = null; if (this.audio) this.audio.quiet = false; this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
 
   _scheduleAI() {
     if (this.hold || this.rewindHold) return;
@@ -445,6 +446,7 @@ export class Game {
     const eng = this.engine;
     eng.events.length = 0;
     this._installPower(eng);
+    if (this._shot && this._shot.used && this._shot.used.id === 'explosion') { this._shot.ember = { kind: 'ember', pts: [], t0: this.time, dur: 0.8 }; this.effects.push(this._shot.ember); }
     eng.strike({ angle: s.angle, speed: s.speed, offsetX: s.offsetX, offsetY: s.offsetY, squirt: false });
     this.audio.play('cue', { power: Math.min(1, s.speed / CUE.maxSpeed), miscue: s.miscue });
     if (s.miscue) this.hud.toast('MISCUE', 'warn');
@@ -536,10 +538,13 @@ export class Game {
   _eventFx(ev) {
     if (ev.type === 'ball') {
       if (this.water && this.poolMode && ev.speed > 0.8) this.water.splash(ev.x, ev.y, 0.0016 * Math.min(ev.speed, 6), 0.05);
-      this.audio.play('ball', { speed: ev.speed });
+      const sh = this._shot;
+      if (sh && sh.brk && !sh.breakPlayed && (ev.a === 0 || ev.b === 0)) { sh.breakPlayed = true; this.audio.play('break'); }      // the break is one recorded scatter, not forty clicks
+      else this.audio.play('ball', { speed: ev.speed });
       if (ev.speed > 1.2) this.effects.push({ kind: 'spark', x: ev.x, y: ev.y, t0: this.time, dur: 0.14, strength: Math.min(1.4, ev.speed / 5) });
     } else if (ev.type === 'ghost') {
       this.effects.push({ kind: 'ghostpass', x: ev.x, y: ev.y, t0: this.time, dur: 0.55 }); this.audio.play('whoosh');
+      if (this._shot) { this._shot.after = { kind: 'afterimage', pts: [], t0: this.time, dur: 1.6 }; this.effects.push(this._shot.after); }
     } else if (ev.type === 'rail') this.audio.play('rail', { speed: ev.speed });
     else if (ev.type === 'jaw') this.audio.play('jaw', { speed: ev.speed });
     else if (ev.type === 'pocket') {
@@ -617,6 +622,17 @@ export class Game {
     }
   }
 
+  /** What the cue ball should look like this frame (white unless a power says otherwise). */
+  _cueFx() {
+    const eng = this.engine, ps = this.powers[this.owner - 1];
+    const armedPhase = this.phase === 'aim' || this.phase === 'striking';
+    return {
+      armed: armedPhase && ps && ps.armed && (!ps.needsTarget() || ps.target != null || ps.armed === 'pull') ? ps.armed : null,
+      passing: !!(eng.ghost && eng.ghost.state === 'passing'),
+      flash: Math.max(0, 1 - (this.time - (this.flashT0 == null ? -9 : this.flashT0)) / 0.55),
+    };
+  }
+
   /** Targeting rings while a power waits for its target. */
   _powerOverlay() {
     if (this.phase !== 'aim' || !this.humanTurn()) return null;
@@ -639,9 +655,17 @@ export class Game {
           g.strokeStyle = sel ? 'rgba(200,120,255,.95)' : `rgba(190,110,255,${0.25 + 0.35 * pulse})`; g.setLineDash([]);
           g.beginPath(); g.arc(v.X(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x))), v.Y(Math.min(TABLE.W - 0.02, Math.max(0.02, p.y))), 0.075 * v.s * (sel ? 1.15 : 1), 0, Math.PI * 2); g.stroke();
         }
+        const c = eng.cue, cx = v.X(c.x), cy = v.Y(c.y), rr = R * v.s;       // a thin purple band orbits the cue ball
+        g.lineWidth = 1.6 * v.dpr;
+        for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(190,120,255,${0.8 - i * 0.3})`; g.beginPath(); g.ellipse(cx, cy, rr * (1.55 + i * 0.25), rr * (0.7 + i * 0.1), t * (1.8 + i) + i, 0, Math.PI * 2); g.stroke(); }
+        const sel = ps.target != null && TABLE.pockets[ps.target];           // the chosen pocket lights up
+        if (sel) { const px = v.X(Math.min(TABLE.L - 0.02, Math.max(0.02, sel.x))), py = v.Y(Math.min(TABLE.W - 0.02, Math.max(0.02, sel.y))), gr = g.createRadialGradient(px, py, 0, px, py, 0.11 * v.s); gr.addColorStop(0, `rgba(200,130,255,${0.45 + 0.25 * pulse})`); gr.addColorStop(1, 'rgba(200,130,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, 0.11 * v.s, 0, Math.PI * 2); g.fill(); }
+      } else if (ps.armed === 'ghost') {
+        const c = eng.cue, cx = v.X(c.x), cy = v.Y(c.y), rr = R * v.s;       // sparkles orbit the shimmering cue ball
+        for (let i = 0; i < 5; i++) { const a = t * 2 + i * 1.257; g.fillStyle = `rgba(210,170,255,${0.35 + 0.4 * Math.sin(t * 5 + i)})`; g.beginPath(); g.arc(cx + Math.cos(a) * rr * 1.45, cy + Math.sin(a) * rr * 1.45, 1.6 * v.dpr, 0, Math.PI * 2); g.fill(); }
       } else if (ps.armed === 'explosion') {
-        const c = eng.cue; g.strokeStyle = `rgba(255,140,40,${0.45 + 0.4 * pulse})`;
-        g.beginPath(); g.arc(v.X(c.x), v.Y(c.y), R * v.s * 1.7, 0, Math.PI * 2); g.stroke();
+        const c = eng.cue; g.strokeStyle = `rgba(255,140,40,${0.3 + 0.3 * pulse})`;
+        g.beginPath(); g.arc(v.X(c.x), v.Y(c.y), R * v.s * 1.6, 0, Math.PI * 2); g.stroke();
       }
       g.restore();
     };
@@ -675,7 +699,9 @@ export class Game {
   /** Visuals and sounds for a power as it fires during the shot. */
   _powerFx() {
     const sh = this._shot; if (!sh || !sh.used) return;
-    const u = sh.used;
+    const u = sh.used, cue = this.engine.cue;
+    if (sh.ember && !sh.hook.fired && cue && !cue.pocketed && sh.ember.pts.length < 90) sh.ember.pts.push({ x: cue.x, y: cue.y, t: this.time });
+    if (sh.after && this.engine.ghost && this.engine.ghost.state === 'passing' && cue && sh.after.pts.length < 60) sh.after.pts.push({ x: cue.x, y: cue.y, t: this.time });
     if (u.id === 'explosion' && sh.hook && sh.hook.fired && !sh.fxDone) {
       sh.fxDone = true; const f = sh.hook.fired;
       if (f.skipped) this.hud.toast('EXPLOSION', 'warn', 'FIRST CONTACT WAS NOT LEGAL — NO BLAST');
@@ -695,7 +721,8 @@ export class Game {
     const legal = legalPots({ result, targetsBefore: sh.targets, openTable: sh.openTable, mode: this.mode });
     const a = analyseShot(this.shotEvents, legal);
     const ps = this.powers[player - 1];
-    ps.gain(a.chargePoints);
+    const filled = ps.gain(a.chargePoints);
+    if (filled.length && player === 1) this.audio.play('charged');          // one warm chime when a power first fills
     if (ps.free) for (const s of ps.slots) { s.charge = 100; s.spent = false; }     // Practice: always ready
     if (this.xpMatch) {
       if (player === 1) { this.ledger.addShot(a); if (a.notices.length) this.hud.notice(a.notices.join('  ·  ')); }
@@ -711,7 +738,7 @@ export class Game {
     const ps = this.powers[this.owner - 1];
     if (!ps.has(id) || id === 'second') return false;
     if (!ps.ready(id)) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', 'NOT CHARGED YET'); return false; }
-    ps.arm(id); this.audio.play('tick');
+    ps.arm(id); this.audio.play('armed');
     if (ps.armed) this.hud.toast(POWERS[id].name.toUpperCase(), 'good', id === 'ghost' ? 'CLICK THE BALL TO PASS THROUGH' : id === 'pull' ? 'CLICK A POCKET' : 'ON THE FIRST LEGAL CONTACT');
     this.hud.powers(this);
     return true;
@@ -743,7 +770,7 @@ export class Game {
     this.rewindAnim = { t0: this.time, dur: 0.8, from, snap: rw.snap, player: rw.player, shot: rw.shot };
     this.effects.push({ kind: 'rewind', pairs, t0: this.time, dur: 0.95 });
     this.pocketAnims = [];
-    this.phase = 'rewinding'; this.audio.play('rewind'); this.hud.setLocked(true); this.hud.rewind(this);
+    this.phase = 'rewinding'; this.audio.quiet = true; this.audio.play('rewind'); this.flashT0 = this.time; this.hud.setLocked(true); this.hud.rewind(this);
     return true;
   }
   skipRewind() { if (this.rewindHold) this.endRewindWindow(); }
@@ -772,6 +799,8 @@ export class Game {
     if (this.xpMatch) this.ledger.revertShot(a.shot);              // the rewound shot gives its XP and charge back
     this.rewind = null; this.rewindHold = false; this._shot = null;
     this.engine.events.length = 0; this.shotEvents = []; this.engine.ghost = null;
+    this.effects = this.effects.filter((e) => e.kind !== 'rewind');       // the trails are gone before aiming resumes
+    this.audio.quiet = false; this.audio.play('restored');
     this.hud.toast('SECOND CHANCE', 'good', 'SHOT REWOUND');
     this.beginTurn({});
   }
@@ -814,7 +843,7 @@ export class Game {
       pocketAnims: this.pocketAnims,
       charge: this.charging || (this.phase === 'striking') ? { p: this.power } : (this.canAct && this.power > 0 ? { p: this.power } : null),
       effects: this.effects,
-      cueGhost: !!(eng.ghost && eng.ghost.state === 'passing'),
+      cueFx: this._cueFx(),
       overlay: this._powerOverlay(),
       overlayUnder: this.water && (this.poolMode || this.waveMode) ? (g, v) => this.water.draw(g, v, this.engine) : null,
     });

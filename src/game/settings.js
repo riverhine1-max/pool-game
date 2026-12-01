@@ -5,8 +5,9 @@ const KEY = 'explodingpool.settings.v1';
 const OLD_KEYS = ['railclub.settings.v1'];      // saves from before the rename stay readable
 const DEFAULTS = {
   guide: 'pro',          // 'pro' (line + ghost + deflection lines) | 'line' | 'off'
-  sfx: 0.8,              // 0..1
-  ambience: true,
+  musicVol: 0.3,         // 0..1  (Settings > Audio)
+  sfxVol: 0.65,          // 0..1
+  muteAll: false,
   difficulty: 'medium',
   pool: false,
   wave: false,

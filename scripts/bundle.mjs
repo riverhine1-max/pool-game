@@ -2,7 +2,7 @@
 //   node scripts/bundle.mjs                 -> dist/exploding-pool.html   (open straight from disk)
 //   node scripts/bundle.mjs --fragment out  -> an html fragment (no doctype/head/body) for embedding
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,7 +17,11 @@ const bundle = await build({
 const worker = await build({ entryPoints: [join(root, 'src/ai/aiWorker.js')], bundle: true, format: 'iife', minify: true, write: false, target: 'es2022', legalComments: 'none' });
 const workerSrc = worker.outputFiles[0].text;
 const esc = (t) => t.replace(/<\/script/gi, '<\\/script');
-const js = `globalThis.__RAILCLUB_AI_WORKER_SRC=${esc(JSON.stringify(workerSrc))};\n` + esc(bundle.outputFiles[0].text);
+// the music and sound effects ride along as base64, so the single file never streams audio from anywhere
+const audioDir = join(root, 'assets/audio');
+const audio = {};
+for (const f of readdirSync(audioDir)) if (/\.(wav|mp3)$/.test(f)) audio[f] = readFileSync(join(audioDir, f)).toString('base64');
+const js = `globalThis.__EP_AUDIO=${JSON.stringify(audio)};\n` + `globalThis.__RAILCLUB_AI_WORKER_SRC=${esc(JSON.stringify(workerSrc))};\n` + esc(bundle.outputFiles[0].text);
 
 const font = (f) => `data:font/woff2;base64,${readFileSync(join(root, 'assets/fonts', f)).toString('base64')}`;
 const css = readFileSync(join(root, 'src/ui/style.css'), 'utf8')
@@ -38,5 +42,6 @@ if (fragmentOut) {
   const out = join(root, 'dist/exploding-pool.html');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
+  if (existsSync(join(audioDir, 'CREDITS.md'))) copyFileSync(join(audioDir, 'CREDITS.md'), join(dirname(out), 'CREDITS.md'));     // the credits travel with the build
   console.log(`dist/exploding-pool.html (${(html.length / 1024).toFixed(0)} KB)`);
 }

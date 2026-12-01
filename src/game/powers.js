@@ -16,7 +16,11 @@ export class PowerSet {
   ready(id) { const s = this.get(id); return !!s && !s.spent && s.charge >= 100; }
 
   /** All powers charge independently, a little faster at higher tiers. */
-  gain(points) { for (const s of this.slots) if (!s.spent) s.charge = Math.min(100, s.charge + points * powerStats(s.id, s.tier).charge); }
+  gain(points) {
+    const filled = [];
+    for (const s of this.slots) if (!s.spent) { const was = s.charge; s.charge = Math.min(100, s.charge + points * powerStats(s.id, s.tier).charge); if (was < 100 && s.charge >= 100) filled.push(s.id); }
+    return filled;                                  // the powers that just became full (for the chime)
+  }
 
   arm(id) {
     if (id !== 'second' && !this.ready(id)) return false;

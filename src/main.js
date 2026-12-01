@@ -42,6 +42,10 @@ applyMotionClass();
 const sleep = (ms) => new Promise((r) => setTimeout(r, reducedNow() ? Math.min(ms, 140) : ms));
 
 const audio = new AudioEngine(settings);
+window.__audio = audio;
+// browsers only start audio after the first player interaction: start it on the first supported gesture, then stop listening
+const firstGesture = () => { audio.unlock(); if (audio.ctx && audio.ctx.state === 'running') for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) removeEventListener(ev, firstGesture, true); };
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, firstGesture, true);
 await (document.fonts ? Promise.all([document.fonts.load('700 40px Oswald'), document.fonts.load('500 20px Oswald'), document.fonts.load('400 20px Oswald'), document.fonts.load('600 20px Oswald')]).catch(() => {}) : Promise.resolve());
 
 // ------------------------------------------------------------------ scene (3D, with a 2D fallback)
@@ -56,6 +60,10 @@ if (world) {
   try {
     scene.margin.top = scene.margin.bottom = 0; scene.margin.left = scene.margin.right = 0;
     scene.resize(); world.cut('loading'); scene.draw({ engine: null, time: 0, dt: 0 });
+    // freeze that frame as the loading picture and hide the live canvas until the game is ready
+    const still = $('ld-still'), wc = world.canvas;
+    still.width = wc.width; still.height = wc.height; still.getContext('2d').drawImage(wc, 0, 0);
+    still.classList.add('on'); wc.style.visibility = 'hidden';
     $('loading').classList.add('ld-3d');
   } catch (err) { console.warn('loading shot unavailable', err); }
 }
@@ -342,6 +350,7 @@ const flow = {
     const p1 = settings.get('name1') || 'PLAYER 1';
     game.names = practice ? [p1, 'OPPONENT'] : two ? [p1, settings.get('name2') || 'PLAYER 2'] : [p1, randomOpponent([p1])];
     venueUI(arena);
+    audio.setTrack('match');                          // the quieter match track fades in as the match begins
     if (practice) {
       on('menu-screen', false); on('select-screen', false);
       if (world) world.setArena(arena.id);
@@ -374,6 +383,7 @@ const flow = {
     on('pause-screen', false); on('results-screen', false);
     await blackout(async () => {
       game.stop(); game.paused = false; hud.show(false);
+      audio.setTrack('menu');                         // back to the menu track
       if (world) world.setArena('walnut');
       document.body.dataset.arena = 'walnut';
       flowState.twoPlayer = false;
@@ -394,7 +404,7 @@ const flow = {
     if (world) world.setResults({ kind: info.mode === '9ball' ? 9 : 8, pocket: info.pocket });
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await blackout(async () => { cam.cut('results'); showXP(earned); on('results-screen', true); });
-    if (earned && earned.unlocks.length) { await sleep(900); audio.play('unlock'); }
+    if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
   },
 
   async rematch() {
@@ -500,7 +510,9 @@ let settingsFrom = 'menu';
 function openSettings(from) {
   settingsFrom = from;
   $('name-1').value = settings.get('name1'); $('race-to').value = String(settings.get('raceTo'));
-  $('motion-select').value = settings.get('motion'); $('guide-select').value = settings.get('guide'); $('quality-select').value = String(settings.get('quality')); $('sfx-volume').value = settings.get('sfx'); $('ambience-toggle').checked = settings.get('ambience');
+  $('music-volume').value = Math.round(audio.musicVol * 100); $('music-val').textContent = Math.round(audio.musicVol * 100) + '%';
+  $('sfx-volume').value = Math.round(audio.sfxVol * 100); $('sfx-val').textContent = Math.round(audio.sfxVol * 100) + '%'; $('mute-toggle').checked = audio.muted;
+  $('motion-select').value = settings.get('motion'); $('guide-select').value = settings.get('guide'); $('quality-select').value = String(settings.get('quality'));
   $('pool-mode-toggle').checked = settings.get('pool'); $('wave-pool-toggle').checked = settings.get('wave');
   on('settings-screen', true);
 }
@@ -519,8 +531,13 @@ $('quality-select').addEventListener('change', (e) => {
   scene.resize(); hud.layout(scene);
 });
 $('guide-select').addEventListener('change', (e) => settings.set('guide', e.target.value));
-$('sfx-volume').addEventListener('input', (e) => { settings.set('sfx', +e.target.value); audio.setVolume(+e.target.value); });
-$('ambience-toggle').addEventListener('change', (e) => { settings.set('ambience', e.target.checked); audio.setAmbience(e.target.checked); });
+// Audio: every change applies immediately and is saved
+$('music-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('musicVol', v / 100); $('music-val').textContent = v + '%'; audio.unlock(); audio.applyVolumes(); });
+$('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); $('sfx-val').textContent = v + '%'; audio.applyVolumes(); });
+$('sfx-volume').addEventListener('change', () => { audio.unlock(); audio.play('preview'); });                    // one quick preview when the slider is released (silent at zero or while muted)
+$('mute-toggle').addEventListener('change', (e) => { settings.set('muteAll', e.target.checked); audio.unlock(); audio.applyVolumes(); });
+$('settings-credits').addEventListener('click', () => { audio.play('tick'); on('credits-screen', true); });
+$('credits-close').addEventListener('click', () => { audio.play('back'); on('credits-screen', false); });
 
 // ------------------------------------------------------------------ cue collection
 import { CUES, cueById, tierFor, nextTierLevel, powerUnlocked, POWER_IDS } from './progress/data.js';
@@ -659,6 +676,7 @@ canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) retu
 addEventListener('keydown', (e) => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;
   if (e.key === 'Escape') {
+    if ($('credits-screen').classList.contains('on')) { on('credits-screen', false); return; }
     if ($('settings-screen').classList.contains('on')) { closeSettings(); return; }
     if (game.charging) { game.cancelCharge(); return; }
     if ($('locker-screen').classList.contains('on')) { on('locker-screen', false); renderCues(); return; }
@@ -715,6 +733,7 @@ async function enterMenu() {
   menu.classList.toggle('intro', animated);
   on('menu-screen', true);
   moveUnderline(items[0]);
+  if (world) world.canvas.style.visibility = '';          // the live scene (already showing the menu's first frame) is revealed under the still
   $('loading').classList.add('done');                     // crossfade: loading out, menu in
   if (world && animated) await world.goTo('menu', { duration: 2.8 });
   else { cam.cut('menu'); }
