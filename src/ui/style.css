@@ -343,7 +343,7 @@ body.reduced .ld-dots i { opacity: .85; transform: none; }
 .pw.armed { transform: scale(1.12); box-shadow: 0 0 0 3px #fff3c4, 0 0 22px rgba(255,214,120,.9); }
 .pw.spent { opacity: .35; cursor: default; }
 .pw:hover:not(.spent) { transform: scale(1.06); }
-#power-tip { position: fixed; left: 50%; bottom: 8.6vh; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 20px; border: 1px solid rgba(217,177,92,.75); border-radius: 4px; background: linear-gradient(180deg, rgba(28,20,12,.95), rgba(8,6,5,.96)); pointer-events: none; }
+#power-tip { position: fixed; left: 1.2vw; bottom: 1vh; max-width: 26vw; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 7px 16px; border: 1px solid rgba(217,177,92,.75); border-radius: 4px; background: linear-gradient(180deg, rgba(28,20,12,.95), rgba(8,6,5,.96)); pointer-events: none; }
 #power-tip b { font-size: 14px; letter-spacing: .26em; color: #f6e3a4; font-weight: 600; } #power-tip span { font-size: 11px; letter-spacing: .12em; color: var(--cream); }
 #rewind-bar { position: fixed; left: 50%; top: 15vh; transform: translateX(-50%); z-index: 7; display: flex; gap: 10px; align-items: stretch; }
 #rewind-btn { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 14px; padding: 8px 22px; border: 2px solid #6bb4ff; border-radius: 6px; cursor: pointer; background: linear-gradient(180deg, #0f2a44, #07121f); box-shadow: 0 0 22px rgba(80,170,255,.45), inset 0 0 0 2px rgba(0,0,0,.5); text-align: left; animation: rwPulse 1.4s infinite ease-in-out; }
@@ -432,3 +432,13 @@ body.reduced .ld-dots i { opacity: .85; transform: none; }
 
 .dcard.locked img { filter: grayscale(.85) brightness(.45); } .dcard.locked { cursor: default; }
 .dcard .lockbadge { display: block; margin: 0 auto 1.2vh; padding: .5vh 1vw; width: max-content; font-size: min(1.9vh, 4cqw); letter-spacing: .16em; color: #f6e3a4; border: 1px solid rgba(217,177,92,.7); border-radius: 99px; background: rgba(0,0,0,.65); }
+
+/* loading: a little dust drifting in the lamp light, and the lamp breathing (compositor-only animations) */
+.ld-dust { position: absolute; left: 30%; right: 30%; top: 12%; height: 34%; z-index: 2; pointer-events: none; }
+.ld-dust i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(255,222,160,.7); opacity: 0; animation: ldDrift 7s infinite ease-in-out; }
+.ld-dust i:nth-child(1) { left: 12%; top: 70%; animation-delay: 0s; } .ld-dust i:nth-child(2) { left: 28%; top: 40%; animation-delay: -1.4s; width: 3px; height: 3px; } .ld-dust i:nth-child(3) { left: 45%; top: 80%; animation-delay: -2.8s; }
+.ld-dust i:nth-child(4) { left: 60%; top: 50%; animation-delay: -4.2s; width: 3px; height: 3px; } .ld-dust i:nth-child(5) { left: 74%; top: 75%; animation-delay: -5.6s; } .ld-dust i:nth-child(6) { left: 85%; top: 35%; animation-delay: -0.7s; width: 2px; height: 2px; }
+.ld-dust i:nth-child(7) { left: 36%; top: 62%; animation-delay: -3.5s; width: 2px; height: 2px; } .ld-dust i:nth-child(8) { left: 68%; top: 20%; animation-delay: -6.3s; }
+@keyframes ldDrift { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: .75; } 80% { opacity: .5; } 100% { opacity: 0; transform: translate(14px, -38px); } }
+.ld-lamp { animation: ldBreath 6s infinite ease-in-out; } @keyframes ldBreath { 50% { opacity: .9; } }
+body.reduced .ld-dust i, body.reduced .ld-lamp { animation: none; }

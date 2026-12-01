@@ -49,6 +49,35 @@ orbit-style dolly-zoom: the camera swings up over the table while the lens narro
 hand-over has no jump. (An earlier version flew the camera straight up through the ceiling and showed black frames.) Camera moves always animate unless you pick **Camera moves: follow my system** in Settings and
 your system asks for reduced motion (then every move is a short dip to black).
 
+## Powers, cues and progression
+
+Four powers, nothing else (`src/physics/powers.js`, `src/game/powers.js`). Each charges on its own from legal pots and trick shots
+(bank, combination, double or triple pocket), is spent on use, and only one can be used per shot. Loadouts are read when a match
+starts and stay locked for it.
+
+| Power | What it does |
+|---|---|
+| Explosion | On the cue ball's first *legal* object-ball contact, that ball sends out one short-range impulse (it can open a cluster, move either player's balls, or cause a scratch). Normal rules apply. |
+| Ghost Shot | Pick one blocking ball before the shot; the cue ball passes through it once and collides normally afterwards. The first real contact must still be legal. |
+| Pocket Pull | Pick a pocket; one moving legal ball near it is bent a few degrees toward the opening (the cue ball and the 8 or 9 are excluded). It never adds speed, and the ball still has to cross the normal pocket edge. |
+| Second Chance | Undo your own resolved shot once per match, before the opponent shoots (a 4 s window is held open). It restores the table, turn, fouls, charge, XP and stats exactly; a shot that used another power, or a rack-ending shot, cannot be rewound. |
+
+Cues: Classic Maple (with the wood finishes), Inferno (built-in Explosion), Voltage, Phantom (Ghost Shot), Frostbite, Gravity (Pocket Pull),
+Royal. Each has one customisable power slot (no duplicate of its built-in). The **Cue Collection** is the carousel with the big cue preview;
+the slot opens the **Power Locker** (the four-card layout lives only there). In a match only the equipped power and the built-in one show, as
+small charge circles beside the English pad (`1` / `2` arm them, right-click disarms, `R` rewinds).
+
+Progression is local (`src/progress/`): XP only from regular matches against the computer (Practice and two-player earn none). Per ball 10, bank 25,
+combination 30, double pocket 50 or triple 100 (one per shot, each bonus once per shot), victory 150, flawless victory 300. Fouls earn nothing and a
+rewound shot hands back everything it earned. Levels cap at 25. Unlocks: L3 Inferno and Explosion, L5 Hustler arena, L7 Voltage, L8 Second Chance,
+L10 Elite arena, L12 Phantom and Ghost Shot, L15 Frostbite, L18 Gravity and Pocket Pull, L20 World Champ arena, L25 Royal and the Champion title.
+Power tiers (I to III) arrive at fixed levels and only make small, capped changes (a slightly larger Explosion impulse or Pocket Pull bend, a little
+faster charging). **Career** shows level, XP, matches, wins, losses, win rate, balls, trick shots, best streak, unlocks and the next reward.
+Saves keep working across the rename; Shockwave becomes Explosion and removed powers are cleared from loadouts.
+
+Difficulty is the opponent and the room: Rookie (Walnut Room, forgiving and generous aim help), Hustler (Break Room), Elite (Pro Hall, carries Explosion and
+uses it situationally), World Champ (Championship Arena, carries Explosion and Pocket Pull, shortest aiming help). Table geometry and ordinary physics are identical everywhere.
+
 ## Playing
 
 | Action | Mouse + keyboard | Touch |
