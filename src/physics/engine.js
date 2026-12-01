@@ -365,7 +365,7 @@ export class Engine {
     const wzp = b.wz;
 
     const st = CUSHION.sinTheta, ct = Math.sqrt(1 - st * st);
-    let e = clamp(1.0 - 0.058 * vn, CUSHION.minRestitution, CUSHION.maxRestitution) * eScale;
+    let e = clamp(0.96 - 0.065 * vn, CUSHION.minRestitution, CUSHION.maxRestitution) * eScale;
     if (vn < 0.04) e *= vn / 0.04;          // dead-slow balls just kiss the rubber
     const mu = clamp(0.471 - 0.241 * vn, 0.13, 0.38);
 

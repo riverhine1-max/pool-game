@@ -13,9 +13,9 @@ export const TABLE_W = 1.27;
 
 export const CLOTH = {
   muSlide: 0.2,        // sliding friction, ball on cloth
-  muRoll: 0.0125,      // rolling resistance
+  muRoll: 0.03,        // rolling resistance (game-tuned: a real cloth is ~0.01, which feels floaty on screen)
   spinDecay: 12,       // rad/s^2 lost by english (z-spin) on the cloth
-  stopSpeed: 0.0025,   // below this a rolling ball just stops (m/s)
+  stopSpeed: 0.006,    // below this a rolling ball just stops (m/s)
 };
 
 export const BALL_BALL = {

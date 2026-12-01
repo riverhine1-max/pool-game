@@ -441,11 +441,11 @@ export class Game {
 
   _simulate(dt) {
     const eng = this.engine;
-    // let the last slow creep run faster so turns don't drag
+    // Real time, always. (An earlier version sped up slow balls to shorten turns; the sudden
+    // jump in speed looked like the ball lurching forward.)
     let maxV = 0;
     for (const b of eng.balls) if (!b.pocketed) { const v = Math.hypot(b.vx, b.vy); if (v > maxV) maxV = v; }
-    const speedUp = maxV < 0.35 ? 2.4 : 1;
-    let left = dt * speedUp;
+    let left = dt;
     this.rollTime += dt;
     this.audio.setRolling(Math.min(8, maxV * 1.3));
     while (left > 1e-9) {
