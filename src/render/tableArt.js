@@ -5,9 +5,8 @@
 import { TABLE } from '../physics/table.js';
 import { R, POCKETS } from '../physics/constants.js';
 
-export const CUSHION_W = 0.05;   // rubber + cloth, nose to base
-export const WOOD_W = 0.082;     // wooden rail top
-export const BORDER = CUSHION_W + WOOD_W;
+import { CUSHION_W, WOOD_W, BORDER } from '../world/dims.js';
+export { CUSHION_W, WOOD_W, BORDER };
 
 export const PALETTE = {
   roomCenter: '#15201d', roomEdge: '#050706',

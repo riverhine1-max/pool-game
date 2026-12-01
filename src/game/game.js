@@ -6,10 +6,12 @@
 import { Engine, powerToSpeed } from '../physics/engine.js';
 import { TABLE } from '../physics/table.js';
 import { R, CUE } from '../physics/constants.js';
-import { newRack, mulberry32 } from '../rules/rack.js';
+import { newRack, newRack9, mulberry32 } from '../rules/rack.js';
+import { NineBall } from '../rules/nineBall.js';
+import { Practice } from '../rules/practice.js';
 import { EightBall, validPlacement, nearestPlacement, respotPosition } from '../rules/eightBall.js';
 import { computeGuide } from '../render/guide.js';
-import { AIPlayer } from '../ai/ai.js';
+import { AIClient } from '../ai/aiClient.js';
 
 const STEP = 1 / 240;
 const STRIKE_MS = 110;
@@ -22,6 +24,10 @@ export class Game {
   constructor({ scene, audio, hud, settings }) {
     this.scene = scene; this.audio = audio; this.hud = hud; this.settings = settings;
     this.difficulty = 'medium';
+    this.mode = '8ball';           // '8ball' | '9ball' | 'practice'
+    this.raceTo = 3;
+    this.names = ['RIVER', 'ALEX'];
+    this.events = {};              // { onRackOver, onMatchOver } set by the screens
     this.score = [0, 0];
     this.poolMode = false; this.waveMode = false;
     this.water = null;
@@ -42,22 +48,27 @@ export class Game {
     this.strikeT = 0;
     this.phase = 'menu';
     this.owner = 1;            // whose shot it is (mirrors rules.current)
-    this.ai = new AIPlayer();
+    this.ai = new AIClient();
     this.lastTs = 0;
     this._loop = this._loop.bind(this);
   }
 
   // ------------------------------------------------------------------ lifecycle
 
-  start(difficulty) {
-    if (difficulty) this.difficulty = difficulty;
+  /** Begin a match (or practice session). */
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false } = {}) {
+    this.hold = hold;
+    this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
     this.paused = false;
+    this.matchOver = false;
     this.newRack(1);
     if (!this.running) { this.running = true; this.lastTs = 0; requestAnimationFrame(this._loop); }
   }
 
-  /** Next rack of the same session: the breaker alternates. */
+  start(difficulty) { this.startMatch({ difficulty }); }   // kept for the older entry points
+
+  /** Next rack of the same match: the breaker alternates. */
   nextRack() { this.newRack(this.lastBreaker === 1 ? 2 : 1); }
 
   newRack(breaker) {
@@ -66,9 +77,10 @@ export class Game {
     this.ai.cancel();
     const rng = mulberry32((Math.random() * 2 ** 32) >>> 0);
     this.rng = rng;
-    this.engine = newRack(TABLE, rng, { trackOrientation: true });
+    if (this.mode === '9ball') { this.engine = newRack9(TABLE, rng, { trackOrientation: true }); this.rules = new NineBall({ breaker }); }
+    else if (this.mode === 'practice') { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new Practice(); this.rules.ballInHand = null; }
+    else { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new EightBall({ breaker }); }
     this._applyModeToEngine();
-    this.rules = new EightBall({ breaker });
     this.effects = []; this.pocketAnims = [];
     this.calledPocket = null;
     this.power = 0; this.charging = false;
@@ -79,7 +91,7 @@ export class Game {
     this.beginTurn({ intro: true });
   }
 
-  restartMatch() { this.start(this.difficulty); }
+  restartMatch() { this.startMatch({}); }
 
   setDifficulty(d) {
     this.difficulty = d;
@@ -148,7 +160,20 @@ export class Game {
     return Math.atan2(best.y - c.y, best.x - c.x);
   }
 
+  /** The camera has landed: unlock input and let the opponent move if it is their turn. */
+  release() {
+    this.hold = false;
+    this.hud.turn(this, {});
+    if (this.rules && this.rules.current === 2 && this.phase === 'aim') this._scheduleAI();
+  }
+
+  /** Advance the simulation without drawing (used by automated tests on slow renderers). */
+  fastForward(seconds, step = 1 / 30) { for (let t = 0; t < seconds; t += step) { this.time += step; this._update(step); } }
+
+  stop() { this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
+
   _scheduleAI() {
+    if (this.hold) return;
     clearTimeout(this.aiTimer);
     this.aiTimer = setTimeout(() => this._runAI(), 650);
   }
@@ -156,7 +181,7 @@ export class Game {
   async _runAI() {
     if (this.phase !== 'aim' || this.rules.current !== 2) return;
     const token = ++this._aiToken || (this._aiToken = 1);
-    this.hud.thinking(true);
+    this.hud.thinking(true, this.names[1]);
     const plan = await this.ai.choose({
       engine: this.engine, rules: this.rules, difficulty: this.difficulty, rng: this.rng,
       calledPocketFor8: (p) => { this.calledPocket = p; },
@@ -207,7 +232,7 @@ export class Game {
 
   // ------------------------------------------------------------------ human input
 
-  get canAct() { return this.phase === 'aim' && this.rules.current === 1 && !this.over; }
+  get canAct() { return this.phase === 'aim' && this.rules.current === 1 && !this.over && !this.hold; }
 
   // Controls
   //   mouse : the cue follows the pointer. HOLD the button to charge (power ramps up, aim is
@@ -398,6 +423,7 @@ export class Game {
     if (!this.running) return;
     requestAnimationFrame(this._loop);
     const dt = Math.min(0.05, (ts - (this.lastTs || ts)) / 1000);
+    this._dt = dt;
     this.lastTs = ts;
     if (this.paused) { this._draw(); return; }
     this.time += dt;
@@ -492,15 +518,29 @@ export class Game {
       eight.pocketed = false; eight.pocket = -1; eight.x = pos.x; eight.y = pos.y;
       eight.vx = eight.vy = 0; eight.wx = eight.wy = eight.wz = 0;
     }
+    for (const id of result.respot || []) {          // e.g. a 9-ball pocketed on a foul
+      const b = eng.byId[id], pos = respotPosition(eng);
+      b.pocketed = false; b.pocket = -1; b.x = pos.x; b.y = pos.y;
+      b.vx = b.vy = 0; b.wx = b.wy = b.wz = 0;
+    }
+    if (result.cleared) { this.hud.toast('TABLE CLEARED', 'good', 'RE-RACKING'); setTimeout(() => this.newRack(1), 1200); }
     this.hud.afterShot(this, result, prevPlayer);
 
     this.audio.setRolling(0);
     if (result.gameOver) {
       this.over = result.gameOver;
-      this.score[result.gameOver.winner - 1]++;
       this.phase = 'over';
-      this.hud.gameOver(this, result.gameOver);
-      this.audio.play(result.gameOver.winner === 1 ? 'win' : 'lose');
+      const w = result.gameOver.winner;
+      this.score[w - 1]++;
+      this.audio.play(w === 1 ? 'win' : 'lose');
+      const decided = this.score[w - 1] >= this.raceTo;
+      const lastPocket = result.gameOver.pocket != null ? result.gameOver.pocket
+        : (result.pocketed.find((p) => p.id === 8 || p.id === 9) || {}).pocket;
+      const info = { winner: w, score: [...this.score], reason: result.gameOver.reason, mode: this.mode, pocket: lastPocket, decided };
+      this.hud.rackOver(this, info);
+      if (decided) { this.matchOver = true; if (this.events.onMatchOver) this.events.onMatchOver(info); }
+      else if (this.events.onRackOver) this.events.onRackOver(info);
+      else setTimeout(() => this.nextRack(), 2200);
       return;
     }
     if (result.foul) this.audio.play('foul');
@@ -530,6 +570,8 @@ export class Game {
     sc.draw({
       engine: eng,
       time: this.time,
+      dt: this._dt,
+      water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
       guide, guideStyle: this.settings.get('guide'),
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),

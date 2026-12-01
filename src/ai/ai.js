@@ -34,6 +34,8 @@ export const PROFILES = {
   impossible: { z: 2.60, sigma: 0.055 * DEG, powerSigma: 0.015, search: 10, refine: 6, safeties: true, blunder: 0, think: 1300, spin: true },
 };
 
+// Give the main thread back between short search slices so frames keep flowing. A timer (not
+// requestAnimationFrame) so a slow renderer or a background tab can't stall the opponent.
 const yieldUI = () => new Promise((res) => setTimeout(res, 0));
 
 // ------------------------------------------------------------------ helpers
@@ -173,7 +175,7 @@ export class AIPlayer {
     const opp = me === 1 ? 2 : 1;
     const t0 = performance.now();
     let lastYield = t0;
-    const tick = async () => { if (performance.now() - lastYield > 10) { await yieldUI(); lastYield = performance.now(); } return token === this._token; };
+    const tick = async () => { if (performance.now() - lastYield > 4) { await yieldUI(); lastYield = performance.now(); } return token === this._token; };
 
     // ------------------------------------------------ break
     if (rules.phase === 'break') {

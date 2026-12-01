@@ -3,12 +3,14 @@
 import { TABLE } from '../physics/table.js';
 import { R } from '../physics/constants.js';
 import { BallRenderer } from './ballSprite.js';
-import { paintTable, paintLamps, BORDER } from './tableArt.js';
+import { paintTable, paintLamps } from './tableArt.js';
+import { BORDER } from '../world/dims.js';
 
 const CUE_LEN = 1.45;
 
 export class Scene {
-  constructor(canvas) {
+  constructor(canvas, { overlayOnly = false } = {}) {
+    this.overlayOnly = overlayOnly;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.balls = new BallRenderer();
@@ -20,7 +22,7 @@ export class Scene {
 
   /** Recompute the camera and repaint the static art. Call on window resize. */
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap || 2);
     const cssW = window.innerWidth, cssH = window.innerHeight;
     const width = Math.round(cssW * dpr), height = Math.round(cssH * dpr);
     this.canvas.width = width; this.canvas.height = height;
@@ -41,6 +43,7 @@ export class Scene {
       worldY: (py) => (oy - py) / s,
     };
     this.balls.setRadius(R * s);
+    if (this.overlayOnly) return;
     const g = this.bg.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     paintTable(g, this.view);
@@ -69,28 +72,28 @@ export class Scene {
     const g = this.ctx, v = this.view;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
-    g.drawImage(this.bg, 0, 0);
+    if (this.overlayOnly) g.clearRect(0, 0, v.width, v.height); else g.drawImage(this.bg, 0, 0);
 
-    if (f.overlayUnder) f.overlayUnder(g, v);
+    if (f.overlayUnder && !this.overlayOnly) f.overlayUnder(g, v);
     if (f.placement && f.placement.kitchen) this._kitchen(g, v);
 
     const rr = R * v.s;
     const eng = f.engine;
 
     // shadows first so every ball sits on top of every shadow
-    if (eng) {
+    if (eng && !this.overlayOnly) {
       for (const b of eng.balls) {
         if (b.pocketed) continue;
         this._shadow(g, v.X(b.x), v.Y(b.y), rr, 1);
       }
     }
-    if (f.ghostCue) this._shadow(g, v.X(f.ghostCue.x), v.Y(f.ghostCue.y), rr, 0.6);
+    if (f.ghostCue && !this.overlayOnly) this._shadow(g, v.X(f.ghostCue.x), v.Y(f.ghostCue.y), rr, 0.6);
 
     if (f.guide && f.guideStyle !== 'off') this._guide(g, v, f.guide, f.guideStyle, f.legalFirst);
     if (f.calledPocket != null) this._calledPocket(g, v, TABLE.pockets[f.calledPocket], f.time || 0);
     if (f.pocketHints) for (const i of f.pocketHints) this._pocketHint(g, v, TABLE.pockets[i], f.time || 0, i === f.calledPocket);
 
-    if (eng) {
+    if (eng && !this.overlayOnly) {
       // draw in id order so overlaps are stable
       for (const b of eng.balls) {
         if (b.pocketed) continue;
@@ -98,9 +101,11 @@ export class Scene {
       }
     }
     if (f.ghostCue && eng) {
-      g.globalAlpha = f.ghostCue.valid ? 0.85 : 0.35;
-      this.balls.draw(g, eng.cue || { id: 0, qw: 1, qx: 0, qy: 0, qz: 0 }, v.X(f.ghostCue.x), v.Y(f.ghostCue.y));
-      g.globalAlpha = 1;
+      if (!this.overlayOnly) {
+        g.globalAlpha = f.ghostCue.valid ? 0.85 : 0.35;
+        this.balls.draw(g, eng.cue || { id: 0, qw: 1, qx: 0, qy: 0, qz: 0 }, v.X(f.ghostCue.x), v.Y(f.ghostCue.y));
+        g.globalAlpha = 1;
+      }
       if (!f.ghostCue.valid) {
         g.strokeStyle = 'rgba(255,90,70,0.9)'; g.lineWidth = 2 * v.dpr;
         g.beginPath(); g.arc(v.X(f.ghostCue.x), v.Y(f.ghostCue.y), rr * 1.05, 0, Math.PI * 2); g.stroke();
@@ -108,11 +113,11 @@ export class Scene {
     }
 
     // pocket drop animations
-    if (f.pocketAnims) for (const a of f.pocketAnims) this._pocketAnim(g, v, a, f.time || 0);
+    if (f.pocketAnims && !this.overlayOnly) for (const a of f.pocketAnims) this._pocketAnim(g, v, a, f.time || 0);
 
     if (f.effects) for (const e of f.effects) this._effect(g, v, e, f.time || 0);
     if (f.charge && eng && eng.cue && !eng.cue.pocketed) this._chargeRing(g, v, eng.cue, f.charge.p);
-    if (f.cue && f.cue.visible && eng && eng.cue && !eng.cue.pocketed) this._cue(g, v, eng.cue, f.cue);
+    if (f.cue && f.cue.visible && eng && eng.cue && !eng.cue.pocketed && !this.overlayOnly) this._cue(g, v, eng.cue, f.cue);
     if (f.overlay) f.overlay(g, v);
   }
 

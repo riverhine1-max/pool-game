@@ -1,0 +1,364 @@
+// The world: renderer, lighting, post-processing and the camera director.
+// One persistent room; the five named cameras are just positions inside it.
+
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { TABLE } from '../physics/table.js';
+import { R } from '../physics/constants.js';
+import { buildTable } from './table3d.js';
+import { buildRoom, buildSignBoard } from './room.js';
+import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
+import { ballTexture } from './textures.js';
+import { VIEWS } from './views.js';
+
+
+/** A small imaginary room (warm lamp panels on a dark shell) baked to a PMREM for reflections. */
+export function buildEnvironment(renderer) {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x0a1210);
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(14, 6, 14), new THREE.MeshBasicMaterial({ color: 0x0b1614, side: THREE.BackSide })));
+  const panel = (w, h, x, y, z, ry, rx, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m); };
+  panel(3.2, 1.6, -1.6, 2.9, -1.2, 0, Math.PI / 2, [14, 9.5, 5]);
+  panel(3.2, 1.6, 1.6, 2.9, -1.2, 0, Math.PI / 2, [14, 9.5, 5]);
+  panel(2.5, 1.2, 0, 2.9, 2.6, 0, Math.PI / 2, [6, 4.2, 2.4]);
+  panel(5, 2.2, 6.8, 1.4, 0, -Math.PI / 2, 0, [2.2, 1.7, 1.0]);
+  panel(4, 1.5, -6.8, 1.4, 1, Math.PI / 2, 0, [1.4, 1.1, 0.6]);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const tex = pm.fromScene(env, 0.03).texture;
+  pm.dispose();
+  return tex;
+}
+
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);   // gentle in and out
+const V3 = (a) => new THREE.Vector3(...a);
+
+export class World {
+  constructor() {
+    this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.lowFx = new URLSearchParams(location.search).get('fx') === 'low';
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = !this.lowFx;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.canvas = this.renderer.domElement;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x050807);
+
+    this._environment();
+    this._lights();
+
+    this.room = buildRoom(); this.scene.add(this.room.group);
+    this.table = buildTable(); this.scene.add(this.table);
+    this.balls = new Balls3D(); this.scene.add(this.balls.group);
+    this.cue = new Cue3D('maple'); this.scene.add(this.cue.group); this.cue.group.visible = false;
+    this._props();
+
+    this.persp = new THREE.PerspectiveCamera(40, 16 / 9, 0.02, 80);
+    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
+    this.camera = this.persp;
+    this.overhead = { halfW: 1.5, halfH: 0.85, cx: 0, cz: 0 };   // set by setOverheadFrame()
+
+    this.quality = this._initialQuality();
+    this.state = { view: 'menu', cur: this._viewState('menu'), anim: null };
+    this._applyCamera(this.state.cur);
+
+    this.composer = null;
+    this.bokeh = null;
+    this.dofOn = true;
+  }
+
+  /** Compile every shader up front so no view hitches the first time it is shown. */
+  warmUp() {
+    const was = [];
+    this.scene.traverse((o) => { if (o.visible === false) { was.push(o); o.visible = true; } });
+    try { this.renderer.compile(this.scene, this.persp); } catch (e) { /* ignore */ }
+    for (const o of was) o.visible = false;
+  }
+
+  // -------------------------------------------------------------------------------- quality
+
+  /**
+   * 3 = full (MSAA, bloom, depth of field, 2x pixels), 2 = no bloom / lighter shadows / 1.5x pixels,
+   * 1 = straight render, 1x pixels. ?q=1..3 forces a tier; otherwise the game steps down by itself
+   * if frames run slow.
+   */
+  _initialQuality() {
+    const q = Number(new URLSearchParams(location.search).get('q'));
+    if (this.lowFx) return 1;
+    if (q >= 1 && q <= 3) { this.auto = false; return q; }
+    this.auto = true;
+    return 3;
+  }
+  get tier() { return { 3: { dpr: 2, msaa: 4, shadow: 2048, bloom: true }, 2: { dpr: 1.5, msaa: 4, shadow: 1024, bloom: false }, 1: { dpr: 1, msaa: 0, shadow: 1024, bloom: false } }[this.quality]; }
+  setQuality(q) {
+    if (q === this.quality) return;
+    this.quality = q;
+    const key = this.lights.key;
+    key.shadow.mapSize.set(this.tier.shadow, this.tier.shadow);
+    if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
+    if (this.width) this.setSize(this.width, this.height, this._baseDpr);
+    this.onQuality && this.onQuality(q);
+  }
+
+  // -------------------------------------------------------------------------------- set-up
+
+  _environment() {
+    this.scene.environment = buildEnvironment(this.renderer);
+    this.scene.environmentIntensity = 0.22;
+  }
+
+  _lights() {
+    const key = new THREE.SpotLight(0xffe2c0, 6, 12, Math.PI / 3.4, 0.85, 1.6);
+    key.position.set(-0.55, 1.7, -0.4); key.target.position.set(0.1, 0, 0);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01; key.shadow.radius = 5; key.shadow.camera.near = 0.5; key.shadow.camera.far = 6;
+    this.scene.add(key, key.target);
+    const fill = new THREE.PointLight(0xffe0b0, 0.9, 9, 1.3); fill.position.set(0, 2.4, 0.2);
+    const hemi = new THREE.HemisphereLight(0x6a7a84, 0x1c0f08, 0.14);
+    this.scene.add(fill, hemi);
+    this.lights = { key, fill, hemi };
+    this.lightPresets = {
+      room: { key: 6, fill: 0.9, hemi: 0.14, env: 0.22, color: 0xffe2c0 },
+      gameplay: { key: 5, fill: 2.8, hemi: 0.22, env: 0.35, color: 0xfff6ec },
+    };
+    this.lightNow = { ...this.lightPresets.room };
+  }
+
+  /** Props that exist only for the cinematic views (menu balls, display cue, results ball). */
+  _props() {
+    this.props = new THREE.Group(); this.props.name = 'props'; this.scene.add(this.props);
+    const geo = new THREE.SphereGeometry(R, 96, 72); geo.rotateY(Math.PI / 2);
+    const ball = (id) => { const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: ballTexture(id), roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 })); m.castShadow = true; m.receiveShadow = true; return m; };
+    this.menuBalls = { one: ball(1), nine: ball(9) };
+    this.resultBalls = { eight: ball(8), nine: ball(9) };
+    this.displayCue = new Cue3D('maple');
+    this.resultCue = new Cue3D('maple');
+    this.props.add(this.menuBalls.one, this.menuBalls.nine, this.resultBalls.eight, this.resultBalls.nine, this.displayCue.group, this.resultCue.group);
+    this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
+    this._placeProps();
+  }
+
+  _placeProps() {
+    const P = VIEWS.props;
+    this.menuBalls.one.scale.setScalar(P.menuBallScale); this.menuBalls.nine.scale.setScalar(P.menuBallScale);
+    this.menuBalls.one.position.set(...P.menuOne); this.menuBalls.one.quaternion.setFromEuler(new THREE.Euler(...P.menuOneRot));
+    this.menuBalls.nine.position.set(...P.menuNine); this.menuBalls.nine.quaternion.setFromEuler(new THREE.Euler(...P.menuNineRot));
+    this.board.position.set(...P.board);
+    const c = this.displayCue.group;
+    c.position.set(...P.cueTip); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(P.cueDir).normalize());
+    const flip = this.resultsFlip ? -1 : 1;                 // 180 degrees about Y
+    const rot = (a) => [a[0] * flip, a[1], a[2] * flip];
+    const yaw = this.resultsFlip ? Math.PI : 0;
+    for (const b of [this.resultBalls.eight, this.resultBalls.nine]) {
+      b.position.set(...rot(P.resultBall));
+      b.quaternion.setFromEuler(new THREE.Euler(P.resultBallRot[0], P.resultBallRot[1] + yaw, P.resultBallRot[2], 'YXZ'));
+    }
+    const rc = this.resultCue.group;
+    rc.position.set(...rot(P.resultCueTip)); rc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(rot(P.resultCueDir)).normalize());
+  }
+
+  /** Equip a cue: used in play and in the results shot (the collection screen previews separately). */
+  setCueFinish(id) { this.cue.setFinish(id); this.resultCue.setFinish(id); this.displayCue.setFinish(id); }
+
+  /** Dress the results shot: the 8 or the 9, beside the pocket the match was won in. */
+  setResults({ kind = 8, pocket = 4 } = {}) {
+    this.resultKind = kind;
+    const p = TABLE.pockets[pocket == null ? 4 : pocket];
+    this.resultsFlip = p && p.x < TABLE.L / 2;           // the far end of the table is a half-turn round the room
+    this._placeProps();
+  }
+
+  // -------------------------------------------------------------------------------- sizing
+
+  setSize(width, height, baseDpr) {
+    this._baseDpr = baseDpr;
+    const dpr = Math.min(baseDpr, this.tier.dpr);
+    this.width = width; this.height = height; this.dpr = dpr;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(width, height, false);
+    this.canvas.style.width = width + 'px'; this.canvas.style.height = height + 'px';
+    this.persp.aspect = width / height; this.persp.updateProjectionMatrix();
+    if (this.composer) this.composer.dispose();
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    if (this.quality === 1) { this.composer = null; this.renderPass = null; this.bokeh = null; return; }
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.tier.msaa });
+    this.composer = new EffectComposer(this.renderer, rt);
+    this.composer.setPixelRatio(dpr); this.composer.setSize(width, height);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.bokeh = new BokehPass(this.scene, this.camera, { focus: 1, aperture: 0.0002, maxblur: 0.01 });
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.30, 0.5, 0.9);
+    this.output = new OutputPass();
+    this.composer.addPass(this.renderPass); this.composer.addPass(this.bokeh); this.composer.addPass(this.bloom); this.composer.addPass(this.output);
+    this._syncPasses();
+  }
+
+  /**
+   * The overhead gameplay frame, in table metres: where the table sits inside the screen.
+   * `view` is the 2D mapping (px per metre and the pixel position of the table origin) so the
+   * orthographic camera and the 2D overlay agree to the pixel.
+   */
+  setOverheadFrame(view) {
+    const { s, width, height } = view;
+    const L = TABLE.L, W = TABLE.W;
+    const wx = (px) => view.worldX(px) - L / 2, wy = (py) => view.worldY(py) - W / 2;   // table-centred metres (y = north)
+    this.overhead = { left: wx(0), right: wx(width), top: wy(0), bottom: wy(height), s };
+    if (this.state && this.state.view === 'gameplay' && !this.state.anim) this._applyCamera(this._viewState('gameplay'));
+  }
+
+  // -------------------------------------------------------------------------------- views
+
+  _viewState(name) {
+    const v = VIEWS[name];
+    if (name === 'gameplay') {
+      const o = this.overhead;
+      const H = o ? (o.top - o.bottom) : 1.6;
+      const cx = o ? (o.left + o.right) / 2 : 0, cz = o ? -(o.top + o.bottom) / 2 : 0;   // three Z = -north
+      const fov = 1.2, D = H / (2 * Math.tan((fov * Math.PI) / 360));
+      return { pos: new THREE.Vector3(cx, D, cz), target: new THREE.Vector3(cx, 0, cz), fov, up: new THREE.Vector3(0, 0, -1), focus: 5, aperture: 0, maxblur: 0, dof: false, ortho: true };
+    }
+    const flip = name === 'results' && this.resultsFlip ? -1 : 1;
+    const fl = (a) => [a[0] * flip, a[1], a[2] * flip];
+    return { pos: V3(fl(v.pos)), target: V3(fl(v.target)), fov: v.fov, up: new THREE.Vector3(0, 1, 0), focus: v.focus, aperture: v.aperture, maxblur: v.maxblur, dof: true, ortho: false, roll: v.roll || 0 };
+  }
+
+  _applyCamera(st) {
+    const useOrtho = st.ortho && !st.anim;
+    if (useOrtho) {
+      const o = this.overhead;
+      const hw = (o.right - o.left) / 2, hh = (o.top - o.bottom) / 2;
+      this.ortho.left = -hw; this.ortho.right = hw; this.ortho.top = hh; this.ortho.bottom = -hh;
+      this.ortho.position.set((o.left + o.right) / 2, 12, -(o.top + o.bottom) / 2);
+      this.ortho.up.set(0, 0, -1);
+      this.ortho.lookAt((o.left + o.right) / 2, 0, -(o.top + o.bottom) / 2);
+      this.ortho.updateProjectionMatrix(); this.ortho.updateMatrixWorld();
+      this.camera = this.ortho;
+    } else {
+      this.persp.position.copy(st.pos); this.persp.up.copy(st.up); this.persp.fov = st.fov; this.persp.lookAt(st.target);
+      if (st.roll) this.persp.rotateZ(st.roll);
+      this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
+      this.camera = this.persp;
+    }
+    this._syncPasses(st);
+  }
+
+  _syncPasses(st = this.state && this.state.cur) {
+    if (!this.renderPass) return;
+    this.renderPass.camera = this.camera;
+    this.bokeh.camera = this.camera;
+    const on = st && st.dof && !this.camera.isOrthographicCamera;
+    this.bokeh.enabled = !!on;
+    this.bloom.enabled = this.tier.bloom && !(st && st.ortho && !this.state.anim);   // the playing surface stays crisp
+    if (on) {
+      this.bokeh.uniforms['focus'].value = st.focus;
+      this.bokeh.uniforms['aperture'].value = st.aperture;
+      this.bokeh.uniforms['maxblur'].value = st.maxblur;
+    }
+  }
+
+  /** Show only what belongs to the current view. */
+  _applyLights(l) {
+    this.lightNow = l;
+    this.lights.key.intensity = l.key; this.lights.fill.intensity = l.fill; this.lights.hemi.intensity = l.hemi;
+    this.scene.environmentIntensity = l.env; this.lights.key.color.setHex(l.color);
+  }
+
+  _stage(name) {
+    const gp = name === 'gameplay';
+    this.balls.group.visible = gp;
+    this.cue.group.visible = gp && this._cueWanted;
+    this.menuBalls.one.visible = this.menuBalls.nine.visible = name === 'menu';
+    this.displayCue.group.visible = name === 'cues';
+    this.resultBalls.eight.visible = name === 'results' && this.resultKind !== 9;
+    this.resultBalls.nine.visible = name === 'results' && this.resultKind === 9;
+    this.resultCue.group.visible = name === 'results';
+    this.board.visible = name === 'select' || !!(this.state.anim && (this.state.anim.to === 'select' || this.state.anim.from === 'select'));
+  }
+
+  /** Snap straight to a view. */
+  cut(name) {
+    this.room.dress.visible = name !== 'gameplay';
+    this.state = { view: name, cur: this._viewState(name), anim: null };
+    this._stage(name);
+    this._applyLights({ ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] });
+    this._applyCamera(this.state.cur);
+  }
+
+  /**
+   * Glide to a named view. Resolves when the camera has settled. Moving into the overhead
+   * gameplay view is a dolly-zoom: the lens narrows while the camera rises, so by the end the
+   * perspective frame is indistinguishable from the orthographic one, and the hand-over is exact.
+   */
+  goTo(name, { duration = 0.8 } = {}) {
+    return new Promise((resolve) => {
+      const from = { pos: this.camera === this.ortho ? this._viewState('gameplay').pos.clone() : this.persp.position.clone(), target: null, st: this.state.cur };
+      const a = this.state.cur, b = this._viewState(name);
+      const d = this.reducedMotion ? 0.001 : duration;
+      this.room.dress.visible = true;               // keep the room until the overhead camera has landed
+      this._stage(name);
+      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, resolve, la: { ...this.lightNow }, lb: { ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] } } };
+      this.board.visible = name === 'select' || this.state.cur === a && this.board.visible;
+    });
+  }
+
+  _snapshot(st) { return { pos: st.pos.clone(), target: st.target.clone(), fov: st.fov, up: st.up.clone(), focus: st.focus, aperture: st.aperture, maxblur: st.maxblur, dof: st.dof, ortho: st.ortho }; }
+
+  update(dt) {
+    const an = this.state.anim;
+    if (!an) return;
+    an.t += dt;
+    const k = Math.min(1, an.t / an.d), e = ease(k);
+    const { a, b } = an;
+    const cur = {
+      pos: a.pos.clone().lerp(b.pos, e), target: a.target.clone().lerp(b.target, e),
+      fov: THREE.MathUtils.lerp(a.fov, b.fov, e), up: a.up.clone().lerp(b.up, e * e).normalize(),
+      focus: THREE.MathUtils.lerp(a.focus, b.focus, e), aperture: THREE.MathUtils.lerp(a.aperture, b.aperture, e), maxblur: THREE.MathUtils.lerp(a.maxblur, b.maxblur, e),
+      dof: (a.dof || b.dof) && !(b.ortho && k > 0.92), ortho: false,
+    };
+    if (a.ortho) { cur.fov = THREE.MathUtils.lerp(a.fov, b.fov, e); }
+    this.state.cur = cur;
+    const la = an.la, lb = an.lb;
+    this._applyLights({ key: la.key + (lb.key - la.key) * e, fill: la.fill + (lb.fill - la.fill) * e, hemi: la.hemi + (lb.hemi - la.hemi) * e, env: la.env + (lb.env - la.env) * e, color: lb.color });
+    this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov; this.persp.lookAt(cur.target);
+    this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
+    this.camera = this.persp;
+    this._syncPasses(cur);
+    if (k >= 1) {
+      const done = an.resolve;
+      this.state = { view: this.state.view, cur: b, anim: null };
+      this._stage(this.state.view);
+      this.room.dress.visible = this.state.view !== 'gameplay';
+      this._applyCamera(b);                       // hand over (to the ortho camera when the view is overhead)
+      done();
+    }
+  }
+
+  /** Project a world point to CSS pixels with the current camera. */
+  project(v3) {
+    const p = v3.clone().project(this.camera);
+    return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height };
+  }
+
+  render() {
+    this.camera.updateMatrixWorld();
+    if (this.lowFx || !this.composer) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.render(this.scene, this.camera); return; }
+    this.composer.render();
+  }
+
+  /** Water layer for Pool Pool / Wavepool: a translucent plane textured from the wave simulation. */
+  setWater(canvas) {
+    if (!canvas) { if (this.waterMesh) this.waterMesh.visible = false; return; }
+    if (!this.waterMesh) {
+      this.waterTex = new THREE.CanvasTexture(canvas); this.waterTex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(TABLE.L, TABLE.W), new THREE.MeshBasicMaterial({ map: this.waterTex, transparent: true, depthWrite: false, toneMapped: false }));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.0016; m.renderOrder = 2;
+      this.scene.add(m); this.waterMesh = m;
+      const tint = new THREE.Mesh(new THREE.PlaneGeometry(TABLE.L, TABLE.W), new THREE.MeshBasicMaterial({ color: 0x1e78aa, transparent: true, opacity: 0.16, depthWrite: false }));
+      tint.rotation.x = -Math.PI / 2; tint.position.y = 0.0014; m.add(tint); tint.position.set(0, 0, -0.0002); tint.rotation.set(0, 0, 0);
+    }
+    this.waterMesh.visible = true; this.waterTex.needsUpdate = true;
+  }
+}

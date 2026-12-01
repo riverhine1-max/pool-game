@@ -87,3 +87,33 @@ export function newRack(table = TABLE, rng = Math.random, opts = {}) {
   }
   return engine;
 }
+
+/** 9-ball diamond: the 1 on the foot spot, the 9 in the middle, the rest random. */
+export function rackPositions9(table = TABLE, rng = Math.random) {
+  const rest = shuffle([2, 3, 4, 5, 6, 7, 8], rng);
+  const rows = [1, 2, 3, 2, 1];
+  const slots = [1, rest.pop(), rest.pop(), rest.pop(), 9, rest.pop(), rest.pop(), rest.pop(), rest.pop()].slice(0, 9);
+  // row-major order: 0 | 1 2 | 3 4 5 | 6 7 | 8  -> the 9 sits at index 4 (centre)
+  const out = [];
+  const dx = Math.sqrt(3) * R + 1e-5;
+  let idx = 0;
+  for (let row = 0; row < rows.length; row++) {
+    const n = rows[row];
+    for (let k = 0; k < n; k++) {
+      out.push({
+        id: slots[idx++],
+        x: table.footSpot.x + row * dx + (rng() - 0.5) * 1.5e-5,
+        y: table.footSpot.y + (k - (n - 1) / 2) * (2 * R + 2e-5) + (rng() - 0.5) * 1.5e-5,
+      });
+    }
+  }
+  return out;
+}
+
+export function newRack9(table = TABLE, rng = Math.random, opts = {}) {
+  const engine = new Engine(table, opts);
+  const cue = engine.addBall(0, table.headSpot.x, table.headSpot.y);
+  randomOrientation(cue, rng);
+  for (const p of rackPositions9(table, rng)) { const b = engine.addBall(p.id, p.x, p.y); randomOrientation(b, rng); }
+  return engine;
+}

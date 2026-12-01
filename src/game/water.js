@@ -99,9 +99,8 @@ export class Water {
     return [ax, ay];
   }
 
-  /** Paint the water over the cloth. */
-  draw(g, v) {
-    if (!this.pool) return;
+  /** Refresh the water texture (used directly by the 3D water plane). */
+  paint() {
     const d = this.img.data, h = this.h;
     for (let j = 0; j < GY; j++) {
       for (let i = 0; i < GX; i++) {
@@ -117,6 +116,12 @@ export class Water {
       }
     }
     this.cx.putImageData(this.img, 0, 0);
+  }
+
+  /** Paint the water over the cloth (2D fallback renderer). */
+  draw(g, v) {
+    if (!this.pool) return;
+    this.paint();
     g.save();
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     const x0 = v.X(0), y0 = v.Y(TABLE.W), w = v.X(TABLE.L) - x0, hh = v.Y(0) - y0;

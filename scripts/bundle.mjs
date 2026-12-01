@@ -14,7 +14,10 @@ const fragmentOut = fragIdx >= 0 ? args[fragIdx + 1] : null;
 const bundle = await build({
   entryPoints: [join(root, 'src/main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', legalComments: 'none',
 });
-const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const worker = await build({ entryPoints: [join(root, 'src/ai/aiWorker.js')], bundle: true, format: 'iife', minify: true, write: false, target: 'es2022', legalComments: 'none' });
+const workerSrc = worker.outputFiles[0].text;
+const esc = (t) => t.replace(/<\/script/gi, '<\\/script');
+const js = `globalThis.__RAILCLUB_AI_WORKER_SRC=${esc(JSON.stringify(workerSrc))};\n` + esc(bundle.outputFiles[0].text);
 
 const font = (f) => `data:font/woff2;base64,${readFileSync(join(root, 'assets/fonts', f)).toString('base64')}`;
 const css = readFileSync(join(root, 'src/ui/style.css'), 'utf8')

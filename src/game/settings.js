@@ -10,6 +10,12 @@ const DEFAULTS = {
   pool: false,
   wave: false,
   wins: [0, 0],          // lifetime: [you, opponent]
+  name1: 'RIVER',
+  name2: 'ALEX',
+  raceTo: 3,
+  mode: '8ball',
+  cue: 'maple',
+  quality: 'auto',
 };
 
 export class Settings {

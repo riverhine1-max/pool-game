@@ -1,0 +1,228 @@
+// The billiard table as real geometry: walnut frame with true pocket cut-outs, napped cloth,
+// cushion wedges with rounded knuckles, brass pocket lips and plates, leather cups, diamonds.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TABLE } from '../physics/table.js';
+import { POCKETS } from '../physics/constants.js';
+import { CUSHION_W, WOOD_W, BORDER, RAIL_TOP, NOSE_H, FLOOR_Y } from './dims.js';
+import { woodTexture, clothTextures, leatherTexture } from './textures.js';
+
+const L = TABLE.L, W = TABLE.W;
+const rad = (d) => (d * Math.PI) / 180;
+
+/** plan (x east, y north, z up) -> three (X east, Y up, Z south), centred on the table. */
+export function planToThree(x, y, z = 0) { return new THREE.Vector3(x - L / 2, z, -(y - W / 2)); }
+const PLAN_MATRIX = new THREE.Matrix4().makeTranslation(-L / 2, 0, W / 2).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
+
+function toThreeGeo(geo, y0 = 0) {
+  geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, y0, 0).multiply(PLAN_MATRIX));
+  return geo;
+}
+
+// ---------------------------------------------------------------- outline: opening + pockets
+
+const OPEN = { x0: -CUSHION_W, x1: L + CUSHION_W, y0: -CUSHION_W, y1: W + CUSHION_W };
+const VIS = { corner: 0.067, side: 0.063 };           // visible hole radius (a little wider than the capture circle)
+
+function pocketCircles() {
+  return TABLE.pockets.map((p) => ({ x: p.x, y: p.y, r: p.kind === 'corner' ? VIS.corner : VIS.side, kind: p.kind, name: p.name }));
+}
+
+function perimeterParam(x, y) { // CCW distance from (L/4, y0) around the opening rectangle
+  const { x0, x1, y0, y1 } = OPEN;
+  const w = x1 - x0, h = y1 - y0, P = 2 * (w + h);
+  const eps = 1e-6;
+  let t;
+  if (Math.abs(y - y0) < eps) t = x - x0;
+  else if (Math.abs(x - x1) < eps) t = w + (y - y0);
+  else if (Math.abs(y - y1) < eps) t = w + h + (x1 - x);
+  else t = 2 * w + h + (y1 - y);
+  t -= L / 4 - x0;
+  return ((t % P) + P) % P;
+}
+
+function circleRectHits(c) {
+  const { x0, x1, y0, y1 } = OPEN, hits = [];
+  const addX = (xe) => { const d = c.r * c.r - (xe - c.x) ** 2; if (d >= 0) for (const s of [-1, 1]) { const y = c.y + s * Math.sqrt(d); if (y >= y0 - 1e-9 && y <= y1 + 1e-9) hits.push([xe, y]); } };
+  const addY = (ye) => { const d = c.r * c.r - (ye - c.y) ** 2; if (d >= 0) for (const s of [-1, 1]) { const x = c.x + s * Math.sqrt(d); if (x >= x0 - 1e-9 && x <= x1 + 1e-9) hits.push([x, ye]); } };
+  addX(x0); addX(x1); addY(y0); addY(y1);
+  // drop duplicates (a hit at an edge/corner is reported by both edges)
+  return hits.filter((h, i) => hits.findIndex((o) => Math.hypot(o[0] - h[0], o[1] - h[1]) < 1e-7) === i);
+}
+
+/** Closed polygon around the playing opening. mode 'union' bulges out into the wood at each
+ *  pocket (the hole in the frame); mode 'cloth' scoops the pockets out of the cloth. */
+export function openingOutline(mode, segs = 28) {
+  const arcs = pocketCircles().map((c) => {
+    const hits = circleRectHits(c);
+    if (hits.length !== 2) throw new Error(`pocket ${c.name}: expected 2 rect crossings, got ${hits.length}`);
+    hits.sort((a, b) => perimeterParam(a[0], a[1]) - perimeterParam(b[0], b[1]));
+    return { c, entry: hits[0], exit: hits[1], key: perimeterParam(hits[0][0], hits[0][1]) };
+  }).sort((a, b) => a.key - b.key);
+
+  const pts = [];
+  for (const { c, entry, exit } of arcs) {
+    let a0 = Math.atan2(entry[1] - c.y, entry[0] - c.x), a1 = Math.atan2(exit[1] - c.y, exit[0] - c.x);
+    const ccw = (a1 - a0 + 4 * Math.PI) % (2 * Math.PI);          // CCW sweep entry -> exit
+    const mid = a0 + ccw / 2;
+    const mx = c.x + Math.cos(mid) * c.r, my = c.y + Math.sin(mid) * c.r;
+    const midOutside = mx < OPEN.x0 || mx > OPEN.x1 || my < OPEN.y0 || my > OPEN.y1;
+    const sweep = (mode === 'union') === midOutside ? ccw : ccw - 2 * Math.PI;   // pick the arc on the wanted side
+    for (let i = 0; i <= segs; i++) { const a = a0 + (sweep * i) / segs; pts.push(new THREE.Vector2(c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r)); }
+  }
+  return pts;
+}
+
+// ---------------------------------------------------------------- pieces
+
+function roundedRectShape(x0, y0, x1, y1, r) {
+  const s = new THREE.Shape();
+  s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r);
+  s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
+  s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r);
+  s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+  return s;
+}
+
+function cushionGeometry(wall) {
+  const [nx, ny] = wall.n, [tx, ty] = wall.t;
+  const isSide = (sv) => wall.n[1] !== 0 && (Math.abs(sv - (L / 2 - POCKETS.sideHalfMouth)) < 1e-6 || Math.abs(sv - (L / 2 + POCKETS.sideHalfMouth)) < 1e-6);
+  const ext0 = isSide(wall.s0) ? CUSHION_W * 0.35 : CUSHION_W * 0.95;
+  const ext1 = isSide(wall.s1) ? CUSHION_W * 0.35 : CUSHION_W * 0.95;
+  // profile: [depth from nose, height]
+  const prof = [[0, 0], [0, NOSE_H - 0.007], [0.0022, NOSE_H - 0.003], [0.007, NOSE_H], [CUSHION_W * 0.55, NOSE_H + 0.012], [CUSHION_W, RAIL_TOP - 0.003], [CUSHION_W, 0]];
+  const P = (s, d, h) => planToThree(nx * (wall.c - d) + tx * s, ny * (wall.c - d) + ty * s, h);
+  const verts = [];
+  const quad = (a, b, c, d) => { for (const v of [a, b, c, a, c, d]) verts.push(v.x, v.y, v.z); };
+  const rows = prof.map(([d, h]) => ({ a: P(wall.s0 - ext0 * (d / CUSHION_W), d, h), b: P(wall.s1 + ext1 * (d / CUSHION_W), d, h) }));
+  for (let i = 0; i < rows.length - 1; i++) quad(rows[i].a, rows[i].b, rows[i + 1].b, rows[i + 1].a);
+  // end faces: fan the profile polygon at each end of the wedge
+  for (const side of ['a', 'b']) {
+    const ring = rows.map((r) => r[side]);
+    for (let i = 1; i < ring.length - 1; i++) {
+      const tri = side === 'a' ? [ring[0], ring[i + 1], ring[i]] : [ring[0], ring[i], ring[i + 1]];
+      for (const v of tri) verts.push(v.x, v.y, v.z);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  // uv = plan position so the weave runs continuously off the cloth
+  const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) + L / 2; uv[i * 2 + 1] = -pos.getZ(i) + W / 2; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+function brassLip(p) {
+  // half-annulus hugging the pocket on its outer side, standing proud of the rail top
+  const c = TABLE.pockets[p.index];
+  const r0 = (c.kind === 'corner' ? VIS.corner : VIS.side) - 0.002, r1 = r0 + (c.kind === 'corner' ? 0.026 : 0.024);
+  const out = Math.atan2(c.y > W / 2 ? 1 : -1, c.kind === 'corner' ? (c.x > L / 2 ? 1 : -1) : 0);
+  const half = c.kind === 'corner' ? rad(112) : rad(98);
+  const s = new THREE.Shape();
+  const n = 36;
+  for (let i = 0; i <= n; i++) { const a = out - half + (2 * half * i) / n; const x = c.x + Math.cos(a) * r1, y = c.y + Math.sin(a) * r1; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+  for (let i = n; i >= 0; i--) { const a = out - half + (2 * half * i) / n; s.lineTo(c.x + Math.cos(a) * r0, c.y + Math.sin(a) * r0); }
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.011, bevelEnabled: true, bevelThickness: 0.0045, bevelSize: 0.0045, bevelSegments: 3, curveSegments: 12 });
+  return toThreeGeo(geo, RAIL_TOP);
+}
+
+// ---------------------------------------------------------------- the table
+
+export function buildTable() {
+  const g = new THREE.Group();
+  g.name = 'table';
+  const aniso = 8;
+
+  // --- materials
+  const wood = woodTexture({ w: 2048, h: 1024, repeat: [1.4, 1.4] });
+  const woodSide = woodTexture({ w: 1024, h: 512, seed: 12, repeat: [2, 1] });
+  const woodMat = new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.32, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.16, color: 0x8c6c5c });
+  const sideMat = new THREE.MeshPhysicalMaterial({ map: woodSide, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25, color: 0x8c6c5c });
+  const { map: clothMap, bump } = clothTextures({ repeat: [8, 8] });
+  const clothMat = new THREE.MeshStandardMaterial({ map: clothMap, bumpMap: bump, bumpScale: 1.6, roughness: 0.97, metalness: 0, color: 0xffffff });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
+  const leather = new THREE.MeshStandardMaterial({ map: leatherTexture({ repeat: [4, 2] }), roughness: 0.7, side: THREE.BackSide, color: 0x6a5048 });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x000000 });     // unlit: a lit black still reads grey under strong lamps
+
+  // --- cloth bed
+  {
+    const shape = new THREE.Shape(openingOutline('cloth'));
+    const geo = new THREE.ShapeGeometry(shape, 8);
+    const uv = geo.attributes.uv, pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i), pos.getY(i));
+    const m = new THREE.Mesh(toThreeGeo(geo, 0), clothMat);
+    m.receiveShadow = true; m.name = 'cloth';
+    g.add(m);
+  }
+
+  // --- wooden frame with the pocket holes cut through it
+  {
+    const shape = roundedRectShape(-BORDER, -BORDER, L + BORDER, W + BORDER, 0.055);
+    shape.holes.push(new THREE.Path(openingOutline('union')));
+    const depth = 0.15;
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 5, curveSegments: 16 });
+    const mesh = new THREE.Mesh(toThreeGeo(geo, RAIL_TOP - depth), [woodMat, sideMat]);
+    mesh.castShadow = false; mesh.receiveShadow = true; mesh.name = 'frame';
+    g.add(mesh);
+  }
+
+  // --- cushions + knuckles
+  const cushionGroup = new THREE.Group(); cushionGroup.name = 'cushions';
+  for (const wall of TABLE.walls) { const m = new THREE.Mesh(cushionGeometry(wall), clothMat); m.receiveShadow = true; cushionGroup.add(m); }
+  {
+    const parts = [];
+    for (const k of TABLE.knuckles) {
+      const cyl = new THREE.CylinderGeometry(k.r, k.r, NOSE_H, 18).toNonIndexed(); cyl.translate(...planToThree(k.x, k.y, NOSE_H / 2).toArray());
+      const cap = new THREE.SphereGeometry(k.r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(); cap.translate(...planToThree(k.x, k.y, NOSE_H).toArray());
+      parts.push(cyl, cap);
+    }
+    const uv = (geo) => { const pos = geo.attributes.position, a = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { a[i * 2] = pos.getX(i) + L / 2; a[i * 2 + 1] = -pos.getZ(i) + W / 2; } geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return geo; };
+    cushionGroup.add(new THREE.Mesh(mergeGeometries(parts.map(uv)), clothMat));
+  }
+  g.add(cushionGroup);
+
+  // --- pockets: brass lip, leather cup, black well
+  for (const p of TABLE.pockets) {
+    const lip = new THREE.Mesh(brassLip(p), brass);
+    lip.name = 'brass-' + p.name;
+    g.add(lip);
+    const r = p.kind === 'corner' ? VIS.corner : VIS.side;
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.16, 36, 1, true), leather);
+    cup.position.copy(planToThree(p.x, p.y, -0.07));
+    const well = new THREE.Mesh(new THREE.CircleGeometry(r * 0.97, 32), dark);
+    well.rotation.x = -Math.PI / 2; well.position.copy(planToThree(p.x, p.y, -0.045));
+    g.add(cup, well);
+  }
+
+  // --- brass diamond sights flush in the rail top
+  const off = CUSHION_W + WOOD_W * 0.5;
+  const studPos = [];
+  for (const k of [1, 2, 3, 5, 6, 7]) { studPos.push([(L / 8) * k, -off], [(L / 8) * k, W + off]); }
+  for (const k of [1, 2, 3]) { studPos.push([-off, (W / 4) * k], [L + off, (W / 4) * k]); }
+  const studs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.003, 20), brass, studPos.length);
+  const mtx = new THREE.Matrix4();
+  studPos.forEach(([x, y], i) => { mtx.makeTranslation(...planToThree(x, y, RAIL_TOP + 0.0012).toArray()); studs.setMatrixAt(i, mtx); });
+  g.add(studs);
+
+  // --- spots on the cloth
+  const spotMat = new THREE.MeshBasicMaterial({ color: 0xcfe6dc, transparent: true, opacity: 0.25 });
+  const spotParts = [TABLE.footSpot, TABLE.headSpot, TABLE.centerSpot].map((sp) => { const c = new THREE.CircleGeometry(0.0055, 16); c.rotateX(-Math.PI / 2); c.translate(...planToThree(sp.x, sp.y, 0.0006).toArray()); return c; });
+  g.add(new THREE.Mesh(mergeGeometries(spotParts), spotMat));
+
+  // --- body below the rails: apron and legs down to the floor
+  const apronMat = new THREE.MeshStandardMaterial({ color: 0x2a1209, roughness: 0.5 });
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(L + 2 * BORDER - 0.07, 0.2, W + 2 * BORDER - 0.07), apronMat);
+  apron.position.set(0, RAIL_TOP - 0.15 - 0.09, 0); g.add(apron);
+  const legH = RAIL_TOP - 0.15 - 0.19 - FLOOR_Y;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, legH, 0.17), apronMat);
+    leg.position.set(sx * (L / 2 - 0.05), FLOOR_Y + legH / 2, sz * (W / 2 - 0.02)); g.add(leg);
+  }
+  const mid = new THREE.Mesh(new THREE.BoxGeometry(0.2, legH, 0.17), apronMat); mid.position.set(0, FLOOR_Y + legH / 2, 0); void mid;
+
+  return g;
+}

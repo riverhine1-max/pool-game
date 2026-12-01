@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>view</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import { World } from '../src/world/world.js';
+import { VIEWS } from '../src/world/views.js';
+const q = new URLSearchParams(location.search);
+const view = q.get('view') || 'menu';
+const tag = q.get('tag') || '';
+const w = +(q.get('w') || 1672), h = +(q.get('h') || 941);
+await document.fonts.load('700 40px Oswald').catch(()=>{});
+const num = (k) => (q.get(k) || '').split(',').map(Number);
+if (q.get('cam')) { const c = num('cam'); Object.assign(VIEWS[view], { pos: c.slice(0, 3), target: c.slice(3, 6), fov: c[6] }); if (q.get('dof')) { const d = num('dof'); Object.assign(VIEWS[view], { focus: d[0], aperture: d[1], maxblur: d[2] }); } }
+for (const k of ['menuOne', 'menuNine', 'board', 'cueTip', 'cueDir', 'resultBall', 'resultCueTip', 'resultCueDir']) if (q.get(k)) VIEWS.props[k] = num(k);
+const world = new World();
+document.body.appendChild(world.canvas);
+world.setSize(w, h, 1);
+if (view === 'gameplay') {
+  const L = 2.54, W = 1.27, s = 520;
+  world.setOverheadFrame({ s, width: w, height: h, worldX: (px) => (px - (w/2 - L*s/2)) / s, worldY: (py) => ((h*0.54) + (W/2)*s - py) / s });
+}
+world.cut(view);
+world.render();
+window.__ready = true; window.__world = world;
+</script>
