@@ -127,7 +127,7 @@ src/ai/        opponent (ai.js), worker, client
 src/world/     Three.js room: table, balls, cue, room, cameras, post-processing, procedural textures
 src/render/    scene3d (3D + 2D guide overlay), the old 2D renderer (fallback when WebGL is unavailable)
 src/game/      controller, water, settings
-src/audio/     procedural WebAudio
+src/audio/     WebAudio: music director, recorded table sounds, generated tones (assets in assets/audio)
 src/ui/        HUD and stylesheet
 tests/         node:test suites
 ```
@@ -144,3 +144,10 @@ tests/         node:test suites
 * No online play, replays or stats screen. AI plays kicks and safeties but not deliberate bank pots.
 
 Display font: Oswald (SIL Open Font License, in `assets/fonts`).
+
+## Settings, audio and credits
+
+- **Settings** is the same walnut board as Choose Your Game: Settings on the main menu uses Play's camera move and timing, the controls fade into the wood as the camera settles, and Back or Done reverse the move. Tabs: Gameplay (Player 1 name, race to, aim guide), Display (camera moves, graphics), Audio (music volume, sound effects volume, ambience, mute all). Opened from a paused match it is the same board as a panel over the table and returns to the pause menu (the rack is untouched). Everything applies immediately and is saved in `localStorage`.
+- **Music**: "I Knew a Guy" (menu and Cue Collection) and "Local Forecast – Slower" (matches) by Kevin MacLeod, CC BY 4.0. One playback path with crossfades; the menu track keeps its position through Cue Collection and Settings. Audio starts as soon as the page opens, over the loading screen, wherever the browser permits it. Browsers that block autoplay start it on the first press, touch or key.
+- **Sounds** are bundled (no streaming). Credits for every asset (title, creator, source, license, edits) are in `assets/audio/CREDITS.md`, shipped beside the build, and in Settings > Credits.
+- **Testing build**: `TEST_LEVEL` at the top of `src/main.js` starts every save at level 25 so all cues, powers and arenas can be tried. Set it to `0` to play the real progression.

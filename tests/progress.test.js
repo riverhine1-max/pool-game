@@ -116,3 +116,12 @@ test('powers: independent charge, one power per shot, Second Chance only after a
   ps.spendSecond(); assert.equal(ps.canRewind(), false); ps.gain(500); assert.equal(ps.ready('second'), false);   // once per match
   const g = new PowerSet([{ id: 'ghost', tier: 1 }]); g.gain(100); g.arm('ghost'); assert.equal(g.armedReady(), false); g.target = 5; assert.equal(g.armedReady(), true);
 });
+
+test('the testing jump to level 25 unlocks everything, never lowers a level, and is saved', () => {
+  const st = memory(); const p = new Progress(st);
+  p.setLevelForTesting(25);
+  assert.equal(p.level, 25); assert.ok(p.atMax);
+  assert.ok(p.cueUnlocked('maple') && p.arenaUnlocked('arena') && p.powerUnlocked('pull'));
+  assert.equal(new Progress(st).level, 25);                       // survives a reload
+  p.setLevelForTesting(3); assert.equal(p.level, 25);             // never goes down
+});

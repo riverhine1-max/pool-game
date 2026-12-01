@@ -48,9 +48,8 @@
     <div class="board-title"><i></i><h1>CHOOSE YOUR GAME</h1><i></i></div>
     <button id="card-8" class="sel-card selected" type="button" data-mode="8ball" role="radio" aria-checked="true"><img alt="" id="thumb-8"><span class="sel-label"><i></i>8-BALL<i></i></span></button>
     <button id="card-9" class="sel-card" type="button" data-mode="9ball" role="radio" aria-checked="false"><img alt="" id="thumb-9"><span class="sel-label"><i></i>9-BALL<i></i></span></button>
-    <button id="start-match" class="brass-plate" type="button"><span>START MATCH</span></button>
+    <div class="board-btns"><button id="select-back" class="bb back" type="button"><span>BACK</span></button><button id="start-match" class="bb start" type="button"><span>START MATCH</span></button></div>
   </div>
-  <button id="select-back" class="back-link" type="button">‹ BACK</button>
   <button id="select-cues" class="back-link right" type="button">CUES</button>
 </section>
 
@@ -194,27 +193,38 @@
   </div>
 </section>
 
-<!-- ============================== settings + pause ============================== -->
-<section id="settings-screen" class="screen modal">
-  <div class="modal-panel" role="dialog" aria-label="Settings">
-    <div class="wordmark">SETTINGS</div>
-    <div class="rule"><i></i><b></b><i></i></div>
-    <label class="row"><span>PLAYER 1 NAME</span><input id="name-1" type="text" maxlength="12" autocomplete="off"></label>
-    <label class="row"><span>RACE TO</span><select id="race-to"><option value="1">1 rack</option><option value="3">3 racks</option><option value="5">5 racks</option><option value="7">7 racks</option></select></label>
-    <label class="row"><span>AIM GUIDE</span>
-      <select id="guide-select"><option value="pro">Pro (line, ghost ball, deflection)</option><option value="line">Line and ghost ball</option><option value="off">Off</option></select></label>
-    <label class="row"><span>CAMERA MOVES</span><select id="motion-select"><option value="on">Animated</option><option value="system">Follow my system (reduced motion = fade)</option></select></label>
-    <label class="row"><span>GRAPHICS</span><select id="quality-select"><option value="auto">Auto (adapts to your machine)</option><option value="3">High</option><option value="2">Medium</option><option value="1">Low (fastest)</option></select></label>
-    <div class="row-head">AUDIO</div>
-    <label class="row"><span>MUSIC VOLUME</span><span class="rng"><input id="music-volume" type="range" min="0" max="100" step="1" aria-label="Music volume"><b id="music-val">30%</b></span></label>
-    <label class="row"><span>SOUND EFFECTS</span><span class="rng"><input id="sfx-volume" type="range" min="0" max="100" step="1" aria-label="Sound effects volume"><b id="sfx-val">65%</b></span></label>
-    <label class="row"><span>MUTE ALL</span><span class="switch"><input id="mute-toggle" type="checkbox" aria-label="Mute all sound"><span class="slider"></span></span></label>
-    <label class="row"><span>POOL POOL</span><span class="switch"><input id="pool-mode-toggle" type="checkbox" aria-label="Toggle Pool Pool"><span class="slider"></span></span></label>
-    <label class="row"><span>WAVEPOOL</span><span class="switch"><input id="wave-pool-toggle" type="checkbox" aria-label="Toggle Wavepool"><span class="slider"></span></span></label>
-    <div class="modal-buttons">
-      <button id="settings-credits" class="outline-btn" type="button">CREDITS</button>
-      <button id="settings-close" class="brass-btn" type="button">DONE</button>
+<!-- ============================== settings (sits on the same 3D walnut board as Choose Your Game) ============================== -->
+<section id="settings-screen" class="screen">
+  <div id="settings-board" class="sboard" role="dialog" aria-label="Settings">
+    <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
+    <div class="board-title"><i></i><h1>SETTINGS</h1><i></i></div>
+    <div class="s-tabs" role="tablist" aria-label="Settings sections">
+      <button id="tab-gameplay" class="s-tab on" type="button" role="tab" data-tab="gameplay" aria-selected="true" aria-controls="pane-gameplay">GAMEPLAY</button><i aria-hidden="true"></i>
+      <button id="tab-display" class="s-tab" type="button" role="tab" data-tab="display" aria-selected="false" aria-controls="pane-display" tabindex="-1">DISPLAY</button><i aria-hidden="true"></i>
+      <button id="tab-audio" class="s-tab" type="button" role="tab" data-tab="audio" aria-selected="false" aria-controls="pane-audio" tabindex="-1">AUDIO</button>
     </div>
+    <div id="pane-gameplay" class="s-pane on" role="tabpanel" aria-labelledby="tab-gameplay">
+      <div class="s-row"><label for="name-1">PLAYER 1 NAME</label><input id="name-1" class="s-text" type="text" maxlength="12" autocomplete="off" spellcheck="false"></div>
+      <div class="s-row"><span class="s-lab" id="lab-race">RACE TO</span><div id="race-to" class="seg" role="radiogroup" aria-labelledby="lab-race">
+        <button type="button" role="radio" data-v="1">1 RACK</button><button type="button" role="radio" data-v="3">3 RACKS</button><button type="button" role="radio" data-v="5">5 RACKS</button><button type="button" role="radio" data-v="7">7 RACKS</button></div></div>
+      <div class="s-row"><span class="s-lab" id="lab-guide">AIM GUIDE</span><div id="guide-select" class="seg" role="radiogroup" aria-labelledby="lab-guide">
+        <button type="button" role="radio" data-v="pro">PRO</button><button type="button" role="radio" data-v="line">LINE</button><button type="button" role="radio" data-v="off">OFF</button></div></div>
+    </div>
+    <div id="pane-display" class="s-pane" role="tabpanel" aria-labelledby="tab-display">
+      <div class="s-row"><span class="s-lab" id="lab-motion">CAMERA MOVES</span><div id="motion-select" class="seg" role="radiogroup" aria-labelledby="lab-motion">
+        <button type="button" role="radio" data-v="on">ANIMATED</button><button type="button" role="radio" data-v="system">FOLLOW SYSTEM</button></div></div>
+      <div class="s-row"><span class="s-lab" id="lab-gfx">GRAPHICS</span><div id="quality-select" class="seg" role="radiogroup" aria-labelledby="lab-gfx">
+        <button type="button" role="radio" data-v="auto">AUTO</button><button type="button" role="radio" data-v="3">HIGH</button><button type="button" role="radio" data-v="2">MEDIUM</button><button type="button" role="radio" data-v="1">LOW</button></div></div>
+    </div>
+    <div id="pane-audio" class="s-pane" role="tabpanel" aria-labelledby="tab-audio">
+      <div class="s-row"><label for="music-volume">MUSIC VOLUME</label><span class="rng"><input id="music-volume" type="range" min="0" max="100" step="1"><b id="music-val">30%</b></span></div>
+      <div class="s-row"><label for="sfx-volume">SOUND EFFECTS VOLUME</label><span class="rng"><input id="sfx-volume" type="range" min="0" max="100" step="1"><b id="sfx-val">65%</b></span></div>
+      <div class="s-row"><label for="ambience-toggle">AMBIENCE</label><span class="switch"><input id="ambience-toggle" type="checkbox"><span class="slider"></span></span></div>
+      <div class="s-row"><label for="mute-toggle">MUTE ALL</label><span class="switch"><input id="mute-toggle" type="checkbox"><span class="slider"></span></span></div>
+    </div>
+    <div class="board-btns"><button id="settings-back" class="bb back" type="button"><span>BACK</span></button><button id="settings-close" class="bb start" type="button"><span>DONE</span></button></div>
+    <button id="settings-credits" class="s-credits" type="button">CREDITS</button>
   </div>
 </section>
 

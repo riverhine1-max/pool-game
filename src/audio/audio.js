@@ -42,18 +42,26 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.sfxOn ? this.sfxVol : 0, t, 0.03);
     this.musicBus.gain.setTargetAtTime(this.musicOn ? this.musicVol : 0, t, 0.05);
+    if (this.roomGain) this.roomGain.gain.setTargetAtTime(this.sfxOn && this.ambienceOn ? 0.05 : 0, t, 0.4);
     this._musicSync();
   }
   setVolume() { this.applyVolumes(); }          // older name
-  setAmbience() {}                              // the room tone is gone: the music carries the room
+  get ambienceOn() { return this.settings.get('ambience') !== false; }
+  setAmbience() { this.applyVolumes(); }
 
-  /** Browsers only allow audio after a user gesture. Safe to call repeatedly. */
+  /**
+   * Start audio. Called as soon as the page opens (so the music plays over the loading screen wherever the browser
+   * allows it) and again on every early gesture, because browsers that block autoplay only let sound begin after one.
+   * Safe to call repeatedly.
+   */
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') { try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* still blocked */ } } return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { this.ctx = new AC({ sampleRate: 32000 }); } catch { try { this.ctx = new AC(); } catch { return; } }
     const c = this.ctx;
+    c.onstatechange = () => { if (c.state === 'running') this._musicSync(); };       // the moment the browser lets sound start, the music starts
+    try { const p = c.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* blocked until a gesture */ }
     this.master = c.createGain(); this.musicBus = c.createGain();
     const lim = c.createDynamicsCompressor();       // one limiter for everything: the break stays under clipping
     lim.threshold.value = -8; lim.knee.value = 8; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.12;
@@ -121,6 +129,13 @@ export class AudioEngine {
     this.rollGain = c.createGain(); this.rollGain.gain.value = 0;
     rs.connect(bp); bp.connect(this.rollGain); this.rollGain.connect(this.master);
     rs.start();
+    // ambience: a very low room tone (air handling, a distant street) whose brightness drifts slowly. It is the Ambience switch's only sound.
+    const ns = c.createBufferSource(); ns.buffer = this.noise; ns.loop = true; ns.playbackRate.value = 0.5;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; lp.Q.value = 0.5;
+    const lfo = c.createOscillator(), lfoG = c.createGain(); lfo.frequency.value = 0.07; lfoG.gain.value = 70; lfo.connect(lfoG); lfoG.connect(lp.frequency);
+    this.roomGain = c.createGain(); this.roomGain.gain.value = 0;
+    ns.connect(lp); lp.connect(this.roomGain); this.roomGain.connect(this.master);
+    ns.start(); lfo.start();
   }
 
   /** speed: sum of ball speeds (m/s) on the table; drives the rolling hush. */

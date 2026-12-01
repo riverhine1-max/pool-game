@@ -75,6 +75,12 @@ export class Progress {
     return { before, after, unlocks: unlocksBetween(before, after) };
   }
 
+  /** Testing aid: jump to a level (never lowers it), so every cue, power and arena can be tried. */
+  setLevelForTesting(level) {
+    const target = xpToReach(Math.min(level, MAX_LEVEL));
+    if (this.data.xp < target) { this.data.xp = target; this._normalise(); this.save(); }
+  }
+
   /** Remove XP (a rewound shot gives its rewards back). Never drops a level that was already announced. */
   removeXP(n) { this.data.xp = Math.max(xpToReach(this.level), this.data.xp - Math.round(n)); this.save(); }
 

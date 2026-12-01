@@ -24,11 +24,24 @@ window.addEventListener('error', (e) => {
   box.textContent = `Game error: ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`;
 });
 
+const settings = new Settings();
+// Audio starts the moment the page opens, so the music is already playing over the loading screen. Browsers that block
+// autoplay hold it until the first gesture of any kind (press, touch, key), which then starts it with no further action.
+const audio = new AudioEngine(settings);
+window.__audio = audio;
+audio.unlock();
+const GESTURES = ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'keydown'];
+const firstGesture = () => { audio.unlock(); if (audio.ctx && audio.ctx.state === 'running') for (const ev of GESTURES) removeEventListener(ev, firstGesture, true); };
+for (const ev of GESTURES) addEventListener(ev, firstGesture, true);
+addEventListener('pageshow', () => audio.unlock());
+
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
 
-const settings = new Settings();
 const progress = new Progress();
+// Testing build: start at the top level so every cue, power and arena can be tried. Set to 0 to play the real progression.
+const TEST_LEVEL = 25;
+if (TEST_LEVEL && progress.level < TEST_LEVEL) progress.setLevelForTesting(TEST_LEVEL);
 // an older save kept the wood finish in Settings
 if (['padauk', 'ebony'].includes(settings.get('cue')) && progress.finish === 'maple') progress.setFinish(settings.get('cue'));
 window.__progress = progress;
@@ -41,11 +54,6 @@ const applyMotionClass = () => document.body.classList.toggle('reduced', reduced
 applyMotionClass();
 const sleep = (ms) => new Promise((r) => setTimeout(r, reducedNow() ? Math.min(ms, 140) : ms));
 
-const audio = new AudioEngine(settings);
-window.__audio = audio;
-// browsers only start audio after the first player interaction: start it on the first supported gesture, then stop listening
-const firstGesture = () => { audio.unlock(); if (audio.ctx && audio.ctx.state === 'running') for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) removeEventListener(ev, firstGesture, true); };
-for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, firstGesture, true);
 await (document.fonts ? Promise.all([document.fonts.load('700 40px Oswald'), document.fonts.load('500 20px Oswald'), document.fonts.load('400 20px Oswald'), document.fonts.load('600 20px Oswald')]).catch(() => {}) : Promise.resolve());
 
 // ------------------------------------------------------------------ scene (3D, with a 2D fallback)
@@ -87,15 +95,25 @@ function applyMargins() {
   if (touchUI) Object.assign(scene.margin, H < 520 ? { top: 58, bottom: 6, left: 96, right: 92 } : { top: 92, bottom: 30, left: 128, right: 122 });
   else Object.assign(scene.margin, { top: Math.round(H * 0.14), bottom: Math.round(H * 0.095), left: Math.round(innerWidth * 0.1), right: Math.round(innerWidth * 0.1) });   // table at about 80% width, with the room showing around it
 }
-function positionBoardUI() {
-  const el = $('board-ui');
+let settingsMode = 'board';                   // 'board': on the 3D walnut board (from the menu); 'floating': a panel over a paused match
+/** Fit an overlay exactly over the 3D walnut board (the board is a plane in the scene, so the screen position follows the camera). */
+function placeBoard(el) {
   if (!world) { Object.assign(el.style, { left: '15%', top: '22%', width: '70%', height: '58%' }); return; }
   const { W, H } = world.board.userData.size, c = world.board.position;
   const a = world.project(new c.constructor(c.x - W / 2, c.y + H / 2, c.z + 0.1));
   const b = world.project(new c.constructor(c.x + W / 2, c.y - H / 2, c.z + 0.1));
   Object.assign(el.style, { left: a.x + 'px', top: a.y + 'px', width: (b.x - a.x) + 'px', height: (b.y - a.y) + 'px' });
 }
-function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select') positionBoardUI(); moveUnderline(hotItem); }
+/** The same board drawn as a panel in the middle of the screen (Settings opened from a paused match: no camera move). */
+function floatBoard(el) {
+  const ratio = 2.18 / 1.17, h = Math.min(innerHeight * 0.88, innerWidth * 0.94 / ratio), w = h * ratio;
+  Object.assign(el.style, { left: (innerWidth - w) / 2 + 'px', top: (innerHeight - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+}
+function positionBoardUI() {
+  placeBoard($('board-ui'));
+  if (settingsMode === 'floating') floatBoard($('settings-board')); else placeBoard($('settings-board'));
+}
+function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayout, 80); });
 
 // ------------------------------------------------------------------ small helpers
@@ -315,6 +333,36 @@ const flow = {
     this.busy = false;
   },
 
+  // ---- settings: the same board and the same camera move as Play
+  async menuToSettings() {
+    if (this.busy) return; this.busy = true;
+    audio.unlock(); audio.play('tick');
+    settingsMode = 'board'; $('settings-screen').classList.remove('floating'); syncSettings();
+    on('menu-screen', false);
+    await cam.go('select', 0.8);                    // Play's own path, timing and framing: the controls fade in on the wood as the camera settles
+    positionBoardUI(); on('settings-screen', true);
+    this.busy = false;
+    setTimeout(() => { const t = document.querySelector('.s-tab.on'); if (t && $('settings-screen').classList.contains('on')) t.focus({ preventScroll: true }); }, 380);
+  },
+  async settingsToMenu() {
+    if (this.busy) return; this.busy = true;
+    audio.play('back'); on('settings-screen', false);
+    await cam.go('menu', 0.9);                      // Back and Done both reverse the move to the exact main-menu framing
+    on('menu-screen', true);
+    this.busy = false;
+  },
+  /** From a paused match: the same board as a panel over the table. The rack is untouched; closing returns to the pause menu. */
+  pauseToSettings() {
+    audio.play('tick'); on('pause-screen', false);
+    settingsMode = 'floating'; $('settings-screen').classList.add('floating'); syncSettings();
+    positionBoardUI(); on('settings-screen', true);
+    setTimeout(() => { const t = document.querySelector('.s-tab.on'); if (t) t.focus({ preventScroll: true }); }, 60);
+  },
+  settingsToPause() {
+    audio.play('back'); on('settings-screen', false); on('pause-screen', true);
+    setTimeout(() => { if (!$('settings-screen').classList.contains('on')) $('settings-screen').classList.remove('floating'); }, 420);
+  },
+
   // ---- game select -> choose difficulty (or arena, for two players)
   async selectToDiff() {
     if (this.busy) return; this.busy = true;
@@ -379,16 +427,20 @@ const flow = {
   },
   closePause() { game.paused = false; on('pause-screen', false); },
 
+  /** Back to the main menu from a match or the results: the room settles, the camera glides in along the rail, then the menu appears, exactly as when the game first opens. */
   async gameToMenu() {
-    on('pause-screen', false); on('results-screen', false);
+    if (this.busy) return; this.busy = true;
+    on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
     await blackout(async () => {
       game.stop(); game.paused = false; hud.show(false);
       audio.setTrack('menu');                         // back to the menu track
       if (world) world.setArena('walnut');
       document.body.dataset.arena = 'walnut';
       flowState.twoPlayer = false;
-      cam.cut('menu'); on('menu-screen', true);
+      cam.cut('menuStart');                           // the same starting shot as the first open
     });
+    await menuIntro();
+    this.busy = false;
   },
 
   async matchOver(info) {
@@ -464,15 +516,7 @@ const flow = {
 game.events.onMatchOver = (info) => flow.matchOver(info);
 
 // ------------------------------------------------------------------ modes (Pool Pool / Wavepool)
-function applyPlayModes() {
-  game.setModes({ pool: $('pool-mode-toggle').checked, wave: $('wave-pool-toggle').checked });
-}
-function updateModes() {
-  game.setModes({ pool: $('pool-mode-toggle').checked, wave: $('wave-pool-toggle').checked });
-  settings.set('pool', $('pool-mode-toggle').checked); settings.set('wave', $('wave-pool-toggle').checked);
-}
-$('pool-mode-toggle').addEventListener('change', () => { if (!$('pool-mode-toggle').checked) $('wave-pool-toggle').checked = false; updateModes(); });
-$('wave-pool-toggle').addEventListener('change', () => { if ($('wave-pool-toggle').checked) $('pool-mode-toggle').checked = true; updateModes(); });
+function applyPlayModes() { game.setModes({ pool: false, wave: false }); }       // Pool Pool and Wavepool are gone from Settings, so they are always off
 
 // ------------------------------------------------------------------ menu / select / results buttons
 $('menu-play').addEventListener('click', () => flow.menuToSelect());
@@ -481,7 +525,7 @@ $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'pract
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-career').addEventListener('click', () => flow.openCareer());
 $('career-back').addEventListener('click', () => flow.closeCareer());
-$('menu-settings').addEventListener('click', () => openSettings('menu'));
+$('menu-settings').addEventListener('click', () => flow.menuToSettings());
 $('players-continue').addEventListener('click', () => flow.playersToSelect());
 $('players-back').addEventListener('click', () => flow.playersToMenu());
 for (const id of ['pname-1', 'pname-2']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') flow.playersToSelect(); });
@@ -503,38 +547,59 @@ $('menu-button').addEventListener('click', () => flow.openPause());
 $('resume-button').addEventListener('click', () => flow.closePause());
 $('restart-button').addEventListener('click', () => { flow.closePause(); game.startMatch({ mode: game.mode, difficulty: game.difficulty, raceTo: game.raceTo, powers: matchPowers({ practice: game.mode === 'practice', two: game.twoPlayer, difficulty: game.difficulty }), xp: !game.twoPlayer && game.mode !== 'practice' }); applyPlayModes(); });
 $('quit-button').addEventListener('click', () => flow.gameToMenu());
-$('pause-settings').addEventListener('click', () => openSettings('pause'));
+$('pause-settings').addEventListener('click', () => flow.pauseToSettings());
 
-// ------------------------------------------------------------------ settings
-let settingsFrom = 'menu';
-function openSettings(from) {
-  settingsFrom = from;
-  $('name-1').value = settings.get('name1'); $('race-to').value = String(settings.get('raceTo'));
-  $('music-volume').value = Math.round(audio.musicVol * 100); $('music-val').textContent = Math.round(audio.musicVol * 100) + '%';
-  $('sfx-volume').value = Math.round(audio.sfxVol * 100); $('sfx-val').textContent = Math.round(audio.sfxVol * 100) + '%'; $('mute-toggle').checked = audio.muted;
-  $('motion-select').value = settings.get('motion'); $('guide-select').value = settings.get('guide'); $('quality-select').value = String(settings.get('quality'));
-  $('pool-mode-toggle').checked = settings.get('pool'); $('wave-pool-toggle').checked = settings.get('wave');
-  on('settings-screen', true);
-}
-const closeSettings = () => on('settings-screen', false);
+// ------------------------------------------------------------------ settings (on the walnut board)
+function closeSettings() { if (settingsMode === 'floating') flow.settingsToPause(); else flow.settingsToMenu(); }
 $('settings-close').addEventListener('click', closeSettings);
+$('settings-back').addEventListener('click', closeSettings);
+
+function segSet(id, value) {
+  for (const b of $(id).children) { const on_ = b.dataset.v === String(value); b.setAttribute('aria-checked', on_); }
+}
+function setRange(id, valId, v) { $(id).value = v; $(id).style.setProperty('--p', v + '%'); $(valId).textContent = v + '%'; }
+/** Show the saved values in every control (called each time Settings opens). */
+function syncSettings() {
+  $('name-1').value = settings.get('name1');
+  segSet('race-to', settings.get('raceTo')); segSet('guide-select', settings.get('guide')); segSet('motion-select', settings.get('motion')); segSet('quality-select', String(settings.get('quality')));
+  setRange('music-volume', 'music-val', Math.round(audio.musicVol * 100)); setRange('sfx-volume', 'sfx-val', Math.round(audio.sfxVol * 100));
+  $('ambience-toggle').checked = settings.get('ambience') !== false; $('mute-toggle').checked = audio.muted;
+}
+// tabs: switching changes the controls in place; the camera stays still
+function showTab(name) {
+  for (const t of document.querySelectorAll('.s-tab')) { const on_ = t.dataset.tab === name; t.classList.toggle('on', on_); t.setAttribute('aria-selected', on_); t.tabIndex = on_ ? 0 : -1; }
+  for (const p of document.querySelectorAll('.s-pane')) p.classList.toggle('on', p.id === 'pane-' + name);
+}
+const tabs = [...document.querySelectorAll('.s-tab')];
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => { if (!t.classList.contains('on')) audio.play('tick'); showTab(t.dataset.tab); });
+  t.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+    const n = tabs[(i + d + tabs.length) % tabs.length]; showTab(n.dataset.tab); n.focus(); audio.play('tick'); e.preventDefault();
+  });
+});
+// choices apply the moment they are picked and are saved
+const SEG = {
+  'race-to': (v) => { settings.set('raceTo', +v); game.raceTo = settings.get('mode') === 'practice' ? 99 : +v; },
+  'guide-select': (v) => settings.set('guide', v),
+  'motion-select': (v) => { settings.set('motion', v); applyMotionClass(); },
+  'quality-select': (v) => {
+    settings.set('quality', v);
+    if (!world) return;
+    if (v === 'auto') { world.auto = true; world.setQuality(3); } else { world.auto = false; world.setQuality(Number(v)); }
+    scene.resize(); hud.layout(scene); positionBoardUI();
+  },
+};
+for (const [id, fn] of Object.entries(SEG)) for (const b of $(id).children) b.addEventListener('click', () => { audio.play('tick'); segSet(id, b.dataset.v); fn(b.dataset.v); });
 $('name-1').addEventListener('input', (e) => {
   const v = (e.target.value || '').toUpperCase().slice(0, 12) || 'YOU';
-  settings.set('name1', v); game.names[0] = v; $('name1').textContent = v;
+  settings.set('name1', v); game.names[0] = v; hud.setNames(game.names);
 });
-$('race-to').addEventListener('change', (e) => { settings.set('raceTo', +e.target.value); game.raceTo = settings.get('mode') === 'practice' ? 99 : +e.target.value; });
-$('motion-select').addEventListener('change', (e) => { settings.set('motion', e.target.value); applyMotionClass(); });
-$('quality-select').addEventListener('change', (e) => {
-  settings.set('quality', e.target.value);
-  if (!world) return;
-  if (e.target.value === 'auto') { world.auto = true; world.setQuality(3); } else { world.auto = false; world.setQuality(Number(e.target.value)); }
-  scene.resize(); hud.layout(scene);
-});
-$('guide-select').addEventListener('change', (e) => settings.set('guide', e.target.value));
 // Audio: every change applies immediately and is saved
-$('music-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('musicVol', v / 100); $('music-val').textContent = v + '%'; audio.unlock(); audio.applyVolumes(); });
-$('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); $('sfx-val').textContent = v + '%'; audio.applyVolumes(); });
+$('music-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('musicVol', v / 100); setRange('music-volume', 'music-val', v); audio.unlock(); audio.applyVolumes(); });
+$('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); setRange('sfx-volume', 'sfx-val', v); audio.applyVolumes(); });
 $('sfx-volume').addEventListener('change', () => { audio.unlock(); audio.play('preview'); });                    // one quick preview when the slider is released (silent at zero or while muted)
+$('ambience-toggle').addEventListener('change', (e) => { settings.set('ambience', e.target.checked); audio.unlock(); audio.applyVolumes(); });
 $('mute-toggle').addEventListener('change', (e) => { settings.set('muteAll', e.target.checked); audio.unlock(); audio.applyVolumes(); });
 $('settings-credits').addEventListener('click', () => { audio.play('tick'); on('credits-screen', true); });
 $('credits-close').addEventListener('click', () => { audio.play('back'); on('credits-screen', false); });
@@ -702,7 +767,6 @@ addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.ch
 addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
 
 // ------------------------------------------------------------------ boot: build everything while the loading screen shows
-$('pool-mode-toggle').checked = settings.get('pool'); $('wave-pool-toggle').checked = settings.get('wave');
 document.querySelectorAll('.sel-card').forEach((c) => { const sel = c.dataset.mode === settings.get('mode'); c.classList.toggle('selected', sel); });
 if (world) world.setCueFinish(progress.lookFor(progress.cue));
 try { const t = renderCardThumbs(); $('thumb-8').src = t.eight; $('thumb-9').src = t.nine; } catch (err) { console.warn('card art unavailable', err); }
@@ -725,6 +789,19 @@ if (world) {
 venueUI(arenaById('walnut'));
 requestAnimationFrame(idle);
 window.__app = { flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
+
+/** The menu reveal used on first open and on every return from a match: menu controls fade in as the camera settles into the menu framing. */
+async function menuIntro() {
+  const menu = $('menu-screen');
+  const animated = !reducedNow();
+  menu.classList.toggle('intro', animated);
+  on('menu-screen', true);
+  moveUnderline(items[0]);
+  if (world && animated) await world.goTo('menu', { duration: 2.8 });
+  else cam.cut('menu');
+  currentView = 'menu';
+  menu.classList.remove('intro');
+}
 
 async function enterMenu() {
   await nextFrames(3);                                    // a couple of frames of the first room before the reveal

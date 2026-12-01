@@ -185,7 +185,7 @@ export class HUD {
     $('hud').classList.remove('hidden');
     const practice = game.mode === 'practice';
     $('scoreboard').classList.toggle('practice', practice);
-    $('name1').textContent = game.names[0]; $('name2').textContent = game.names[1];
+    this.setNames(game.names);
     game.english = { x: 0, y: 0 };
     this.english(game); this.power(game); this.chalk(game); this.setLocked(false);
     for (const id of ['tray1', 'tray2', 'tray-mid']) $(id).innerHTML = '';
@@ -196,10 +196,16 @@ export class HUD {
     this.powers(game); this.rewind(game);
   }
 
+  /** Put the player names on the scoreboard. The text is always the full name (screen readers read all of it); the eye sees an ellipsis if it does not fit. */
+  setNames(names) {
+    for (const [i, id] of ['name1', 'name2'].entries()) { const el = $(id), n = String(names[i] ?? ''); el.textContent = n; el.title = n; el.setAttribute('aria-label', n); }
+  }
+
   _scores(game) { $('s1').textContent = game.score[0]; $('s2').textContent = game.score[1]; }
 
   _refresh(game) {
     const r = game.rules;
+    $('scoreboard').classList.toggle('nine', r.type === '9ball');
     for (const p of [1, 2]) {
       $('p' + p).classList.toggle('active', r.current === p && !game.over && game.mode !== 'practice');
       $('p' + p).querySelector('.grp').textContent = r.groupLabel(p);
