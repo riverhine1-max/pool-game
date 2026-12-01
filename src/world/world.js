@@ -327,9 +327,16 @@ export class World {
   /** Show only what belongs to the current view. */
   /** Light settings for a view: the shared preset plus any `light` override in views.js. */
   _lightFor(name) {
-    const base = { ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] };
+    const base = { kp: [-0.55, 1.7, -0.4], kt: [0.1, 0, 0], ...this.lightPresets[name === 'gameplay' ? 'gameplay' : 'room'] };
     const o = VIEWS[name] && VIEWS[name].light;
     return o ? { ...base, ...o } : base;
+  }
+
+  /** Ease between two light settings (intensities, colour and where the key light sits), so lighting never jumps during a move. */
+  _lerpLights(la, lb, e) {
+    const m = (x, y) => x + (y - x) * e, v = (a, b) => a.map((q, i) => m(q, b[i]));
+    const c = new THREE.Color(la.color).lerp(new THREE.Color(lb.color), e);
+    return { key: m(la.key, lb.key), fill: m(la.fill, lb.fill), hemi: m(la.hemi, lb.hemi), env: m(la.env, lb.env), color: c.getHex(), kp: v(la.kp || lb.kp, lb.kp), kt: v(la.kt || lb.kt, lb.kt) };
   }
 
   _applyLights(l) {
@@ -379,7 +386,7 @@ export class World {
       const d = Math.max(0.001, duration);
       this.room.dress.visible = true;               // keep the room until the overhead camera has landed
       this._stage(name, this.state.view);
-      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow }, lb: this._lightFor(name) } };
+      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow, kp: this.lights.key.position.toArray(), kt: this.lights.key.target.position.toArray() }, lb: this._lightFor(name) } };
       if (b.ortho && !a.ortho) {
         // Into the overhead: orbit up over the table while the lens narrows, keeping the table framed the whole way,
         // so the perspective view converges on the orthographic one with no jump (and never leaves the room's walls).
@@ -416,7 +423,7 @@ export class World {
     // the painted floor comes in over the last quarter of the move into the overhead (and leaves at the start of a move out)
     this._syncFloor(b.ortho ? Math.max(0, (k - 0.7) / 0.3) : (a.ortho ? Math.max(0, 1 - k / 0.3) : 0));
     const la = an.la, lb = an.lb;
-    this._applyLights({ key: la.key + (lb.key - la.key) * e, fill: la.fill + (lb.fill - la.fill) * e, hemi: la.hemi + (lb.hemi - la.hemi) * e, env: la.env + (lb.env - la.env) * e, color: lb.color, kp: lb.kp, kt: lb.kt });
+    this._applyLights(this._lerpLights(la, lb, e));
     this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov; this.persp.lookAt(cur.target);
     this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
     this.camera = this.persp;
@@ -448,7 +455,7 @@ export class World {
     this.state.cur = cur;
     const la = an.la, lb = an.lb;
     this._syncFloor(Math.max(0, (k - 0.7) / 0.3));
-    this._applyLights({ key: la.key + (lb.key - la.key) * s, fill: la.fill + (lb.fill - la.fill) * s, hemi: la.hemi + (lb.hemi - la.hemi) * s, env: la.env + (lb.env - la.env) * s, color: lb.color, kp: lb.kp, kt: lb.kt });
+    this._applyLights(this._lerpLights(la, lb, s));
     // props hanging over the table fade out, and the room's dressing goes just before the painted floor is fully in
     const fade = 1 - Math.min(1, Math.max(0, (k - 0.55) / 0.3));
     for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * fade; });

@@ -5,11 +5,14 @@
 // `focus` / `aperture` / `maxblur` drive the shallow depth of field in the cinematic views.
 // The gameplay view is computed (orthographic overhead) in world.js.
 
+// One lighting rig for the menu, the names screen and the cue collection, so moving between them changes only the camera.
+const MENU_LIGHT = { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] };
+
 export const VIEWS = {
   menu: {
     pos: [-1.70, 0.21, -0.34], target: [-0.9, 0.10, -0.5], fov: 48,
     focus: 0.55, aperture: 0.0026, maxblur: 0.013,
-    light: { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] },
+    light: MENU_LIGHT,
   },
   // the loading shot: a low camera behind the 8-ball, looking down the cloth toward the lamp
   loading: {
@@ -21,7 +24,7 @@ export const VIEWS = {
   menuStart: {
     pos: [-1.60, 0.205, -0.30], target: [-0.9, 0.10, -0.5], fov: 48,
     focus: 0.55, aperture: 0.0026, maxblur: 0.013,
-    light: { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] },
+    light: MENU_LIGHT,
   },
   // the low-angle entrance used for every arena, from the head of the table over the rack
   entrance: {
@@ -39,7 +42,7 @@ export const VIEWS = {
   players: {
     pos: [-1.42, 0.235, -0.12], target: [-0.7, 0.11, -0.52], fov: 48,
     focus: 0.6, aperture: 0.0026, maxblur: 0.013,
-    light: { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] },
+    light: MENU_LIGHT,
   },
   // behind the Choose Difficulty cards: a dark walnut wall, a brass sconce, the edge of a round table
   picker: {
@@ -57,7 +60,7 @@ export const VIEWS = {
     // butt (brass cap) lower-right, shaft running away to the upper-left, as in the reference
     pos: [0.40, 0.17, 0.66], target: [-0.20, 0.0, 0.05], fov: 38,
     focus: 0.45, aperture: 0.0022, maxblur: 0.013,
-    light: { key: 3.4, fill: 0.5, kp: [0.3, 1.0, 0.5], kt: [0.2, 0, 0.3] },
+    light: MENU_LIGHT,
   },
   results: {
     pos: [1.06, 0.21, 0.33], target: [1.09, 0.12, 0.58], fov: 46,
