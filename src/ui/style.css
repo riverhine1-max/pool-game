@@ -328,3 +328,4 @@ body.reduced .ld-dots i { opacity: .85; transform: none; }
 .ld-title, .ld-text, .ld-dots { z-index: 2; }
 
 #venue-caption.long b { font-size: clamp(12px, 2.2vh, 22px); letter-spacing: .08em; }
+#scoreboard.practice::before { display: none; }
