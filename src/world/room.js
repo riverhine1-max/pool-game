@@ -19,6 +19,16 @@ export function canvasTex(w, h, draw, { repeat = null } = {}) {
   return t;
 }
 
+const glowTexCache = {};
+/** A soft additive pool of light painted on a plane (wall wash, spill under a lamp, haze). Costs one draw call and no real light. */
+export function glowPlane(w, h, rgb, alpha = 0.5, { floor = false } = {}) {
+  const key = rgb.join(',');
+  if (!glowTexCache[key]) glowTexCache[key] = canvasTex(128, 128, (c, W, H) => { const g = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.45, `rgba(${rgb},.35)`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(0, 0, W, H); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: glowTexCache[key], blending: THREE.AdditiveBlending, transparent: true, opacity: alpha, depthWrite: false, toneMapped: false }));
+  if (floor) m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 1; return m;
+}
+
 /** Brass pendant lamp. Returns a group; `.userData.light` is the bulb light. */
 export function buildLamp({ radius = 0.26, height = 0.2, drop = 1.0, intensity = 14, glow = 1 } = {}) {
   const g = new THREE.Group();
@@ -177,9 +187,17 @@ export function buildRoom() {
   // --- walls
   const panelTex = (base) => canvasTex(512, 512, (c, w, h) => {
     c.fillStyle = base; c.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 64) { const gr = c.createLinearGradient(x, 0, x + 64, 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.05)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.02)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = gr; c.fillRect(x, 0, 64, h); }
+    // raised walnut panels: a stile between each, a lighter top-left bevel and a darker bottom-right one
+    for (let x = 0; x < w; x += 128) {
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, 0, 128, h);
+      c.fillStyle = 'rgba(255,190,120,.07)'; c.fillRect(x + 14, 22, 100, h - 44);
+      c.strokeStyle = 'rgba(255,200,140,.28)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 14, h - 22); c.lineTo(x + 14, 22); c.lineTo(x + 114, 22); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.moveTo(x + 114, 22); c.lineTo(x + 114, h - 22); c.lineTo(x + 14, h - 22); c.stroke();
+      c.strokeStyle = 'rgba(255,200,140,.12)'; c.lineWidth = 1; for (let k = 0; k < 14; k++) { const gx = x + 20 + k * 6.6; c.beginPath(); c.moveTo(gx, 30); c.lineTo(gx + (k % 3) - 1, h - 30); c.stroke(); }
+    }
+    c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, h * 0.46, w, 6); c.fillStyle = 'rgba(255,200,140,.18)'; c.fillRect(0, h * 0.46 + 6, w, 2);
   }, { repeat: [6, 2] });
-  const wallMat = new THREE.MeshStandardMaterial({ map: panelTex('#2a1409'), roughness: 0.75 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: panelTex('#4a2410'), roughness: 0.75 });
   const north = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); north.position.set(1, 1.2, -2.7); dress.add(north);
   const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), wallMat); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); dress.add(west);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); dress.add(south);
@@ -219,6 +237,10 @@ export function buildRoom() {
   const pic = buildPicture(0.9, 1.15, 'rack'); pic.position.set(-0.2, 0.95, -2.66); dress.add(pic);
   const pic2 = buildPicture(1.0, 0.8, 'lone'); pic2.position.set(-4.0, 0.9, -2.66); dress.add(pic2);
   const second = buildSecondTable(); second.position.set(4.3, FLOOR_Y + 0.82, -1.0); dress.add(second);
+
+  // warm washes on the panelling around the lamps
+  for (const [x, w] of [[-1.2, 2.4], [1.2, 2.4], [-0.75, 1.4]]) { const gp = glowPlane(w, 1.7, [255, 160, 70], 0.55); gp.position.set(x, 1.0, -2.66); dress.add(gp); }
+  { const gp = glowPlane(4.2, 2.4, [255, 150, 60], 0.28); gp.position.set(0.2, 0.8, -2.66); dress.add(gp); }
 
   // --- background glints: distant warm lights (read as bokeh once the lens blurs them)
   const sprite = new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 });

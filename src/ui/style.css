@@ -246,8 +246,8 @@ body.reduced * { animation: none !important; } body.reduced .screen, body.reduce
 #menu-screen.intro .rule { animation: mFade .8s ease .85s both; }
 #menu-screen.intro .menu-item { animation: mRise .6s ease both; }
 #menu-screen.intro .menu-item:nth-of-type(1) { animation-delay: 1.1s; } #menu-screen.intro .menu-item:nth-of-type(2) { animation-delay: 1.25s; }
-#menu-screen.intro .menu-item:nth-of-type(3) { animation-delay: 1.4s; } #menu-screen.intro .menu-item:nth-of-type(4) { animation-delay: 1.55s; }
-#menu-screen.intro #menu-underline { animation: mFade .6s ease 1.7s both; }
+#menu-screen.intro .menu-item:nth-of-type(3) { animation-delay: 1.4s; } #menu-screen.intro .menu-item:nth-of-type(4) { animation-delay: 1.55s; } #menu-screen.intro .menu-item:nth-of-type(5) { animation-delay: 1.7s; }
+#menu-screen.intro #menu-underline { animation: mFade .6s ease 1.85s both; }
 @keyframes mFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes mRise { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 

@@ -331,18 +331,19 @@ export class World {
     this.scene.environmentIntensity = l.env; this.lights.key.color.setHex(l.color);
   }
 
-  _stage(name) {
-    const gp = name === 'gameplay';
-    this.balls.group.visible = gp || name === 'entrance' || name === 'card';
-    this.cue.group.visible = gp && this._cueWanted;
-    this.menuBalls.one.visible = this.menuBalls.nine.visible = name === 'menu' || name === 'menuStart';
-    this.loadBall.visible = this.loadLamp.visible = name === 'loading';
-    this.pickerProps.visible = name === 'picker' || !!(this.state.anim && (this.state.anim.to === 'picker' || this.state.anim.from === 'picker'));
-    this.displayCue.group.visible = name === 'cues';
-    this.resultBalls.eight.visible = name === 'results' && this.resultKind !== 9;
-    this.resultBalls.nine.visible = name === 'results' && this.resultKind === 9;
-    this.resultCue.group.visible = name === 'results';
-    this.board.visible = name === 'select' || !!(this.state.anim && (this.state.anim.to === 'select' || this.state.anim.from === 'select'));
+  /** Show what belongs to the view; during a camera move, the props of both the view being left and the one being entered. */
+  _stage(name, from = null) {
+    const has = (...n) => n.includes(name) || (from != null && n.includes(from));
+    this.balls.group.visible = has('gameplay', 'entrance', 'card');
+    this.cue.group.visible = has('gameplay') && !!this._cueWanted;
+    this.menuBalls.one.visible = this.menuBalls.nine.visible = has('menu', 'menuStart');
+    this.loadBall.visible = this.loadLamp.visible = has('loading');
+    this.pickerProps.visible = has('picker');
+    this.displayCue.group.visible = has('cues');
+    this.resultBalls.eight.visible = has('results') && this.resultKind !== 9;
+    this.resultBalls.nine.visible = has('results') && this.resultKind === 9;
+    this.resultCue.group.visible = has('results');
+    this.board.visible = has('select');
   }
 
   /** Snap straight to a view. */
@@ -368,7 +369,7 @@ export class World {
       const a = this.state.cur, b = this._viewState(name);
       const d = Math.max(0.001, duration);
       this.room.dress.visible = true;               // keep the room until the overhead camera has landed
-      this._stage(name);
+      this._stage(name, this.state.view);
       this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow }, lb: this._lightFor(name) } };
       if (b.ortho && !a.ortho) {
         // Into the overhead: orbit up over the table while the lens narrows, keeping the table framed the whole way,
@@ -377,7 +378,6 @@ export class World {
         this.state.anim.orbit = { Ta, Tb: b.target.clone(), dirA: A.sub(Ta).normalize(), da, fa: a.fov, fb: b.fov, ha: 2 * da * Math.tan((a.fov * Math.PI) / 360), H: (this.overhead.top - this.overhead.bottom) || 1.6, upA: a.up.clone(), upB: b.up.clone() };
         this._setCeilings(false);
       }
-      this.board.visible = name === 'select' || this.state.cur === a && this.board.visible;
     });
   }
 

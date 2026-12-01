@@ -357,17 +357,20 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.play('tick');
     this.cuesFrom = { fromScreen, fromView };
-    await blackout(async () => {
-      on(fromScreen, false);
-      cam.cut('cues'); buildSwatches(); on('cues-screen', true);
-    });
+    on(fromScreen, false);
+    buildSwatches();
+    await cam.go('cues', 1.1);                      // the camera glides down to the cue lying on the felt
+    on('cues-screen', true);
     this.busy = false;
   },
   async closeCues() {
     if (this.busy) return; this.busy = true;
     audio.play('tick');
     const { fromScreen, fromView } = this.cuesFrom;
-    await blackout(async () => { on('cues-screen', false); cam.cut(fromView); on(fromScreen, true); if (fromView === 'select') positionBoardUI(); });
+    on('cues-screen', false);
+    await cam.go(fromView, 1.1);                    // and back to where it was opened from
+    if (fromView === 'select') positionBoardUI();
+    on(fromScreen, true);
     this.busy = false;
   },
 };
@@ -388,6 +391,7 @@ $('wave-pool-toggle').addEventListener('change', () => { if ($('wave-pool-toggle
 $('menu-play').addEventListener('click', () => flow.menuToSelect());
 $('menu-two').addEventListener('click', () => flow.menuToPlayers());
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
+$('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-settings').addEventListener('click', () => openSettings('menu'));
 $('players-continue').addEventListener('click', () => flow.playersToSelect());
 $('players-back').addEventListener('click', () => flow.playersToMenu());
@@ -419,12 +423,10 @@ function openSettings(from) {
   $('name-1').value = settings.get('name1'); $('race-to').value = String(settings.get('raceTo'));
   $('motion-select').value = settings.get('motion'); $('guide-select').value = settings.get('guide'); $('quality-select').value = String(settings.get('quality')); $('sfx-volume').value = settings.get('sfx'); $('ambience-toggle').checked = settings.get('ambience');
   $('pool-mode-toggle').checked = settings.get('pool'); $('wave-pool-toggle').checked = settings.get('wave');
-  $('settings-cues').classList.toggle('hidden', from === 'pause');
   on('settings-screen', true);
 }
 const closeSettings = () => on('settings-screen', false);
 $('settings-close').addEventListener('click', closeSettings);
-$('settings-cues').addEventListener('click', () => { closeSettings(); flow.openCues('menu-screen', 'menu'); });
 $('name-1').addEventListener('input', (e) => {
   const v = (e.target.value || '').toUpperCase().slice(0, 12) || 'YOU';
   settings.set('name1', v); game.names[0] = v; $('name1').textContent = v;

@@ -130,6 +130,46 @@ function brassLip(p) {
   return toThreeGeo(geo, RAIL_TOP);
 }
 
+// ---------------------------------------------------------------- pocket plates (the big corner and side caps in the references)
+
+const PLATE_PXM = 1706;                                    // texture pixels per metre
+function metalPlateTexture(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function plateFill(g, w, h) {
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#f2f2f2'); gr.addColorStop(0.45, '#bdbdbd'); gr.addColorStop(0.55, '#d9d9d9'); gr.addColorStop(1, '#8e8e8e');
+  g.fillStyle = gr;
+}
+function cornerPlateTexture() {
+  const size = 0.26, px = Math.round(size * PLATE_PXM), bandW = (BORDER - CUSHION_W) * PLATE_PXM;
+  return metalPlateTexture(px, px, (g, w, h) => {
+    const pc = TABLE.pockets[0], cx = (pc.x + BORDER) * PLATE_PXM, cy = h - (pc.y + BORDER) * PLATE_PXM;       // pocket centre inside the plate (plan -> canvas)
+    const a = 6, r = 52, e = w - 6;
+    // L along the two rails and round the corner
+    g.clearRect(0, 0, w, h);
+    const path = new Path2D(); path.moveTo(a + r, h - a); path.lineTo(e, h - a); path.lineTo(e, h - a - bandW * 0.92); path.lineTo(a + bandW * 0.92, h - a - bandW * 0.92); path.lineTo(a + bandW * 0.92, a); path.lineTo(a, a); path.lineTo(a, h - a - r); path.quadraticCurveTo(a, h - a, a + r, h - a);
+    plateFill(g, w, h); g.fill(path);
+    g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.55)'; g.stroke(path);
+    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.55)'; g.save(); g.translate(2, 2); g.stroke(path); g.restore();
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(cx, cy, (VIS.corner + 0.0045) * PLATE_PXM, 0, 6.3); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, (VIS.corner + 0.0045) * PLATE_PXM, 0, 6.3); g.stroke();
+    g.fillStyle = 'rgba(40,30,20,.7)'; for (const [x, y] of [[e - 20, h - a - bandW * 0.46], [a + bandW * 0.46, a + 22]]) { g.beginPath(); g.arc(x, y, 5, 0, 6.3); g.fill(); }
+  });
+}
+function sidePlateTexture() {
+  const wm = 0.32, hm = 0.075, w = Math.round(wm * PLATE_PXM), h = Math.round(hm * PLATE_PXM);
+  return metalPlateTexture(w, h, (g, W2, H2) => {
+    const pc = TABLE.pockets[1], cx = W2 / 2, cy = H2 - (pc.y + BORDER - 0.002) * PLATE_PXM;
+    g.clearRect(0, 0, W2, H2);
+    const path = new Path2D(); path.roundRect(4, 4, W2 - 8, H2 - 8, 16);
+    plateFill(g, W2, H2); g.fill(path); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.55)'; g.stroke(path);
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(cx, cy, (VIS.side + 0.0045) * PLATE_PXM, 0, 6.3); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, (VIS.side + 0.0045) * PLATE_PXM, 0, 6.3); g.stroke();
+  });
+}
+
 // ---------------------------------------------------------------- the table
 
 export function buildTable() {
@@ -198,6 +238,16 @@ export function buildTable() {
     g.add(cup, well);
   }
 
+  // --- pocket plates: corner caps wrapping each corner pocket, a plate across each side pocket
+  const plateMat = new THREE.MeshStandardMaterial({ map: cornerPlateTexture(), alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.95, roughness: 0.32, envMapIntensity: 1.4, color: 0xd2a850 });
+  const sidePlateMat = plateMat.clone(); sidePlateMat.map = sidePlateTexture();
+  const mkPlate = (mat, wm, hm, cx, cy, sx, sy) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(wm, hm), mat);
+    m.rotation.x = -Math.PI / 2; m.scale.set(sx, sy, 1); m.position.copy(planToThree(cx, cy, RAIL_TOP + 0.0149)); m.name = 'plate'; m.renderOrder = 2; return m;
+  };
+  for (const sx of [1, -1]) for (const sy of [1, -1]) g.add(mkPlate(plateMat, 0.26, 0.26, sx > 0 ? -BORDER + 0.13 : L + BORDER - 0.13, sy > 0 ? -BORDER + 0.13 : W + BORDER - 0.13, sx, sy));
+  g.add(mkPlate(sidePlateMat, 0.32, 0.075, L / 2, -BORDER + 0.0375, 1, 1), mkPlate(sidePlateMat, 0.32, 0.075, L / 2, W + BORDER - 0.0375, 1, -1));
+
   // --- brass diamond sights flush in the rail top
   const off = CUSHION_W + WOOD_W * 0.5;
   const studPos = [];
@@ -206,7 +256,7 @@ export function buildTable() {
   const studMat = brass.clone();
   const studs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.003, 20), studMat, studPos.length);
   const mtx = new THREE.Matrix4();
-  studPos.forEach(([x, y], i) => { mtx.makeTranslation(...planToThree(x, y, RAIL_TOP + 0.0012).toArray()); studs.setMatrixAt(i, mtx); });
+  studPos.forEach(([x, y], i) => { mtx.makeTranslation(...planToThree(x, y, RAIL_TOP + 0.0152).toArray()); studs.setMatrixAt(i, mtx); });
   g.add(studs);
 
   // --- spots on the cloth
@@ -223,7 +273,7 @@ export function buildTable() {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, legH, 0.17), apronMat);
     leg.position.set(sx * (L / 2 - 0.05), FLOOR_Y + legH / 2, sz * (W / 2 - 0.02)); g.add(leg);
   }
-  g.userData.mats = { wood: woodMat, side: sideMat, cloth: clothMat, brass, studs: studMat, apron: apronMat, woodMap: wood, sideMap: woodSide };
+  g.userData.mats = { wood: woodMat, side: sideMat, cloth: clothMat, brass, plate: plateMat, sidePlate: sidePlateMat, studs: studMat, apron: apronMat, woodMap: wood, sideMap: woodSide };
 
   return g;
 }

@@ -40,7 +40,7 @@ plan of the venue around the table (`src/world/venueArt.js`) that fades in as th
 | `select` | square-on to the wooden sign board | the board's HTML controls are projected onto the 3D board |
 | `picker` | a dark walnut wall, a brass sconce, the edge of a round table | the Choose Difficulty cards sit over it |
 | `entrance` | low, over the rack, per arena | held still for a beat, then the dolly-zoom to the overhead |
-| `cues` | close, the cue lying diagonally across the felt | camera stays still while you change finishes |
+| `cues` | close, the cue lying diagonally across the felt | reached by a glide from the menu or game select; still while you change finishes |
 | `gameplay` | **orthographic overhead** | still for the whole match; the room is not drawn, post-processing is skipped |
 | `results` | low, beside the winning pocket | the 8 or the 9 at the pocket lip |
 
@@ -64,7 +64,7 @@ your system asks for reduced motion (then every move is a short dip to black).
 | Pause | `Esc` or the menu button | |
 
 Modes: **8-ball**, **9-ball**, **Practice** (free table). Matches are race-to-N (default 3). Settings hold your name, race length, aim guide, sound, graphics, camera moves, **Pool Pool** and **Wavepool**
-(a water table with ripples and drag, and a wave machine that pushes moving balls), and the cue collection. The computer gets a fresh random name each match; Two Players asks for both names.
+(a water table with ripples and drag, and a wave machine that pushes moving balls). The **Cue Collection** is a button on the main menu (and a link on the game-select board): the camera glides down to the cue on the felt and glides back to where you came from. The computer gets a fresh random name each match; Two Players asks for both names.
 
 Rules are WPA-style. 8-ball: open table, groups from the first legal pocket, called pocket for the 8, spotted 8 on
 the break. 9-ball: lowest ball first, the 9 wins on any legal shot, a 9 pocketed on a foul is spotted.

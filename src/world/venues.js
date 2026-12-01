@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { FLOOR_Y } from './dims.js';
 import { woodTexture, bokehSprite, clothTextures } from './textures.js';
-import { canvasTex, buildLamp, buildPlant, buildCueRack } from './room.js';
+import { canvasTex, buildLamp, buildPlant, buildCueRack, glowPlane } from './room.js';
 import { venueArtTexture, ART_W, ART_H } from './venueArt.js';
 
 const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
@@ -74,13 +74,13 @@ function seatStripTexture(hex, repeatX) {
 function crowdStripTexture(seed, repeatX) {
   return canvasTex(512, 160, (c, w, h) => {
     const r = rng(seed); c.clearRect(0, 0, w, h);
-    const tints = ['#171a2c', '#1d2036', '#241a22', '#1a2230', '#2a2230', '#14202a'];
+    const tints = ['#1f2540', '#2a2f52', '#33283a', '#212f48', '#3a2c40', '#1d3044'];
     for (let i = 0; i < 9; i++) {
       const cx = (i + 0.5) * (w / 9) + (r() - 0.5) * 10, hy = 48 + r() * 12, sc = 0.9 + r() * 0.25, tint = tints[(r() * tints.length) | 0];
-      c.fillStyle = tint; c.beginPath(); c.ellipse(cx, h - 6, 30 * sc, 62 * sc, 0, Math.PI, 0); c.lineTo(cx + 30 * sc, h); c.lineTo(cx - 30 * sc, h); c.fill();      // shoulders
-      c.beginPath(); c.arc(cx, hy, 15 * sc, 0, 6.3); c.fillStyle = '#1b1a20'; c.fill();                                                                           // head
-      const rim = c.createLinearGradient(cx, hy - 16 * sc, cx, hy + 6); rim.addColorStop(0, 'rgba(150,170,255,.5)'); rim.addColorStop(1, 'rgba(150,170,255,0)');
-      c.fillStyle = rim; c.beginPath(); c.arc(cx, hy, 15 * sc, Math.PI * 1.1, Math.PI * 1.9); c.fill();                                                           // light from above
+      c.fillStyle = tint; c.beginPath(); c.ellipse(cx, h - 4, 23 * sc, 50 * sc, 0, Math.PI, 0); c.lineTo(cx + 23 * sc, h); c.lineTo(cx - 23 * sc, h); c.fill();      // shoulders
+      c.beginPath(); c.arc(cx, hy + 6, 14 * sc, 0, 6.3); c.fillStyle = '#4a4046'; c.fill();                                                                           // head
+      const rim = c.createLinearGradient(cx, hy - 16 * sc, cx, hy + 6); rim.addColorStop(0, 'rgba(190,205,255,.55)'); rim.addColorStop(1, 'rgba(190,205,255,0)');
+      c.fillStyle = rim; c.beginPath(); c.arc(cx, hy + 6, 14 * sc, Math.PI * 1.1, Math.PI * 1.9); c.fill();                                                           // light from above
       if (r() < 0.25) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(cx + 18 * sc, hy + 8 * sc, 3, 3); }                                                       // a phone screen
     }
   }, { repeat: [repeatX, 1] });
@@ -121,7 +121,7 @@ function base(id, { floorMat, wallColor }) {
 function buildBreakRoom() {
   const v = base('break', { floorMat: new THREE.MeshStandardMaterial({ map: woodTexture({ w: 1024, h: 1024, base: '#3a2112', dark: '#150a04', light: '#7a4a28', seed: 61, repeat: [5, 5], figure: 1.2 }), roughness: 0.5, color: 0x8a7a6c }), wallColor: 0x0d0b0a });
   const d = v.dress;
-  const brick = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.6), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: 0xb59a8c }));
+  const brick = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.6), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: 0xe6c6b0 }));
   brick.position.set(1, 1.85, -2.7); d.add(brick);
   const wain = new THREE.Mesh(new THREE.PlaneGeometry(16, 1.4), std(0x100c0a, 0.55)); wain.position.set(1, -0.1, -2.69); d.add(wain);
   d.add(box(16, 0.06, 0.05, std(0x2a2018, 0.4, 0.6), 1, 0.61, -2.67));
@@ -134,6 +134,9 @@ function buildBreakRoom() {
   d.add(box(0.8, 0.95, 0.04, std(0x0a0807, 0.5), -0.35, 1.2, -2.66));
   const cues = canvasTex(256, 320, (c, w, h) => { c.fillStyle = '#0b0908'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c8a45a'; c.lineWidth = 6; c.beginPath(); c.moveTo(40, 50); c.lineTo(216, 280); c.moveTo(216, 50); c.lineTo(40, 280); c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(128, 165, 52, 0, 6.3); c.stroke(); });
   const cp = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.84), new THREE.MeshBasicMaterial({ map: cues, toneMapped: false })); cp.position.set(-0.35, 1.2, -2.635); d.add(cp);
+  // warm light pools on the brick under each pendant
+  for (const [x, w, a] of [[-0.55, 2.2, 0.75], [1.35, 1.8, 0.6], [2.3, 1.6, 0.5]]) { const gp = glowPlane(w, 1.7, [255, 150, 60], a); gp.position.set(x, 1.45, -2.66); d.add(gp); }
+  { const gp = glowPlane(1.6, 1.3, [255, 190, 110], 0.5); gp.position.set(-0.35, 1.2, -2.64); d.add(gp); }
   // bar tables, stools, steel chairs
   for (const [x, z, s] of [[1.45, -2.1, 1], [2.3, -2.2, 1], [3.2, -1.9, 1]]) { const t = barTable(0.32, 1.0); t.position.set(x, FLOOR_Y, z); d.add(t); for (const a of [0, 2.1, 4.2]) { const st = stool(); st.position.set(x + Math.cos(a) * 0.5, FLOOR_Y, z + Math.sin(a) * 0.5); d.add(st); } }
   const bt = barTable(0.5, 0.78); bt.position.set(-2.0, FLOOR_Y, 0.9); d.add(bt); for (const [dx, dz, ry] of [[-0.6, 0.1, 1.2], [0.55, 0.25, -1.5], [0.1, 0.65, 3.1]]) { const c = chair(); c.position.set(-2.0 + dx, FLOOR_Y, 0.9 + dz); c.rotation.y = ry; d.add(c); }
@@ -161,7 +164,7 @@ function buildProHall() {
   for (const [w, ry, x, z] of [[18, 0, 1, -6.2], [14, Math.PI / 2, -5.2, 0], [16, Math.PI, 1, 4.6], [16, -Math.PI / 2, 8.7, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 5), v.wallMat); m.rotation.y = ry; m.position.set(x, 1.2, z); d.add(m); }
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), std(0x040508, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 3.4, 0); ceil.userData.ceiling = true; d.add(ceil);
   // seating tiers behind the far rail, blue-lit, with a purple edge light
-  const tiers = stands({ x0: -5.2, x1: 8, z0: -2.7, rows: 6, rise: 0.3, run: 0.55, seat: '#2438a8', back: 0x0b0e1c, glowRows: [0.35, 0.2, 1.0, 1.2], seed: 4 });
+  const tiers = stands({ x0: -5.2, x1: 8, z0: -2.7, rows: 6, rise: 0.3, run: 0.55, seat: '#3a5cff', back: 0x0b0e1c, glowRows: [0.35, 0.2, 1.0, 1.2], seed: 4 });
   tiers.position.z = 0; d.add(tiers);
   const stripMat = glowMat(0.62, 0.28, 1.0, 1.7);
   d.add(box(16, 0.03, 0.03, stripMat, 1, FLOOR_Y + 0.5, -2.74)); d.add(box(0.03, 0.03, 9, stripMat, 8.2, FLOOR_Y + 0.5, 0));
@@ -177,6 +180,8 @@ function buildProHall() {
   // spot rows up on the truss
   const spot = glowMat(0.8, 0.9, 1.0, 2.4);
   for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), spot); s.position.set(-1.8 + i * 0.7, 2.44, -1.4); d.add(fadeProp(v, s)); }
+  { const wash = glowPlane(16, 4.4, [60, 90, 255], 0.5); wash.position.set(1.4, 1.1, -5.2); d.add(wash); }
+  { const spill = glowPlane(3.4, 1.9, [190, 215, 255], 0.3, { floor: true }); spill.position.set(0, 0.006, -0.35); d.add(spill); }
   // signs and plants
   const sign = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#0d0d11'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9a8750'; c.lineWidth = 5; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#e4dcc4'; c.font = '600 70px Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RAIL CLUB', w / 2, h / 2 + 8); c.fillStyle = '#c9a24a'; c.beginPath(); c.moveTo(w / 2 - 40, 52); c.lineTo(w / 2 - 25, 30); c.lineTo(w / 2, 50); c.lineTo(w / 2 + 25, 30); c.lineTo(w / 2 + 40, 52); c.fill(); });
   for (const x of [-1.4, 2.6]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false })); s.position.set(x, 1.0, -2.67); d.add(s); }
@@ -211,6 +216,9 @@ function buildChampionship() {
   for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; m4.makeTranslation(Math.cos(a) * 2.3, 2.52, -0.2 + Math.sin(a) * 2.3); spheres.setMatrixAt(i, m4); }
   d.add(fadeProp(v, spheres));
   const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.03, 8, 64), glowMat(1.0, 0.76, 0.35, 1.6)); ring2.rotation.x = Math.PI / 2; ring2.position.set(0, 2.45, -0.2); d.add(fadeProp(v, ring2));
+  { const wash = glowPlane(10, 3.6, [70, 100, 255], 0.35); wash.position.set(1.4, 1.3, -4.2); d.add(wash); }
+  { const gold = glowPlane(4.6, 2.2, [255, 190, 80], 0.45); gold.position.set(1.2, 1.55, -2.62); d.add(gold); }
+  { const spill = glowPlane(3.6, 2.0, [255, 230, 190], 0.2, { floor: true }); spill.position.set(0, 0.006, -0.35); d.add(spill); }
   // trophies on plinths
   for (const x of [-1.6, 3.9]) { d.add(box(0.5, 0.55, 0.5, std(0x15151b, 0.4, 0.4), x, FLOOR_Y + 0.28, -2.25)); const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.06, 0.28, 18), new THREE.MeshStandardMaterial({ color: 0xe0b448, metalness: 1, roughness: 0.25, emissive: 0x3a2a08 })); cup.position.set(x, FLOOR_Y + 0.7, -2.25); d.add(cup); }
   // big screens either side, blue
@@ -259,6 +267,8 @@ export function applyTableTheme(table, arena) {
   m.wood.needsUpdate = m.side.needsUpdate = true;
   const metal = { brass: [0xd2a850, 0.3], gold: [0xe8bd55, 0.24], nickel: [0xa9acb2, 0.34], chrome: [0xc2c7cd, 0.24] }[arena.hardware];
   m.brass.color.setHex(metal[0]); m.brass.roughness = metal[1];
+  const warm = arena.hardware === 'brass' || arena.hardware === 'gold';
+  for (const pm of [m.plate, m.sidePlate]) { pm.color.setHex(warm ? metal[0] : (arena.hardware === 'chrome' ? 0xf2f6fb : 0xe2e5e9)); pm.roughness = metal[1] + 0.05; pm.metalness = warm ? 0.95 : 0.6; pm.envMapIntensity = warm ? 1.4 : 0.7; }
   m.studs.color.setHex(arena.sights); m.studs.metalness = arena.hardware === 'brass' ? 1 : 0.4; m.studs.roughness = 0.3;
   m.apron.color.setHex(arena.apron);
 }

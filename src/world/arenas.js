@@ -9,17 +9,17 @@ export const ARENAS = [
   },
   {
     id: 'break', tier: 'LEAGUE REGULAR', venue: 'THE BREAK ROOM', caption: 'The Break Room', difficulty: 'medium', blurb: 'Brick, steel and a steady hand.',
-    cloth: [0, 74, 92], rail: 'ebony', hardware: 'nickel', sights: 0xe8e4da, apron: 0x14110f,
+    cloth: [4, 98, 118], rail: 'ebony', hardware: 'nickel', sights: 0xe8e4da, apron: 0x14110f,
     keyColor: 0xffe9cf, board: 'black',
   },
   {
     id: 'prohall', tier: 'PRO CHALLENGER', venue: 'THE PRO HALL', caption: 'The Pro Hall', difficulty: 'hard', blurb: 'Tournament cloth under the lights.',
-    cloth: [8, 38, 172], rail: 'carbon', hardware: 'chrome', sights: 0xe6ebf0, apron: 0x0c0d10,
+    cloth: [0, 50, 236], rail: 'carbon', hardware: 'chrome', sights: 0xe6ebf0, apron: 0x0c0d10,
     keyColor: 0xe6eeff, board: 'black',
   },
   {
     id: 'arena', tier: 'WORLD CHAMP', venue: 'WORLD CHAMPIONSHIP ARENA', caption: 'World Championship Arena', difficulty: 'impossible', blurb: 'The final. Every shot is on the screen.',
-    cloth: [6, 62, 208], rail: 'carbon', hardware: 'gold', sights: 0xf1e6b8, apron: 0x0b0b0e,
+    cloth: [0, 86, 248], rail: 'carbon', hardware: 'gold', sights: 0xf1e6b8, apron: 0x0b0b0e,
     keyColor: 0xf4f0ff, board: 'black',
   },
 ];
