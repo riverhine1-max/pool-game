@@ -12,6 +12,12 @@ const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandar
 const glowMat = (r, g, b, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * k, g * k, b * k), toneMapped: false });
 const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 
+/** Mark a mesh/group as hanging over the table: it fades out on the way up to the overhead view. */
+function fadeProp(v, obj) {
+  obj.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.userData.baseOpacity = o.material.opacity; } });
+  (v.fades || (v.fades = [])).push(obj); return obj;
+}
+
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 function brickTexture() {
@@ -51,27 +57,49 @@ function barTable(r = 0.4, h = 0.9) {
   return g;
 }
 
-/** Instanced rows of seats climbing away from the table (stands). */
-function stands({ x0, x1, z0, rows = 6, rise = 0.28, run = 0.5, seat = 0xffffff, back = 0x10162c, glowRows = null, crowd = 0, seed = 1 }) {
-  const g = new THREE.Group(); const r = rng(seed);
+/** One row of seats: a repeating strip of rounded seat backs and cushions. */
+function seatStripTexture(hex, repeatX) {
+  return canvasTex(256, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) {
+      const x = i * 64, g = c.createLinearGradient(0, 8, 0, 100); g.addColorStop(0, hex); g.addColorStop(1, 'rgba(0,0,0,.55)');
+      c.fillStyle = hex; c.beginPath(); c.roundRect(x + 7, 8, 50, 76, 12); c.fill(); c.fillStyle = g; c.fill();
+      c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.roundRect(x + 5, 80, 54, 30, 9); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; c.beginPath(); c.roundRect(x + 9, 10, 46, 72, 10); c.stroke();
+    }
+  }, { repeat: [repeatX, 1] });
+}
+
+/** One row of spectators: soft dark silhouettes (head and shoulders) with a rim of stage light. */
+function crowdStripTexture(seed, repeatX) {
+  return canvasTex(512, 160, (c, w, h) => {
+    const r = rng(seed); c.clearRect(0, 0, w, h);
+    const tints = ['#171a2c', '#1d2036', '#241a22', '#1a2230', '#2a2230', '#14202a'];
+    for (let i = 0; i < 9; i++) {
+      const cx = (i + 0.5) * (w / 9) + (r() - 0.5) * 10, hy = 48 + r() * 12, sc = 0.9 + r() * 0.25, tint = tints[(r() * tints.length) | 0];
+      c.fillStyle = tint; c.beginPath(); c.ellipse(cx, h - 6, 30 * sc, 62 * sc, 0, Math.PI, 0); c.lineTo(cx + 30 * sc, h); c.lineTo(cx - 30 * sc, h); c.fill();      // shoulders
+      c.beginPath(); c.arc(cx, hy, 15 * sc, 0, 6.3); c.fillStyle = '#1b1a20'; c.fill();                                                                           // head
+      const rim = c.createLinearGradient(cx, hy - 16 * sc, cx, hy + 6); rim.addColorStop(0, 'rgba(150,170,255,.5)'); rim.addColorStop(1, 'rgba(150,170,255,0)');
+      c.fillStyle = rim; c.beginPath(); c.arc(cx, hy, 15 * sc, Math.PI * 1.1, Math.PI * 1.9); c.fill();                                                           // light from above
+      if (r() < 0.25) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(cx + 18 * sc, hy + 8 * sc, 3, 3); }                                                       // a phone screen
+    }
+  }, { repeat: [repeatX, 1] });
+}
+
+/** Tiered stands climbing away from the table. Rows are textured strips, so a whole crowd costs a handful of draw calls. */
+function stands({ x0, x1, z0, rows = 6, rise = 0.28, run = 0.5, seat = '#1c2f8a', back = 0x0b0e1c, glowRows = null, crowd = 0, seed = 1 }) {
+  const g = new THREE.Group();
   const step = new THREE.MeshStandardMaterial({ color: back, roughness: 0.8, metalness: 0.1 });
   const w = x1 - x0, cx = (x0 + x1) / 2;
-  for (let i = 0; i < rows; i++) g.add(box(w, rise, run, step, cx, FLOOR_Y + rise * (i + 0.5), z0 - run * (i + 0.5)));
-  const n = Math.floor(w / 0.55);
-  const seatGeo = new THREE.BoxGeometry(0.42, 0.34, 0.4);
-  const inst = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), n * rows);
-  const m = new THREE.Matrix4(), col = new THREE.Color(); let k = 0;
-  for (let i = 0; i < rows; i++) for (let j = 0; j < n; j++) {
-    m.makeTranslation(x0 + 0.3 + j * 0.55, FLOOR_Y + rise * (i + 1) + 0.17, z0 - run * (i + 0.7)); inst.setMatrixAt(k, m);
-    col.setHex(seat); if (crowd) col.setRGB(0.1 + r() * 0.2, 0.12 + r() * 0.2, 0.22 + r() * 0.4).multiplyScalar(0.7 + r() * 0.5); inst.setColorAt(k, col); k++;
+  for (let i = 0; i < rows; i++) {
+    g.add(box(w, rise, run, step, cx, FLOOR_Y + rise * (i + 0.5), z0 - run * (i + 0.5)));
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.62), crowd
+      ? new THREE.MeshBasicMaterial({ map: crowdStripTexture(seed * 31 + i, w / 3.6), transparent: true, alphaTest: 0.1, toneMapped: true, color: new THREE.Color(0.8 + (i % 3) * 0.12, 0.8 + (i % 3) * 0.1, 1) })
+      : new THREE.MeshStandardMaterial({ map: seatStripTexture(seat, w / 1.0), transparent: true, alphaTest: 0.4, roughness: 0.7, metalness: 0.05 }));
+    strip.position.set(cx, FLOOR_Y + rise * (i + 1) + 0.31, z0 - run * (i + 0.75) + 0.12);
+    g.add(strip);
+    if (glowRows) g.add(box(w, 0.012, 0.02, glowMat(...glowRows), cx, FLOOR_Y + rise * (i + 1) + 0.006, z0 - run * i - 0.01));
   }
-  g.add(inst);
-  if (crowd) {
-    const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), std(0x14151f, 0.9), n * rows);
-    k = 0; for (let i = 0; i < rows; i++) for (let j = 0; j < n; j++) { m.makeTranslation(x0 + 0.3 + j * 0.55 + (r() - 0.5) * 0.1, FLOOR_Y + rise * (i + 1) + 0.5, z0 - run * (i + 0.7)); heads.setMatrixAt(k++, m); }
-    g.add(heads);
-  }
-  if (glowRows) for (let i = 0; i < rows; i++) g.add(box(w, 0.012, 0.02, glowMat(...glowRows), cx, FLOOR_Y + rise * (i + 1) + 0.006, z0 - run * i - 0.01));
   return g;
 }
 
@@ -100,7 +128,7 @@ function buildBreakRoom() {
   const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: 0x8a7468 })); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); d.add(west);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), v.wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); d.add(south);
   const east = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), v.wallMat); east.rotation.y = -Math.PI / 2; east.position.set(8.7, 1.2, 0); d.add(east);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), std(0x070606, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 3.2, 0); d.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), std(0x070606, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 3.2, 0); ceil.userData.ceiling = true; d.add(ceil);
   // dark timber pillar and the framed crossed cues
   d.add(box(0.28, 4, 0.2, std(0x120c08, 0.5), -0.95, 1.2, -2.6));
   d.add(box(0.8, 0.95, 0.04, std(0x0a0807, 0.5), -0.35, 1.2, -2.66));
@@ -131,24 +159,24 @@ function buildProHall() {
   const v = base('prohall', { floorMat: new THREE.MeshStandardMaterial({ map: marbleTexture('#17181e', 'rgba(210,210,230,A)', 8), roughness: 0.22, metalness: 0.3, color: 0xb0b0c0 }), wallColor: 0x07080c });
   const d = v.dress;
   for (const [w, ry, x, z] of [[18, 0, 1, -6.2], [14, Math.PI / 2, -5.2, 0], [16, Math.PI, 1, 4.6], [16, -Math.PI / 2, 8.7, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 5), v.wallMat); m.rotation.y = ry; m.position.set(x, 1.2, z); d.add(m); }
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), std(0x040508, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 3.4, 0); d.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), std(0x040508, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 3.4, 0); ceil.userData.ceiling = true; d.add(ceil);
   // seating tiers behind the far rail, blue-lit, with a purple edge light
-  const tiers = stands({ x0: -5.2, x1: 8, z0: -2.7, rows: 6, rise: 0.3, run: 0.55, seat: 0x1c2f8a, back: 0x0b0e1c, glowRows: [0.35, 0.2, 1.0, 1.2], seed: 4 });
+  const tiers = stands({ x0: -5.2, x1: 8, z0: -2.7, rows: 6, rise: 0.3, run: 0.55, seat: '#2438a8', back: 0x0b0e1c, glowRows: [0.35, 0.2, 1.0, 1.2], seed: 4 });
   tiers.position.z = 0; d.add(tiers);
   const stripMat = glowMat(0.62, 0.28, 1.0, 1.7);
   d.add(box(16, 0.03, 0.03, stripMat, 1, FLOOR_Y + 0.5, -2.74)); d.add(box(0.03, 0.03, 9, stripMat, 8.2, FLOOR_Y + 0.5, 0));
   // truss and the rectangular light frame hanging over the table
   const truss = std(0x0c0c10, 0.5, 0.7);
-  d.add(box(8, 0.12, 0.12, truss, 0.8, 2.55, -1.4)); d.add(box(8, 0.12, 0.12, truss, 0.8, 2.55, 1.2));
-  for (const x of [-3, -1, 1, 3]) d.add(box(0.12, 0.12, 2.6, truss, x, 2.55, -0.1));
+  d.add(fadeProp(v, box(8, 0.12, 0.12, truss, 0.8, 2.55, -1.4))); d.add(fadeProp(v, box(8, 0.12, 0.12, truss, 0.8, 2.55, 1.2)));
+  for (const x of [-3, -1, 1, 3]) d.add(fadeProp(v, box(0.12, 0.12, 2.6, truss, x, 2.55, -0.1)));
   const led = glowMat(0.92, 0.96, 1.0, 2.2);
   const fw = 2.5, fd = 1.35, fy = 1.3;
-  d.add(box(fw, 0.045, 0.045, led, 0, fy, -fd / 2 - 0.35)); d.add(box(fw, 0.045, 0.045, led, 0, fy, fd / 2 - 0.35));
-  d.add(box(0.045, 0.045, fd, led, -fw / 2, fy, -0.35)); d.add(box(0.045, 0.045, fd, led, fw / 2, fy, -0.35));
-  for (const [x, z] of [[-fw / 2, -fd / 2 - 0.35], [fw / 2, -fd / 2 - 0.35], [-fw / 2, fd / 2 - 0.35], [fw / 2, fd / 2 - 0.35]]) d.add(box(0.008, 2.55 - fy, 0.008, std(0x111111), x, (2.55 + fy) / 2, z));
+  const ledBars = [box(fw, 0.045, 0.045, led, 0, fy, -fd / 2 - 0.35), box(fw, 0.045, 0.045, led, 0, fy, fd / 2 - 0.35), box(0.045, 0.045, fd, led, -fw / 2, fy, -0.35), box(0.045, 0.045, fd, led, fw / 2, fy, -0.35)];
+  for (const o of ledBars) d.add(fadeProp(v, o));
+  for (const [x, z] of [[-fw / 2, -fd / 2 - 0.35], [fw / 2, -fd / 2 - 0.35], [-fw / 2, fd / 2 - 0.35], [fw / 2, fd / 2 - 0.35]]) d.add(fadeProp(v, box(0.008, 2.55 - fy, 0.008, std(0x111111), x, (2.55 + fy) / 2, z)));
   // spot rows up on the truss
   const spot = glowMat(0.8, 0.9, 1.0, 2.4);
-  for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), spot); s.position.set(-1.8 + i * 0.7, 2.44, -1.4); d.add(s); }
+  for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), spot); s.position.set(-1.8 + i * 0.7, 2.44, -1.4); d.add(fadeProp(v, s)); }
   // signs and plants
   const sign = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#0d0d11'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9a8750'; c.lineWidth = 5; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#e4dcc4'; c.font = '600 70px Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RAIL CLUB', w / 2, h / 2 + 8); c.fillStyle = '#c9a24a'; c.beginPath(); c.moveTo(w / 2 - 40, 52); c.lineTo(w / 2 - 25, 30); c.lineTo(w / 2, 50); c.lineTo(w / 2 + 25, 30); c.lineTo(w / 2 + 40, 52); c.fill(); });
   for (const x of [-1.4, 2.6]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false })); s.position.set(x, 1.0, -2.67); d.add(s); }
@@ -160,7 +188,7 @@ function buildChampionship() {
   const v = base('arena', { floorMat: new THREE.MeshStandardMaterial({ map: marbleTexture('#0a0b10', 'rgba(220,220,240,A)', 12), roughness: 0.16, metalness: 0.35, color: 0xc0c0d0 }), wallColor: 0x05060a });
   const d = v.dress;
   for (const [w, ry, x, z] of [[18, 0, 1, -5.6], [16, Math.PI / 2, -5.2, 0], [16, Math.PI, 1, 5.5], [16, -Math.PI / 2, 8.7, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 5), v.wallMat); m.rotation.y = ry; m.position.set(x, 1.7, z); d.add(m); }
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), std(0x030408, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 4.2, 0); d.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), std(0x030408, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 4.2, 0); ceil.userData.ceiling = true; d.add(ceil);
   // crowd tiers
   const st = stands({ x0: -5.2, x1: 8, z0: -2.7, rows: 8, rise: 0.32, run: 0.55, back: 0x0a0c18, crowd: 1, seed: 9, glowRows: [1.0, 0.72, 0.28, 1.4] });
   d.add(st);
@@ -177,12 +205,12 @@ function buildChampionship() {
   });
   const bn = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshBasicMaterial({ map: banner, toneMapped: false })); bn.position.set(1.2, 1.6, -2.66); d.add(bn);
   // ring truss of spotlights
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.05, 8, 64), std(0x0c0c10, 0.5, 0.7)); ring.rotation.x = Math.PI / 2; ring.position.set(0, 2.6, -0.2); d.add(ring);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.05, 8, 64), std(0x0c0c10, 0.5, 0.7)); ring.rotation.x = Math.PI / 2; ring.position.set(0, 2.6, -0.2); d.add(fadeProp(v, ring));
   const lamp = glowMat(1.0, 0.82, 0.5, 2.6);
   const spheres = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 10, 8), lamp, 36); const m4 = new THREE.Matrix4();
   for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; m4.makeTranslation(Math.cos(a) * 2.3, 2.52, -0.2 + Math.sin(a) * 2.3); spheres.setMatrixAt(i, m4); }
-  d.add(spheres);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.03, 8, 64), glowMat(1.0, 0.76, 0.35, 1.6)); ring2.rotation.x = Math.PI / 2; ring2.position.set(0, 2.45, -0.2); d.add(ring2);
+  d.add(fadeProp(v, spheres));
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.03, 8, 64), glowMat(1.0, 0.76, 0.35, 1.6)); ring2.rotation.x = Math.PI / 2; ring2.position.set(0, 2.45, -0.2); d.add(fadeProp(v, ring2));
   // trophies on plinths
   for (const x of [-1.6, 3.9]) { d.add(box(0.5, 0.55, 0.5, std(0x15151b, 0.4, 0.4), x, FLOOR_Y + 0.28, -2.25)); const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.06, 0.28, 18), new THREE.MeshStandardMaterial({ color: 0xe0b448, metalness: 1, roughness: 0.25, emissive: 0x3a2a08 })); cup.position.set(x, FLOOR_Y + 0.7, -2.25); d.add(cup); }
   // big screens either side, blue
@@ -201,6 +229,15 @@ export function buildVenue(id) {
 // table themes
 
 const clothCache = {};
+
+/** Brushed charcoal rail: fine horizontal streaks, like the black rails in the references. */
+function brushedTexture() {
+  return canvasTex(1024, 512, (c, w, h) => {
+    const r = rng(77); c.fillStyle = '#1b1c20'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) { const y = r() * h, x = r() * w, l = 80 + r() * 380; c.strokeStyle = r() < 0.6 ? `rgba(200,205,215,${0.02 + r() * 0.07})` : `rgba(0,0,0,${0.05 + r() * 0.1})`; c.lineWidth = 0.6 + r() * 1.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y + (r() - 0.5) * 1.5); c.stroke(); }
+  }, { repeat: [1.6, 1.6] });
+}
+let brushedTex = null;
 const darkWoods = {};
 
 /** Re-skin the one table for a venue: cloth colour, rail material, hardware metal, sights. */
@@ -210,10 +247,11 @@ export function applyTableTheme(table, arena) {
   if (!clothCache[key]) clothCache[key] = clothTextures({ color: arena.cloth, repeat: [8, 8] });
   const c = clothCache[key];
   m.cloth.map = c.map; m.cloth.bumpMap = c.bump; m.cloth.needsUpdate = true;
-  const rails = { walnut: null, ebony: { map: 'ebony', color: 0x5c4c46, rough: 0.68, metal: 0, coat: 0.05, env: 0.3 }, carbon: { map: null, color: 0x16171b, rough: 0.78, metal: 0.1, coat: 0, env: 0.2 } }[arena.rail];
+  const rails = { walnut: null, ebony: { map: 'ebony', color: 0x6a5a54, rough: 0.6, metal: 0, coat: 0.1, env: 0.3 }, carbon: { map: 'brushed', color: 0xffffff, rough: 0.5, metal: 0.45, coat: 0, env: 0.3 } }[arena.rail];
   if (!rails) { m.wood.envMapIntensity = m.side.envMapIntensity = 1; m.wood.clearcoat = 0.8; m.side.clearcoat = 0.6; m.wood.map = m.woodMap; m.side.map = m.sideMap; m.wood.color.setHex(0x8c6c5c); m.side.color.setHex(0x8c6c5c); m.wood.metalness = 0; m.side.metalness = 0; m.wood.roughness = 0.32; m.side.roughness = 0.4; }
   else {
     if (rails.map === 'ebony') { darkWoods.a = darkWoods.a || woodTexture({ w: 1024, h: 512, base: '#1a0f0a', dark: '#050201', light: '#4a2a1c', seed: 83, repeat: [1.4, 1.4], figure: 1.3 }); m.wood.map = m.side.map = darkWoods.a; }
+    else if (rails.map === 'brushed') { brushedTex = brushedTex || brushedTexture(); m.wood.map = m.side.map = brushedTex; }
     else { m.wood.map = m.side.map = null; }
     m.wood.color.setHex(rails.color); m.side.color.setHex(rails.color);
     m.wood.metalness = m.side.metalness = rails.metal; m.wood.roughness = m.side.roughness = rails.rough; m.wood.clearcoat = m.side.clearcoat = rails.coat == null ? 0.8 : rails.coat; m.wood.envMapIntensity = m.side.envMapIntensity = rails.env == null ? 1 : rails.env;

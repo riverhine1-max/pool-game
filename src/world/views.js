@@ -35,6 +35,18 @@ export const VIEWS = {
     focus: 2.6, aperture: 0.0008, maxblur: 0.005,
     light: { key: 3.0, fill: 1.3, hemi: 0.95, env: 0.55, kp: [-0.9, 1.5, 0.1], kt: [0.3, 0, -0.2] },
   },
+  // the names screen: the camera slides a little further along the rail
+  players: {
+    pos: [-1.42, 0.235, -0.12], target: [-0.7, 0.11, -0.52], fov: 48,
+    focus: 0.6, aperture: 0.0026, maxblur: 0.013,
+    light: { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] },
+  },
+  // behind the Choose Difficulty cards: a dark walnut wall, a brass sconce, the edge of a round table
+  picker: {
+    pos: [-2.7, 0.52, 0.2], target: [-2.75, 0.9, -2.6], fov: 40,
+    focus: 2.8, aperture: 0.0007, maxblur: 0.006,
+    light: { key: 5.0, fill: 1.5, hemi: 0.9, env: 0.5, kp: [-2.2, 1.5, 0.3], kt: [-2.8, 0.8, -2.3] },
+  },
   select: {
     // the board is 70% of the frame wide at this distance (the reference measurement)
     pos: [0, 0.55, 1.21], target: [0, 0.84, -1.62], fov: 34,

@@ -72,11 +72,21 @@ export class HUD {
       const meter = Math.max(90, Math.min(240, Math.round((B - T) * 0.4)));
       rs.setProperty('--meter', meter + 'px');
       const eng = $('english-control'), sho = $('shot-control');
-      eng.style.left = Math.round(L + (rail - pad) / 2) + 'px';
-      eng.style.top = Math.round(cy - (pad + 13) / 2) + 'px';
-      sho.style.left = Math.round(Rr - rail + (rail - pad) / 2) + 'px';
-      sho.style.right = 'auto';
-      sho.style.top = Math.round(cy - (meter + 6 + 30) / 2) + 'px';
+      const mL = L, mR = innerWidth - Rr;
+      if (mL > 78 && mR > 78) {                                   // room beside the table: the controls sit out in the margins, as in the references
+        const big = Math.max(54, Math.min(92, Math.round(Math.min(mL, mR) * 0.62)));
+        rs.setProperty('--pad', big + 'px');
+        const m2 = Math.max(110, Math.min(260, Math.round((B - T) * 0.42)));
+        rs.setProperty('--meter', m2 + 'px');
+        eng.style.left = Math.round((mL - big) / 2) + 'px'; eng.style.top = Math.round(cy - (big + 13) / 2) + 'px';
+        sho.style.left = Math.round(Rr + (mR - big) / 2) + 'px'; sho.style.right = 'auto'; sho.style.top = Math.round(cy - (m2 + 6 + 30) / 2) + 'px';
+      } else {
+        eng.style.left = Math.round(L + (rail - pad) / 2) + 'px';
+        eng.style.top = Math.round(cy - (pad + 13) / 2) + 'px';
+        sho.style.left = Math.round(Rr - rail + (rail - pad) / 2) + 'px';
+        sho.style.right = 'auto';
+        sho.style.top = Math.round(cy - (meter + 6 + 30) / 2) + 'px';
+      }
     }
   }
 

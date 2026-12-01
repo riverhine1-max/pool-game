@@ -4,6 +4,9 @@ import { R } from '../physics/constants.js';
 import { Engine } from '../physics/engine.js';
 import { TABLE } from '../physics/table.js';
 
+/** The first rack of a match is always laid out this way, so the arena cards show exactly the table you walk in to. */
+export const RACK_SEED_8 = 11, RACK_SEED_9 = 12;
+
 /** Small, fast, seedable PRNG so races and AI tests can be reproduced. */
 export function mulberry32(seed) {
   let a = seed >>> 0;

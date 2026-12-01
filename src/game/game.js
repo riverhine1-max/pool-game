@@ -6,7 +6,7 @@
 import { Engine, powerToSpeed } from '../physics/engine.js';
 import { TABLE } from '../physics/table.js';
 import { R, CUE } from '../physics/constants.js';
-import { newRack, newRack9, mulberry32 } from '../rules/rack.js';
+import { newRack, newRack9, mulberry32, RACK_SEED_8, RACK_SEED_9 } from '../rules/rack.js';
 import { NineBall } from '../rules/nineBall.js';
 import { Practice } from '../rules/practice.js';
 import { EightBall, validPlacement, nearestPlacement, respotPosition } from '../rules/eightBall.js';
@@ -56,8 +56,8 @@ export class Game {
   // ------------------------------------------------------------------ lifecycle
 
   /** Begin a match (or practice session). */
-  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer } = {}) {
-    this.hold = hold; this.twoPlayer = !!twoPlayer;
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null } = {}) {
+    this.hold = hold; this.twoPlayer = !!twoPlayer; this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
     this.paused = false;
@@ -75,7 +75,8 @@ export class Game {
     this.lastBreaker = breaker;
     clearTimeout(this.aiTimer);
     this.ai.cancel();
-    const rng = mulberry32((Math.random() * 2 ** 32) >>> 0);
+    const rng = mulberry32(this._seed != null ? this._seed : (Math.random() * 2 ** 32) >>> 0);
+    this._seed = null;                                   // only the first rack of a match is fixed
     this.rng = rng;
     if (this.mode === '9ball') { this.engine = newRack9(TABLE, rng, { trackOrientation: true }); this.rules = new NineBall({ breaker }); }
     else if (this.mode === 'practice') { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new Practice(); this.rules.ballInHand = null; }

@@ -70,7 +70,7 @@ window.__game = game; window.__world = world;
 function applyMargins() {
   const H = innerHeight;
   if (touchUI) Object.assign(scene.margin, H < 520 ? { top: 58, bottom: 6, left: 96, right: 92 } : { top: 92, bottom: 30, left: 128, right: 122 });
-  else Object.assign(scene.margin, { top: Math.round(H * 0.122), bottom: Math.round(H * 0.077), left: 8, right: 8 });   // the reference framing
+  else Object.assign(scene.margin, { top: Math.round(H * 0.14), bottom: Math.round(H * 0.095), left: Math.round(innerWidth * 0.1), right: Math.round(innerWidth * 0.1) });   // table at about 80% width, with the room showing around it
 }
 function positionBoardUI() {
   const el = $('board-ui');
@@ -156,13 +156,13 @@ function idle(ts) {
 }
 
 // ------------------------------------------------------------------ choose difficulty / arena screen
-let arenaArt = {};
+let arenaArt = {};                          // { '8ball': {arenaId: url}, '9ball': {...} } renders of each arena's entrance shot
 function buildArenaCards() {
   const box = $('diff-cards'); box.innerHTML = '';
   for (const a of ARENAS) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'dcard'; b.dataset.id = a.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', `${a.tier}, ${a.venue}`);
-    const img = document.createElement('img'); img.alt = ''; if (arenaArt[a.id]) img.src = arenaArt[a.id];
+    const img = document.createElement('img'); img.alt = ''; const art = (arenaArt[flowState.mode] || arenaArt['8ball'] || {}).card; if (art && art[a.id]) img.src = art[a.id];
     const cap = document.createElement('span'); cap.className = 'cap';
     cap.innerHTML = `<span class="tier">${a.tier}</span><span class="hair"></span><span class="venue">${a.venue}</span><span class="blurb">${a.blurb}</span>`;
     b.append(img, cap);
@@ -175,6 +175,29 @@ function pickArena(id, silent) {
   flowState.arena = id;
   document.querySelectorAll('.dcard').forEach((c) => { const sel = c.dataset.id === id; c.classList.toggle('selected', sel); c.setAttribute('aria-checked', sel); });
   if (!silent) audio.play('tick');
+}
+
+// The chosen card grows to fill the screen (its image is a render of the live entrance shot, so the hand-over is seamless).
+async function expandCard(id) {
+  const card = document.querySelector(`.dcard[data-id="${id}"]`), z = $('card-zoom');
+  if (!card) return;
+  const ent = (arenaArt[flowState.mode] || arenaArt['8ball'] || {}).entrance;
+  $('zoom-card').src = card.querySelector('img').src; $('zoom-ent').src = (ent && ent[id]) || card.querySelector('img').src;
+  $('zoom-card').style.transition = $('zoom-ent').style.transition = 'none'; $('zoom-card').style.opacity = '1'; $('zoom-ent').style.opacity = '0';
+  const r = card.getBoundingClientRect();
+  Object.assign(z.style, { display: 'block', transition: 'none', opacity: '1', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: getComputedStyle(card).borderRadius, borderWidth: '3px' });
+  z.getBoundingClientRect();
+  $('diff-screen').classList.add('zooming');
+  const t = reducedNow() ? '.01s' : '.8s', ease = 'cubic-bezier(.55,0,.15,1)';
+  z.style.transition = ['left', 'top', 'width', 'height', 'border-radius', 'border-width'].map((p) => `${p} ${t} ${ease}`).join(', ');
+  Object.assign(z.style, { left: '0px', top: '0px', width: '100vw', height: '100vh', borderRadius: '0px', borderWidth: '0px' });
+  $('zoom-card').style.transition = $('zoom-ent').style.transition = `opacity ${t} ease-in-out`;
+  $('zoom-card').style.opacity = '0'; $('zoom-ent').style.opacity = '1';        // the portrait card dissolves into the live entrance shot
+  await sleep(reducedNow() ? 20 : 830);
+}
+function fadeOutZoom() {
+  const z = $('card-zoom'); z.style.transition = 'opacity .5s ease'; z.style.opacity = '0';
+  setTimeout(() => { z.style.display = 'none'; }, 560);
 }
 
 // ------------------------------------------------------------------ flows
@@ -194,16 +217,18 @@ const flow = {
   async menuToPlayers() {
     if (this.busy) return; this.busy = true;
     audio.unlock(); audio.play('tick');
-    on('menu-screen', false);
     $('pname-1').value = settings.get('name1') || 'PLAYER 1';
     const n2 = settings.get('name2'); $('pname-2').value = !n2 || n2 === 'ALEX' ? 'PLAYER 2' : n2;
-    await sleep(260); on('players-screen', true);
+    on('menu-screen', false);
+    await cam.go('players', 0.9);                      // the camera slides further along the rail
+    on('players-screen', true);
     this.busy = false;
     setTimeout(() => $('pname-1').focus(), 120);
   },
   async playersToMenu() {
     if (this.busy) return; this.busy = true;
-    audio.play('tick'); on('players-screen', false); await sleep(260); on('menu-screen', true);
+    audio.play('tick'); on('players-screen', false);
+    await cam.go('menu', 0.9); on('menu-screen', true);
     this.busy = false;
   },
   async playersToSelect() {
@@ -215,15 +240,15 @@ const flow = {
     settings.set('name1', n1); settings.set('name2', n2);
     flowState.twoPlayer = true;
     on('players-screen', false);
-    await cam.go('select', 0.8);
+    await cam.go('select', 0.9);
     positionBoardUI(); on('select-screen', true);
     this.busy = false;
   },
   async selectBack() {
     if (this.busy) return; this.busy = true;
     audio.play('tick'); on('select-screen', false);
-    await cam.go('menu', 0.8);
-    if (flowState.twoPlayer) { on('players-screen', true); } else on('menu-screen', true);
+    if (flowState.twoPlayer) { await cam.go('players', 0.9); on('players-screen', true); }
+    else { await cam.go('menu', 0.9); on('menu-screen', true); }
     this.busy = false;
   },
 
@@ -234,17 +259,19 @@ const flow = {
     flowState.mode = settings.get('mode') === '9ball' ? '9ball' : '8ball';
     $('diff-title').textContent = flowState.twoPlayer ? 'CHOOSE ARENA' : 'CHOOSE DIFFICULTY';
     $('diff-screen').classList.toggle('arena-only', flowState.twoPlayer);
+    $('diff-screen').classList.remove('zooming');
     if (!flowState.twoPlayer) flowState.arena = ARENAS.find((a) => a.difficulty === settings.get('difficulty'))?.id || 'walnut';
     buildArenaCards();
-    on('select-screen', false); on('diff-screen', true);
-    await sleep(450);
-    renderOn = false;                                   // the 3D room is fully covered: stop drawing it
+    on('select-screen', false);
+    await cam.go('picker', 1.0);                       // the camera leaves the sign board for the walnut wall
+    on('diff-screen', true);
     this.busy = false;
   },
   async diffBack() {
     if (this.busy) return; this.busy = true;
-    audio.play('tick'); renderOn = true; on('diff-screen', false);
-    await sleep(300); on('select-screen', true);
+    audio.play('tick'); on('diff-screen', false);
+    await cam.go('select', 1.0);
+    positionBoardUI(); on('select-screen', true);
     this.busy = false;
   },
 
@@ -266,15 +293,15 @@ const flow = {
       applyPlayModes();
       await cam.go('gameplay', 1.1);               // lands exactly on the overhead camera: no jump
     } else {
-      game.startMatch({ mode, difficulty: arena.difficulty, raceTo: settings.get('raceTo'), hold: true, twoPlayer: two });
+      game.startMatch({ mode, difficulty: arena.difficulty, raceTo: settings.get('raceTo'), hold: true, twoPlayer: two, seed: true });
       applyPlayModes();
-      if (world) { world.setArena(arena.id); }
-      cam.cut('entrance');                          // the low-angle entrance shown on the arena's card
-      renderOn = true;
-      await nextFrames(3);                          // let the new room draw behind the picker
-      on('diff-screen', false);                     // crossfade from the card into its own room
-      await sleep(1100);                            // hold the entrance still for a beat
-      await cam.go('gameplay', 1.2);
+      await expandCard(arena.id);                   // the card grows to fill the screen
+      if (world) world.setArena(arena.id);
+      cam.cut('entrance');                          // exactly the shot the card showed, now live
+      await nextFrames(4);
+      fadeOutZoom(); on('diff-screen', false);
+      await sleep(1250);                            // hold the low-angle entrance still for a beat
+      await cam.go('gameplay', 1.5);                // orbit up over the table into the overhead
     }
     hud.show(true); hud.layout(scene);
     game.release();
@@ -492,7 +519,12 @@ await tick();
 relayout();
 if (world) {
   for (const a of ARENAS) { world.ensureVenue(a.id); await tick(); }          // all four rooms, built up front
-  try { arenaArt = world.snapshotArenas(); } catch (err) { console.warn('arena card art unavailable', err); }
+  try {
+    for (const m of ['8ball', '9ball']) {
+      arenaArt[m] = { card: world.snapshotArenas({ mode: m, view: 'card', w: 420, h: 600 }) }; await tick();
+      arenaArt[m].entrance = world.snapshotArenas({ mode: m, view: 'entrance' }); await tick();
+    }
+  } catch (err) { console.warn('arena card art unavailable', err); }
   await tick();
   world.setArena('walnut');
   world.warmUp();

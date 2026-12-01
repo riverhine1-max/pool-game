@@ -20,7 +20,10 @@ reference framing, the wordmark fades in, then Play, Two Players, Practice, Sett
 focused item and a little dust drifts under the lamp.
 
 Flow: **Play** (vs computer) → game select (8-ball / 9-ball) → **Choose Difficulty** → low-angle arena entrance →
-straight-overhead play → results. **Two Players** asks for both names, then goes to game select and **Choose Arena**.
+straight-overhead play → results. Every step is a camera move in the one room: the menu camera slides along the rail for
+the names screen, glides to the sign board, then to a walnut wall and round table behind the difficulty cards. Start Match
+zooms the chosen card to fill the screen; the card is a render of that arena's entrance shot (and the first rack is seeded
+to match), so it hands over to the live 3D entrance with no cut, then holds, then orbits up into the overhead. **Two Players** asks for both names, then goes to game select and **Choose Arena**.
 **Practice** goes straight from the menu to the overhead table.
 
 Each difficulty is a venue (`src/world/arenas.js`): Club Rookie in the Walnut Room (teal cloth, walnut rails, brass),
@@ -33,15 +36,17 @@ plan of the venue around the table (`src/world/venueArt.js`) that fades in as th
 |---|---|---|
 | `loading` | low behind the 8-ball | held still; drawn before anything else is built |
 | `menu` / `menuStart` | low, beside the near rail, balls 1 and 9 large | shallow depth of field; `menuStart` is a few inches along the rail |
+| `players` | the menu camera a little further along the rail | names screen |
 | `select` | square-on to the wooden sign board | the board's HTML controls are projected onto the 3D board |
+| `picker` | a dark walnut wall, a brass sconce, the edge of a round table | the Choose Difficulty cards sit over it |
 | `entrance` | low, over the rack, per arena | held still for a beat, then the dolly-zoom to the overhead |
 | `cues` | close, the cue lying diagonally across the felt | camera stays still while you change finishes |
 | `gameplay` | **orthographic overhead** | still for the whole match; the room is not drawn, post-processing is skipped |
 | `results` | low, beside the winning pocket | the 8 or the 9 at the pocket lip |
 
-Moves are eased and timed on the wall clock, so a 0.8 s move takes 0.8 s at any frame rate. Moving into gameplay is a
-dolly-zoom: the lens narrows while the camera rises, so the perspective frame converges on the orthographic one and the
-hand-over has no jump. Camera moves always animate unless you pick **Camera moves: follow my system** in Settings and
+Moves are eased and timed on the wall clock, so a 0.8 s move takes 0.8 s at any frame rate. Moving into gameplay is an
+orbit-style dolly-zoom: the camera swings up over the table while the lens narrows (hiding the ceiling and fading the props that hang over the table), so the perspective frame converges on the orthographic one and the
+hand-over has no jump. (An earlier version flew the camera straight up through the ceiling and showed black frames.) Camera moves always animate unless you pick **Camera moves: follow my system** in Settings and
 your system asks for reduced motion (then every move is a short dip to black).
 
 ## Playing
@@ -100,10 +105,12 @@ tests/         node:test suites
 
 ## Known gaps
 
-* The reference table is wider than a regulation 2:1 table. Playing proportions are regulation (physics and pocket
-  geometry depend on them), so the overhead frame fills about 84% of the width where the reference fills about 94%.
-* Assets are procedural (generated geometry and textures), not modelled in Blender: Blender is not available in
-  the build environment and a zero-asset single file was a goal. The textures are good but not photographic.
+* The arenas are stylised procedural builds (generated geometry, canvas textures, crowd silhouettes), not photographic
+  and not modelled in Blender. They are close to the references in layout and mood, not in finish.
+* The overhead view shows about a quarter-metre of venue around the table (the table is about 80% of the width). Far
+  more would need a smaller table on screen; the room there is a painted floor plan, not 3D.
+* Rails are charcoal brushed metal or ebony, close to but not exactly the references' black rails; the corner and
+  side pocket plates are rings, not the reference's large corner caps.
 * Frame times were measured here only on a software renderer; use Graphics: Auto or Low on weak machines.
 * No online play, replays or stats screen. AI plays kicks and safeties but not deliberate bank pots.
 

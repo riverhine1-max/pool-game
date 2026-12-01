@@ -183,7 +183,7 @@ export function buildRoom() {
   const north = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); north.position.set(1, 1.2, -2.7); dress.add(north);
   const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), wallMat); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); dress.add(west);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); dress.add(south);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), mat(0x050807, 0.9)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(1, 3.2, 0); dress.add(ceiling);
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), mat(0x050807, 0.9)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(1, 3.2, 0); ceiling.userData.ceiling = true; dress.add(ceiling);
   // wainscot rail + brass trim along the north wall
   const trim = new THREE.Mesh(new THREE.BoxGeometry(16, 0.05, 0.04), new THREE.MeshStandardMaterial({ color: 0x7a5a2c, metalness: 0.9, roughness: 0.4 })); trim.position.set(1, 0.5, -2.68); dress.add(trim);
 
@@ -226,3 +226,22 @@ export function buildRoom() {
 
   return { group: g, dress, floorBase, art, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
 }
+
+/** What sits behind the Choose Difficulty cards: a walnut round table (its far edge), a brass ashtray and a wall sconce. */
+export function buildPickerProps() {
+  const g = new THREE.Group(); g.name = 'picker-props';
+  const wood = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 1024, h: 1024, base: '#3a170b', dark: '#120502', light: '#7a3a1a', seed: 23, repeat: [1, 1], figure: 1.4 }), roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 64), wood); top.position.set(-2.55, -0.03, -1.0); g.add(top);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.009, 8, 96), BRASS()); rim.rotation.x = Math.PI / 2; rim.position.set(-2.55, 0.0, -1.0); g.add(rim);
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.035, 32), BRASS()); tray.position.set(-3.0, 0.03, -0.75); g.add(tray);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.095, 32), new THREE.MeshBasicMaterial({ color: 0x050302 })); hole.rotation.x = -Math.PI / 2; hole.position.set(-3.0, 0.049, -0.75); g.add(hole);
+  // wall sconce: backplate, arm, a small brass shade and a warm glow
+  const sc = new THREE.Group(); sc.position.set(-3.75, 1.5, -2.62);
+  sc.add(box1(0.07, 0.34, 0.03, BRASS(), 0, 0, 0)); sc.add(box1(0.04, 0.04, 0.16, BRASS(), 0, 0.02, 0.09));
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.15, 0.22, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfa24a, metalness: 1, roughness: 0.3, side: THREE.DoubleSide, emissive: 0x3a2208, emissiveIntensity: 0.5 })); shade.position.set(0, 0.04, 0.19); sc.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.2, 0.7), toneMapped: false })); bulb.position.set(0, 0.0, 0.19); sc.add(bulb);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })); halo.scale.setScalar(0.75); halo.position.set(0, 0.0, 0.24); sc.add(halo);
+  g.add(sc);
+  return g;
+}
+const box1 = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
