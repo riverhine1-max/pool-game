@@ -306,10 +306,10 @@ export class World {
     return new Promise((resolve) => {
       const from = { pos: this.camera === this.ortho ? this._viewState('gameplay').pos.clone() : this.persp.position.clone(), target: null, st: this.state.cur };
       const a = this.state.cur, b = this._viewState(name);
-      const d = this.reducedMotion ? 0.001 : duration;
+      const d = Math.max(0.001, duration);
       this.room.dress.visible = true;               // keep the room until the overhead camera has landed
       this._stage(name);
-      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, resolve, la: { ...this.lightNow }, lb: this._lightFor(name) } };
+      this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow }, lb: this._lightFor(name) } };
       this.board.visible = name === 'select' || this.state.cur === a && this.board.visible;
     });
   }
@@ -319,7 +319,7 @@ export class World {
   update(dt) {
     const an = this.state.anim;
     if (!an) return;
-    an.t += dt;
+    an.t = (performance.now() - an.start) / 1000;      // wall clock: a 0.8 s move is 0.8 s at any frame rate
     const k = Math.min(1, an.t / an.d), e = ease(k);
     const { a, b } = an;
     const cur = {

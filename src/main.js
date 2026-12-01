@@ -17,12 +17,14 @@ window.addEventListener('error', (e) => {
   box.textContent = `Game error: ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`;
 });
 
+const settings = new Settings();
 const touchUI = matchMedia('(pointer: coarse)').matches;
 document.body.classList.add(touchUI ? 'touch' : 'rail-ui');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sleep = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 140) : ms));
+const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Animated unless the player chose to follow a system "reduce motion" setting
+const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
+const sleep = (ms) => new Promise((r) => setTimeout(r, reducedNow() ? Math.min(ms, 140) : ms));
 
-const settings = new Settings();
 const audio = new AudioEngine(settings);
 await (document.fonts ? Promise.all([document.fonts.load('700 40px Oswald'), document.fonts.load('500 20px Oswald')]).catch(() => {}) : Promise.resolve());
 
@@ -68,7 +70,15 @@ const on = (id, v) => $(id).classList.toggle('on', v);
 async function blackout(fn) { $('fade').classList.add('on'); await sleep(300); await fn(); await sleep(60); $('fade').classList.remove('on'); }
 const cam = {
   cut(name) { currentView = name; if (world) world.cut(name); },
-  async go(name, duration) { currentView = name; if (world) await world.goTo(name, { duration }); else await sleep(duration * 1000); },
+  async go(name, duration) {
+    currentView = name;
+    if (!world) { await sleep(duration * 1000); return; }
+    if (reducedNow()) {                           // reduced motion: a short dip to black, no sweeping move
+      $('fade').classList.add('on'); await sleep(220); world.cut(name); await sleep(60); $('fade').classList.remove('on'); await sleep(220);
+      return;
+    }
+    await world.goTo(name, { duration });
+  },
 };
 
 // idle render loop (the game loop takes over while a match is running)
@@ -217,7 +227,7 @@ function openSettings(from) {
   settingsFrom = from;
   $('name-1').value = settings.get('name1'); $('name-2').value = settings.get('name2');
   $('ai-difficulty').value = settings.get('difficulty'); $('race-to').value = String(settings.get('raceTo'));
-  $('guide-select').value = settings.get('guide'); $('quality-select').value = String(settings.get('quality')); $('sfx-volume').value = settings.get('sfx'); $('ambience-toggle').checked = settings.get('ambience');
+  $('motion-select').value = settings.get('motion'); $('guide-select').value = settings.get('guide'); $('quality-select').value = String(settings.get('quality')); $('sfx-volume').value = settings.get('sfx'); $('ambience-toggle').checked = settings.get('ambience');
   $('pool-mode-toggle').checked = settings.get('pool'); $('wave-pool-toggle').checked = settings.get('wave');
   $('settings-cues').classList.toggle('hidden', from === 'pause');
   on('settings-screen', true);
@@ -232,6 +242,7 @@ const nameField = (id, key, idx) => $(id).addEventListener('input', (e) => {
 nameField('name-1', 'name1', 0); nameField('name-2', 'name2', 1);
 $('ai-difficulty').addEventListener('change', (e) => { settings.set('difficulty', e.target.value); game.setDifficulty(e.target.value); });
 $('race-to').addEventListener('change', (e) => { settings.set('raceTo', +e.target.value); game.raceTo = settings.get('mode') === 'practice' ? 99 : +e.target.value; });
+$('motion-select').addEventListener('change', (e) => settings.set('motion', e.target.value));
 $('quality-select').addEventListener('change', (e) => {
   settings.set('quality', e.target.value);
   if (!world) return;

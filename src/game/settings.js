@@ -16,6 +16,7 @@ const DEFAULTS = {
   mode: '8ball',
   cue: 'maple',
   quality: 'auto',
+  motion: 'on',          // 'on' = always glide, 'system' = follow the OS reduce-motion setting
 };
 
 export class Settings {
