@@ -203,6 +203,26 @@ export class World {
     this._placeProps();
   }
 
+  /**
+   * Light on the cloth: a warm pool in the middle falling away to soft darkness at the cushions, as if the lamps hung over the middle of the table.
+   * One transparent plane painted from a small gradient, so it costs nothing, and it is part of the table in every view.
+   */
+  _feltLight() {
+    const W = 256, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
+    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const nx = (x / (W - 1) - 0.5) * 2, ny = (y / (H - 1) - 0.5) * 2, d = Math.hypot(nx, ny * 1.05);
+      const dark = 0.28 * sm(0.45, 1.15, d), warm = 0.075 * (1 - sm(0.0, 0.7, d));
+      const i = (y * W + x) * 4, useDark = dark > warm;
+      img.data[i] = useDark ? 0 : 255; img.data[i + 1] = useDark ? 0 : 236; img.data[i + 2] = useDark ? 0 : 190; img.data[i + 3] = Math.round(255 * Math.max(dark, warm) + (Math.random() - 0.5) * 1.5);
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(TABLE.L - 0.1, TABLE.W - 0.1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.0016; m.renderOrder = 1; m.name = 'felt-light';
+    this.scene.add(m);
+  }
+
   _placeProps() {
     const P = VIEWS.props;
     this.menuBalls.one.scale.setScalar(P.menuBallScale); this.menuBalls.nine.scale.setScalar(P.menuBallScale);

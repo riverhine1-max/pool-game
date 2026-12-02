@@ -184,6 +184,17 @@ export function buildTable() {
   const sideMat = new THREE.MeshPhysicalMaterial({ map: woodSide, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25, color: 0x8c6c5c });
   const { map: clothMap, bump } = clothTextures({ repeat: [8, 8] });
   const clothMat = new THREE.MeshStandardMaterial({ map: clothMap, bumpMap: bump, bumpScale: 1.6, roughness: 0.97, metalness: 0, color: 0xffffff });
+  // Light on the cloth, in the shader (so there are no edges to see and no extra draw): a soft warm pool in the middle of the table falling
+  // away to shade toward the cushions, as if the lamps hung over the middle. It follows the cloth's own colour in every arena.
+  clothMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFeltXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFeltXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFeltXZ;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { float fd = length(vec2(vFeltXZ.x / ${(L / 2).toFixed(3)}, vFeltXZ.y / ${(W / 2).toFixed(3)} * 1.08));
+          diffuseColor.rgb *= mix(1.0, 0.70, smoothstep(0.42, 1.12, fd));
+          diffuseColor.rgb += vec3(1.0, 0.93, 0.78) * 0.035 * (1.0 - smoothstep(0.0, 0.75, fd)); }`);
+  };
   const brass = new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
   const leather = new THREE.MeshStandardMaterial({ map: leatherTexture({ repeat: [4, 2] }), roughness: 0.7, side: THREE.BackSide, color: 0x2e2420 });
   const dark = new THREE.MeshBasicMaterial({ color: 0x000000 });     // unlit: a lit black still reads grey under strong lamps
