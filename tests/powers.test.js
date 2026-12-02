@@ -74,7 +74,7 @@ const approach = (pocket, dist, errDeg) => {
   return { x, y, aim: Math.atan2(pocket.y - y, pocket.x - x) + (errDeg * Math.PI) / 180 };
 };
 
-test('Pocket Pull bends a near ball toward the pocket within its cap, never speeds it up, skips the cue ball and excluded balls', () => {
+test('Pocket Pull draws legal balls in, steers moving ones within its cap, skips the cue ball and excluded balls', () => {
   const pocket = TABLE.pockets[5];                                 // the top-right corner
   const stats = powerStats('pull', 1);
   const s0 = approach(pocket, 0.5, 6);
@@ -83,26 +83,34 @@ test('Pocket Pull bends a near ball toward the pocket within its cap, never spee
   e.byId[8].vx = e.byId[5].vx; e.byId[8].vy = e.byId[5].vy;
   const field = pullField({ pocket, ...stats, eligible: (id) => id !== 8 });
   e.powerField = field;
-  const sp0 = Math.hypot(e.byId[5].vx, e.byId[5].vy);
-  let maxSpeedGain = 0;
-  for (let i = 0; i < 300 && !e.byId[5].pocketed; i++) { e.step(1 / 120); const b = e.byId[5]; maxSpeedGain = Math.max(maxSpeedGain, Math.hypot(b.vx, b.vy) - sp0); }
-  assert.ok(field.used.get(5) > 0, 'the pull acted on ball 5');
-  assert.ok(field.used.get(5) <= (stats.bendDeg * Math.PI) / 180 + 1e-9, 'bend stays within the tier cap');
-  assert.ok(maxSpeedGain < 1e-6, 'never adds speed');
-  assert.ok(!field.used.has(0) && !field.used.has(8), 'cue ball and excluded balls are untouched');
+  for (let i = 0; i < 300 && !e.byId[5].pocketed; i++) e.step(1 / 120);
+  assert.ok(field.used.get(5) > 0, 'the pull steered ball 5');
+  assert.ok(field.used.get(5) <= (stats.bendDeg * Math.PI) / 180 + 1e-9, 'steering stays within the tier cap');
+  assert.ok(field.pulled.has(5) && !field.pulled.has(0) && !field.pulled.has(8), 'cue ball and excluded balls are untouched');
 });
 
-test('Pocket Pull helps a marginal ball but cannot carry a ball that is nowhere near', () => {
+test('Pocket Pull actually pulls: a stationary legal ball inside the reach is drawn into the pocket, one outside it stays put', () => {
+  const pocket = TABLE.pockets[5], stats = powerStats('pull', 1);
+  const dirx = pocket.x > TABLE.L / 2 ? -1 : 1, diry = pocket.y > TABLE.W / 2 ? -1 : 1, n = Math.SQRT1_2;
+  const near = [pocket.x + dirx * n * 0.3, pocket.y + diry * n * 0.3], far = [pocket.x + dirx * n * (stats.radius + 0.3), pocket.y + diry * n * (stats.radius + 0.3)];
+  const e = mk([[0, 0.3, 0.3], [5, ...near], [6, ...far]]);
+  e.powerField = pullField({ pocket, ...stats, eligible: () => true });
+  for (let i = 0; i < 480 && !e.byId[5].pocketed; i++) e.step(1 / 120);
+  assert.ok(e.byId[5].pocketed, 'the near ball was pulled in and dropped');
+  assert.ok(Math.hypot(e.byId[6].x - far[0], e.byId[6].y - far[1]) < 1e-9, 'the far ball never moved');
+});
+
+test('Pocket Pull helps a marginal ball but cannot carry a ball that is beyond its reach', () => {
   const pocket = TABLE.pockets[5], stats = powerStats('pull', 3);
-  const trial = (err, pull) => {
-    const s0 = approach(pocket, 0.5, err);
+  const trial = (err, pull, dist = 0.5) => {
+    const s0 = approach(pocket, dist, err);
     const e = mk([[0, 0.3, 0.3], [5, s0.x, s0.y]]); e.byId[5].vx = Math.cos(s0.aim) * 1.8; e.byId[5].vy = Math.sin(s0.aim) * 1.8;
     if (pull) e.powerField = pullField({ pocket, ...stats, eligible: () => true });
     run(e, 5); return e.byId[5].pocketed;
   };
   let helped = 0, hurt = 0, hopeless = 0;
   for (let err = -30; err <= 30; err += 1) { const a = trial(err, false), b = trial(err, true); if (!a && b) helped++; if (a && !b) hurt++; }
-  for (const err of [-60, 60, 75]) if (trial(err, true)) hopeless++;
+  for (const err of [-170, 180, 170]) if (trial(err, true, stats.radius + 0.6) && !trial(err, false, stats.radius + 0.6)) hopeless++;       // beyond the pull's reach: nothing carries it in
   assert.ok(helped >= 1, 'at least one marginal miss became a pot');
   assert.equal(hopeless, 0);
   assert.ok(hurt <= 1, 'it should not cost good pots');

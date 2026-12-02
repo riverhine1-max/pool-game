@@ -32,36 +32,42 @@ export function explosionHook({ radius, peak, isLegal }) {
 }
 
 /**
- * Pocket Pull: a legal object ball that is moving near the chosen pocket bends toward the opening.
- * The bend is capped (it rotates the velocity, never adds speed) and the ball still has to cross the normal pocket edge.
- * `eligible(id)` excludes the cue ball and the game-winning ball.
+ * Pocket Pull: legal balls inside the pull radius are drawn toward the chosen pocket, stronger the closer they are
+ * (stationary ones start to creep in, moving ones are dragged), and a moving ball heading roughly at the pocket is also
+ * steered toward the opening (the steering is capped per ball). The cue ball and `eligible(id) === false` balls
+ * (the game-winning ball) are never touched. The ball still has to cross the normal pocket edge to drop.
+ * `f.pulled` is the set of balls the pull has acted on, for the visuals.
  */
-export function pullField({ pocket, radius, bendDeg, eligible }) {
+export function pullField({ pocket, radius, bendDeg, pull = 2.6, eligible }) {
   const max = (bendDeg * Math.PI) / 180;
   const used = new Map();                        // ball id -> angle already bent
-  const f = (b, dt) => {
-    if (b.pocketed || b.id === 0 || !eligible(b.id)) return null;
+  const bend = (b, dt, dx, dy, d) => {
     const sp = Math.hypot(b.vx, b.vy);
     if (sp < 0.18) return null;
-    const dx = pocket.x - b.x, dy = pocket.y - b.y, d = Math.hypot(dx, dy);
-    if (d > radius || d < pocket.r * 0.9) return null;
-    // is it heading roughly at the pocket?
     const cosA = (b.vx * dx + b.vy * dy) / (sp * d);
-    if (cosA < Math.cos((65 * Math.PI) / 180)) return null;
+    if (cosA < Math.cos((70 * Math.PI) / 180)) return null;
     const cross = b.vx * dy - b.vy * dx;           // >0: the pocket is to the left of the velocity
     const miss = Math.abs(cross) / sp;             // how far the pocket's centre is from the ball's line
     if (miss < 0.012) return null;                 // already on line: leave it alone
     const side = cross > 0 ? 1 : -1;
     const done = used.get(b.id) || 0;
     if (done >= max) return null;
-    const rate = ((1 - d / radius) * 2.4 + 0.5) * Math.min(1, miss / 0.05);     // rad/s: stronger the closer it gets and the further off line
+    const rate = ((1 - d / radius) * 3 + 0.8) * Math.min(1, miss / 0.05);     // rad/s: stronger the closer it gets and the further off line
     const dth = Math.min(max - done, rate * dt) * side;
     used.set(b.id, done + Math.abs(dth));
     const c = Math.cos(dth), s = Math.sin(dth);
-    const nx = b.vx * c - b.vy * s, ny = b.vx * s + b.vy * c;
-    f.active = true; f.lastBall = b.id;
-    return [(nx - b.vx) / dt, (ny - b.vy) / dt];
+    return [((b.vx * c - b.vy * s) - b.vx) / dt, ((b.vx * s + b.vy * c) - b.vy) / dt];
   };
-  f.active = false; f.lastBall = null; f.used = used;
+  const f = (b, dt) => {
+    if (b.pocketed || b.id === 0 || !eligible(b.id)) return null;
+    const dx = pocket.x - b.x, dy = pocket.y - b.y, d = Math.hypot(dx, dy);
+    if (d > radius || d < pocket.r * 0.6) return null;
+    const k = pull * Math.pow(1 - d / radius, 0.7);          // m/s^2 toward the pocket
+    let ax = (dx / d) * k, ay = (dy / d) * k;
+    const bd = bend(b, dt, dx, dy, d); if (bd) { ax += bd[0]; ay += bd[1]; }
+    f.active = true; f.lastBall = b.id; f.pulled.add(b.id);
+    return [ax, ay];
+  };
+  f.active = false; f.lastBall = null; f.used = used; f.pulled = new Set();
   return f;
 }

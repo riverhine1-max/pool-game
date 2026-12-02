@@ -293,7 +293,12 @@ export class Scene {
       // Pocket Pull: tight purple orbital rings at the pocket and a short curved trail behind the bent ball
       const cx = v.X(Math.min(TABLE.L, Math.max(0, e.x))), cy = v.Y(Math.min(TABLE.W, Math.max(0, e.y))), fade = k < 0.1 ? k * 10 : Math.max(0, 1 - (k - 0.55) / 0.45);
       g.save(); g.globalCompositeOperation = 'lighter';
-      pocketSwirl(g, cx, cy, 0.062 * v.s, t * 1 + e.t0, fade);
+      pocketSwirl(g, cx, cy, 0.17 * v.s, t * 1 + e.t0, fade);
+      if (e.live) for (const b of e.live()) {                                   // every ball being drawn in gets a purple streak toward the pocket
+        const bx = v.X(b.x), by = v.Y(b.y), dxp = cx - bx, dyp = cy - by, dl = Math.hypot(dxp, dyp) || 1, len = Math.min(dl, R * v.s * 3.2);
+        const gr = g.createLinearGradient(bx, by, bx + dxp / dl * len, by + dyp / dl * len); gr.addColorStop(0, `rgba(215,150,255,${0.95 * fade})`); gr.addColorStop(1, 'rgba(180,90,255,0)');
+        g.strokeStyle = gr; g.lineWidth = R * v.s * 0.9; g.lineCap = 'round'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + dxp / dl * len, by + dyp / dl * len); g.stroke();
+      }
       g.setLineDash([]);
       if (e.pts && e.pts.length > 1) { g.lineCap = 'round'; for (let i = 1; i < e.pts.length; i++) { const a = e.pts[i - 1], b = e.pts[i], q = i / e.pts.length; g.strokeStyle = `rgba(190,120,255,${0.65 * q * fade})`; g.lineWidth = (1 + 4 * q) * v.dpr; g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(b.x), v.Y(b.y)); g.stroke(); } }
       g.restore();

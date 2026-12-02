@@ -687,7 +687,11 @@ export class Game {
           const on = sel && ps.target === p.index, px = v.X(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x))), py = v.Y(Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)));
           g.strokeStyle = on ? 'rgba(210,130,255,.95)' : 'rgba(190,110,255,.22)'; g.setLineDash([]);
           g.beginPath(); g.arc(px, py, 0.075 * v.s * (on ? 1.12 : 1), 0, Math.PI * 2); g.stroke();
-          if (on) pocketSwirl(g, px, py, 0.08 * v.s, t, 0.9 + 0.1 * pulse);
+          if (on) {
+            const st = powerStats('pull', ps.get('pull') ? ps.get('pull').tier : 1);
+            g.save(); g.strokeStyle = `rgba(200,130,255,${0.35 + 0.15 * pulse})`; g.lineWidth = 1.5 * v.dpr; g.setLineDash([10 * v.dpr, 8 * v.dpr]); g.beginPath(); g.arc(px, py, st.radius * v.s, 0, Math.PI * 2); g.stroke(); g.restore();      // how far the pull reaches
+            pocketSwirl(g, px, py, 0.16 * v.s, t, 1);
+          }
         }
         const c = eng.cue, cx = v.X(c.x), cy = v.Y(c.y), rr = R * v.s;               // a thin purple band orbits the cue ball
         g.lineWidth = 1.6 * v.dpr;
@@ -721,7 +725,7 @@ export class Game {
     const legal = (id) => sh.brk || sh.targets.includes(id);
     if (u.id === 'explosion') { sh.hook = explosionHook({ radius: st.radius, peak: st.peak, isLegal: legal }); eng.hooks = { contact: sh.hook }; }
     else if (u.id === 'ghost') eng.ghost = { id: u.target, state: 'armed' };
-    else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
+    else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, pull: st.pull, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
   }
 
   /** Visuals and sounds for a power as it fires during the shot. */
@@ -737,7 +741,7 @@ export class Game {
     }
     if (u.id === 'pull' && sh.field && sh.field.active) {
       const pk = TABLE.pockets[u.target];
-      if (!sh.pullFx) { sh.pullFx = { kind: 'pull', x: pk.x, y: pk.y, t0: this.time, dur: 4.5, pts: [] }; this.effects.push(sh.pullFx); this.audio.play('pull'); }
+      if (!sh.pullFx) { sh.pullFx = { kind: 'pull', x: pk.x, y: pk.y, t0: this.time, dur: 4.5, pts: [], live: () => [...sh.field.pulled].map((id) => this.engine.byId[id]).filter((b) => b && !b.pocketed) }; this.effects.push(sh.pullFx); this.audio.play('pull'); }
       const b = this.engine.byId[sh.field.lastBall];
       if (b && !b.pocketed && sh.pullFx.pts.length < 140) sh.pullFx.pts.push({ x: b.x, y: b.y });
     }

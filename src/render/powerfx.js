@@ -47,20 +47,26 @@ export function ghostCopies(g, cx, cy, r, dx, dy, alpha = 1) {
   g.restore();
 }
 
-/** A purple crescent swirling into a pocket (Pocket Pull). `a0` rotates it. */
+/** A bright purple vortex swirling into a pocket (Pocket Pull): a glowing disc, three spiral arms and a white-hot core. `rad` is its outer radius. */
 export function pocketSwirl(g, px, py, rad, t, alpha = 1) {
   g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-  const glow = g.createRadialGradient(px, py, 0, px, py, rad * 1.5); glow.addColorStop(0, `rgba(210,130,255,${0.7 * alpha})`); glow.addColorStop(1, 'rgba(200,120,255,0)');
-  g.fillStyle = glow; g.beginPath(); g.arc(px, py, rad * 1.5, 0, Math.PI * 2); g.fill();
-  const a0 = t * 2.4;
-  for (let k = 0; k < 2; k++) {                                              // two arms, each fading toward its tail
-    const base = a0 + k * Math.PI;
-    for (let i = 0; i < 14; i++) {
-      const q = i / 14, a = base + q * 2.1, rr = rad * (0.95 - 0.5 * q);
-      g.strokeStyle = `rgba(${215 - 30 * q | 0},${140 + 20 * q | 0},255,${Math.min(1, (1 - q * 0.8) * 1.2) * alpha})`; g.lineWidth = Math.max(1.6, rad * 0.3 * (1 - q * 0.65));
-      g.beginPath(); g.arc(px, py, rr, a, a + 0.22); g.stroke();
+  const glow = g.createRadialGradient(px, py, 0, px, py, rad * 1.35);
+  glow.addColorStop(0, `rgba(235,170,255,${0.85 * alpha})`); glow.addColorStop(0.45, `rgba(170,90,255,${0.5 * alpha})`); glow.addColorStop(1, 'rgba(140,60,255,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(px, py, rad * 1.35, 0, Math.PI * 2); g.fill();
+  const a0 = t * 3.2;
+  for (let k = 0; k < 3; k++) {                                              // spiral arms that wind inward, each fading toward its tail
+    const base = a0 + (k * Math.PI * 2) / 3;
+    for (let i = 0; i < 22; i++) {
+      const q = i / 22, a = base + q * 2.9, rr = rad * (1 - 0.82 * q);
+      g.strokeStyle = `rgba(${225 - 40 * q | 0},${150 + 30 * q | 0},255,${Math.min(1, (1 - q * 0.75) * 1.25) * alpha})`;
+      g.lineWidth = Math.max(2, rad * 0.2 * (1 - q * 0.6));
+      g.shadowColor = '#c27dff'; g.shadowBlur = rad * 0.3;
+      g.beginPath(); g.arc(px, py, rr, a, a + 0.2); g.stroke();
     }
   }
+  g.shadowBlur = 0;
+  const core = g.createRadialGradient(px, py, 0, px, py, rad * 0.35); core.addColorStop(0, `rgba(255,240,255,${0.9 * alpha})`); core.addColorStop(1, 'rgba(210,140,255,0)');
+  g.fillStyle = core; g.beginPath(); g.arc(px, py, rad * 0.35, 0, Math.PI * 2); g.fill();
   g.restore();
 }
 

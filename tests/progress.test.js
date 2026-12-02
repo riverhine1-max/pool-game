@@ -28,7 +28,7 @@ test('power tiers come from the level and their numbers stay capped', () => {
   const e = [1, 2, 3].map((t) => powerStats('explosion', t));
   assert.ok(e[0].peak < e[1].peak && e[1].peak < e[2].peak && e[2].peak <= 1.6);
   const p = [1, 2, 3].map((t) => powerStats('pull', t));
-  assert.ok(p[2].bendDeg <= 10);
+  assert.ok(p[2].bendDeg <= 22 && p[2].pull <= 4.0);
   assert.ok(powerStats('second', 3).charge <= 1.3);
 });
 
