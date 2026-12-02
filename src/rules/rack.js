@@ -68,7 +68,7 @@ export function rackPositions(table = TABLE, rng = Math.random) {
   let idx = 0;
   for (let row = 0; row < 5; row++) {
     for (let k = 0; k <= row; k++) {
-      const jitter = 1.5e-5;
+      const jitter = 4e-4;      // a real rack is never perfectly tight: sub-millimetre gaps are why no two breaks scatter alike
       out.push({
         id: slots[idx++],
         x: table.footSpot.x + row * dx + (rng() - 0.5) * jitter,
@@ -105,8 +105,8 @@ export function rackPositions9(table = TABLE, rng = Math.random) {
     for (let k = 0; k < n; k++) {
       out.push({
         id: slots[idx++],
-        x: table.footSpot.x + row * dx + (rng() - 0.5) * 1.5e-5,
-        y: table.footSpot.y + (k - (n - 1) / 2) * (2 * R + 2e-5) + (rng() - 0.5) * 1.5e-5,
+        x: table.footSpot.x + row * dx + (rng() - 0.5) * 4e-4,
+        y: table.footSpot.y + (k - (n - 1) / 2) * (2 * R + 2e-5) + (rng() - 0.5) * 4e-4,
       });
     }
   }

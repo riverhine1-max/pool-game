@@ -107,9 +107,13 @@ export class Balls3D {
       // The ball keeps the velocity it had at the lip, is pulled toward the middle of the cup, and
       // drops under gravity once it is over the hole: it rolls in and falls, it is not dragged.
       let vx = a.vx || 0, vy = a.vy || 0;
-      const sp = Math.hypot(vx, vy);
+      let sp = Math.hypot(vx, vy);
       const tx = pk.x - a.x, ty = pk.y - a.y, td = Math.hypot(tx, ty) || 1;
       if (sp < 0.7) { const k = sp > 1e-3 ? 0.7 / sp : 0; vx = sp > 1e-3 ? vx * k : (tx / td) * 0.7; vy = sp > 1e-3 ? vy * k : (ty / td) * 0.7; }
+      // a ball that is pocketed hard hits the back of the cup and stays in it: its speed is capped, and it can never end up farther from the
+      // pocket's centre than where it dropped in (before this, a 9 m/s ball slid right across the table's edge)
+      sp = Math.hypot(vx, vy); if (sp > 1.5) { vx *= 1.5 / sp; vy *= 1.5 / sp; }
+      const d0 = Math.hypot(a.x - pk.x, a.y - pk.y);
       let x = a.x, y = a.y;
       const h = 1 / 120;
       for (let u = 0; u < t; u += h) {
@@ -117,9 +121,11 @@ export class Balls3D {
         const dx = pk.x - x, dy = pk.y - y, d = Math.hypot(dx, dy) || 1;
         const pull = 14;                                    // the cup funnels the ball in
         vx += (dx / d) * pull * dt; vy += (dy / d) * pull * dt;
-        const damp = Math.exp(-3 * dt); vx *= damp; vy *= damp;
+        const damp = Math.exp((d < 0.045 ? -9 : -4) * dt); vx *= damp; vy *= damp;
         if (d < 0.01) { vx *= 0.2; vy *= 0.2; }             // hits the back of the cup and stops
         x += vx * dt; y += vy * dt;
+        const dd = Math.hypot(x - pk.x, y - pk.y);
+        if (dd > d0 + 0.004) { const f = (d0 + 0.004) / dd; x = pk.x + (x - pk.x) * f; y = pk.y + (y - pk.y) * f; vx *= 0.3; vy *= 0.3; }
       }
       const fall = Math.max(0, t - 0.03);
       const z = R - 0.5 * 9.81 * fall * fall;
