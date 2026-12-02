@@ -9,7 +9,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TABLE } from '../physics/table.js';
 import { R } from '../physics/constants.js';
-import { buildTable } from './table3d.js';
+import { buildTable, planToThree } from './table3d.js';
 import { buildRoom, buildSignBoard, buildLamp, buildPickerProps } from './room.js';
 import { buildVenue, applyTableTheme } from './venues.js';
 import { arenaById, ARENAS } from './arenas.js';
@@ -170,6 +170,8 @@ export class World {
     const hemi = new THREE.HemisphereLight(0x6a7a84, 0x1c0f08, 0.14);
     this.scene.add(fill, hemi);
     this.lights = { key, fill, hemi };
+    // one coloured point light that powers flash (an explosion lights the whole table orange); it always exists, at zero, so no shader ever recompiles when it fires
+    this.fxLight = new THREE.PointLight(0xffa040, 0, 2.6, 1.4); this.fxLight.position.set(0, 0.35, 0); this.scene.add(this.fxLight); this._pulse = null;
     this.lightPresets = {
       room: { key: 4, fill: 0.5, hemi: 0.12, env: 0.2, color: 0xfff1e6 },
       gameplay: { key: 5, fill: 2.8, hemi: 0.22, env: 0.35, color: 0xfff6ec },
@@ -402,7 +404,20 @@ export class World {
 
   _snapshot(st) { return { pos: st.pos.clone(), target: st.target.clone(), fov: st.fov, up: st.up.clone(), focus: st.focus, aperture: st.aperture, maxblur: st.maxblur, dof: st.dof, ortho: st.ortho }; }
 
+  /** Flash the table with a coloured light at plan position (x, y): peak intensity, decaying over `dur` seconds. */
+  pulseLight(x, y, color = 0xffa040, peak = 9, dur = 0.7) {
+    this.fxLight.color.setHex(color); this.fxLight.position.copy(planToThree(x, y, 0.32));
+    this._pulse = { t0: performance.now(), dur: dur * 1000, peak };
+  }
+  _tickPulse() {
+    const p = this._pulse; if (!p) return;
+    const k = (performance.now() - p.t0) / p.dur;
+    if (k >= 1) { this.fxLight.intensity = 0; this._pulse = null; return; }
+    this.fxLight.intensity = p.peak * (1 - k) * (1 - k);
+  }
+
   update(dt) {
+    this._tickPulse();
     const an = this.state.anim;
     if (!an) return;
     an.t = (performance.now() - an.start) / 1000;      // wall clock: a 0.8 s move is 0.8 s at any frame rate

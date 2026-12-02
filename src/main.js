@@ -150,7 +150,8 @@ const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.t
 /** The powers for each player of a match about to start. Loadouts are read here, so they are locked for the match. */
 function matchPowers({ practice, two, difficulty }) {
   const mine = myPowers();
-  return practice ? [mine, []] : two ? [mine, mine.map((p) => ({ ...p }))] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
+  // Two Players is a plain game of pool: neither player has any powers (Practice and Play keep theirs)
+  return practice ? [mine, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
 }
 
 // ------------------------------------------------------------------ main menu: dust under the lamp, gliding underline

@@ -14,6 +14,7 @@ import { computeGuide } from '../render/guide.js';
 import { AIClient } from '../ai/aiClient.js';
 import { explosionHook, pullField } from '../physics/powers.js';
 import { flameStar, ghostCopies, pocketSwirl } from '../render/powerfx.js';
+import { COLORS } from '../render/fx.js';
 import { PowerSet } from './powers.js';
 import { Ledger } from '../progress/ledger.js';
 import { analyseShot, legalPots } from '../progress/shots.js';
@@ -76,7 +77,7 @@ export class Game {
     if (this.practice) for (const ps of this.powers) { ps.free = true; ps.gain(100); }
     this.xpMatch = !!xp && !this.twoPlayer && mode !== 'practice';
     this.ledger = new Ledger(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null;
-    this.effects = []; this.flashT0 = null; if (this.audio) { this.audio.quiet = false; this.audio.suppressBallUntil = 0; }       // a restart or rematch clears every pending effect
+    this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear(); if (this.audio) { this.audio.quiet = false; this.audio.suppressBallUntil = 0; }       // a restart or rematch clears every pending effect
     this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
@@ -411,7 +412,7 @@ export class Game {
     if (human && ps.armed && ps.needsTarget() && ps.target == null) this.hud.toast(POWERS[ps.armed].name.toUpperCase(), 'warn', 'NO BALL IN YOUR LINE: POWER KEPT');
     const used = ps.commit();
     this._shot = {
-      player: this.owner, used, idx: this.ledger.beginShot(), snap,
+      player: this.owner, used, idx: this.ledger.beginShot(), snap, paths: Object.fromEntries(this.engine.balls.filter((x) => !x.pocketed).map((x) => [x.id, [{ x: x.x, y: x.y }]])),
       targets: this.rules.targets(this.owner).slice(), openTable: this.rules.phase === 'open' || this.rules.phase === 'break', brk: this.rules.phase === 'break',
     };
     this.rewind = null; this.rewindHold = false; this.hud.rewind(this);
@@ -548,14 +549,17 @@ export class Game {
       else this.audio.play('ball', { speed: ev.speed });
       if (ev.speed > 1.2) this.effects.push({ kind: 'spark', x: ev.x, y: ev.y, t0: this.time, dur: 0.14, strength: Math.min(1.4, ev.speed / 5) });
     } else if (ev.type === 'ghost') {
-      this.effects.push({ kind: 'ghostpass', x: ev.x, y: ev.y, t0: this.time, dur: 0.55 }); this.audio.play('whoosh');
-      if (this._shot) { this._shot.after = { kind: 'afterimage', pts: [], t0: this.time, dur: 1.6 }; this.effects.push(this._shot.after); }
+      const c = this.engine.cue, sp = c ? Math.hypot(c.vx, c.vy) || 1 : 1, fx = this.scene.fx;
+      if (fx && c) { fx.ghostPass(ev.x, ev.y, c.vx / sp, c.vy / sp, false); if (this.scene.light) this.scene.light(ev.x, ev.y, 0x9a5cff, 3, 0.6); if (this.scene.shake) this.scene.shake(3, 0.25); }
+      this.audio.play('whoosh');
+      if (this._shot) this._shot.after = { t0: this.time };
     } else if (ev.type === 'rail') this.audio.play('rail', { speed: ev.speed });
     else if (ev.type === 'jaw') this.audio.play('jaw', { speed: ev.speed });
     else if (ev.type === 'pocket') {
       const b = this.engine.byId[ev.ball];
       this.audio.play('pocket', { speed: ev.speed });
       if (this.water && this.poolMode) { const pk = TABLE.pockets[ev.pocket]; this.water.splash(Math.min(TABLE.L, Math.max(0, pk.x)), Math.min(TABLE.W, Math.max(0, pk.y)), 0.012, 0.09); this.audio.play('splash', { amp: 1 }); }
+      { const sh = this._shot, u = sh && sh.used; if (u && u.id === 'pull' && sh.field && sh.field.pulled.has(ev.ball) && ev.pocket === u.target && this.scene.fx) { const pp = this._pocketPos(ev.pocket); this.scene.fx.implosion(pp.x, pp.y); if (this.scene.shake) this.scene.shake(7, 0.4); if (this.scene.light) this.scene.light(pp.x, pp.y, 0xb45cff, 5, 0.8); } }
       this.pocketAnims.push({ ball: { ...b }, x: ev.x, y: ev.y, pocket: ev.pocket, vx: ev.vx || 0, vy: ev.vy || 0, t0: this.time, dur: 0.5 });
     }
   }
@@ -640,10 +644,12 @@ export class Game {
 
   /** A dashed arrow on the cloth (screen space), used by Ghost Shot. */
   _dashArrow(g, v, x0, y0, dx, dy, len, col) {
-    const sx0 = v.X(x0), sy0 = v.Y(y0), sx1 = v.X(x0 + dx * len), sy1 = v.Y(y0 + dy * len);
-    const ang = Math.atan2(sy1 - sy0, sx1 - sx0), ah = 9 * v.dpr;
-    g.save(); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.8 * v.dpr; g.lineCap = 'round'; g.setLineDash([9 * v.dpr, 7 * v.dpr]);
+    const sx0 = v.X(x0), sy0 = v.Y(y0), sx1 = v.X(x0 + dx * len), sy1 = v.Y(y0 + dy * len), t = this.time;
+    const ang = Math.atan2(sy1 - sy0, sx1 - sx0), ah = 11 * v.dpr;
+    g.save(); g.strokeStyle = 'rgba(150,90,255,.28)'; g.lineWidth = 7 * v.dpr; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx1, sy1); g.stroke();       // a soft glow under the line
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.4 * v.dpr; g.setLineDash([10 * v.dpr, 7 * v.dpr]); g.lineDashOffset = -t * 36 * v.dpr;        // dashes that flow toward the arrow
     g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx1 - Math.cos(ang) * ah * 0.6, sy1 - Math.sin(ang) * ah * 0.6); g.stroke(); g.setLineDash([]);
+    { const k = (t * 0.9) % 1, px = sx0 + (sx1 - sx0) * k, py = sy0 + (sy1 - sy0) * k; g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(235,205,255,.95)'; g.beginPath(); g.arc(px, py, 4 * v.dpr, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(170,100,255,.35)'; g.beginPath(); g.arc(px, py, 11 * v.dpr, 0, Math.PI * 2); g.fill(); g.restore(); }       // a light running along it
     g.beginPath(); g.moveTo(sx1, sy1); g.lineTo(sx1 - Math.cos(ang - 0.45) * ah, sy1 - Math.sin(ang - 0.45) * ah); g.lineTo(sx1 - Math.cos(ang + 0.45) * ah, sy1 - Math.sin(ang + 0.45) * ah); g.closePath(); g.fill();
     g.restore();
   }
@@ -668,19 +674,24 @@ export class Game {
     if (this.phase !== 'aim' || !this.humanTurn()) return null;
     const ps = this.powers[this.owner - 1];
     if (!ps.armed) return null;
-    return (g, v) => {
+    return (g, v, fx, dt) => {
       const pulse = 0.5 + 0.5 * Math.sin(t * 5);
       g.save(); g.lineWidth = 2 * v.dpr;
       if (ps.armed === 'ghost') {
         const c = eng.cue, dx = Math.cos(this.aim), dy = Math.sin(this.aim), tg = ps.target;
         if (tg != null && eng.byId[tg] && !eng.byId[tg].pocketed) {
           const b = eng.byId[tg];                                                   // the ball the cue ball will pass through: a violet ring
-          g.strokeStyle = `rgba(196,150,255,${0.8 + 0.2 * pulse})`; g.setLineDash([]); g.beginPath(); g.arc(v.X(b.x), v.Y(b.y), R * v.s * 1.45, 0, Math.PI * 2); g.stroke();
+          const bx = v.X(b.x), by = v.Y(b.y), br = R * v.s * 1.5;                       // the ball the cue ball will pass through: a glowing ring with turning rune dashes
+          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(150,90,255,.3)'; g.lineWidth = 6 * v.dpr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = `rgba(215,170,255,${0.85 + 0.15 * pulse})`; g.lineWidth = 2.2 * v.dpr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke();
+          g.setLineDash([5 * v.dpr, 9 * v.dpr]); g.lineDashOffset = t * 30 * v.dpr; g.beginPath(); g.arc(bx, by, br * 1.35, 0, Math.PI * 2); g.stroke(); g.restore();
+          if (fx) fx.ghostAura(b.x, b.y, dt * 0.4, t);
           const nxt = this._rayAhead(c.x, c.y, dx, dy, [tg]);                       // the dashed line runs through it to whatever is behind
           this._dashArrow(g, v, c.x + dx * R * 1.6, c.y + dy * R * 1.6, dx, dy, Math.max(0.05, (nxt ? nxt.t : this._railDist(c.x, c.y, dx, dy)) - R * 1.6), 'rgba(196,160,255,.92)');
         }
         { const ux = v.X(c.x + dx * 0.1) - v.X(c.x), uy = v.Y(c.y + dy * 0.1) - v.Y(c.y), ul = Math.hypot(ux, uy) || 1;       // violet copies trail behind the cue ball, as in the icon
           ghostCopies(g, v.X(c.x), v.Y(c.y), R * v.s, ux / ul, uy / ul, 0.8 + 0.2 * pulse); }
+        if (fx) fx.ghostAura(c.x, c.y, dt, t);
       } else if (ps.armed === 'pull') {
         const sel = ps.target != null && TABLE.pockets[ps.target];
         for (const p of TABLE.pockets) {                                              // the chosen pocket is lit, the others are faint
@@ -688,6 +699,7 @@ export class Game {
           g.strokeStyle = on ? 'rgba(210,130,255,.95)' : 'rgba(190,110,255,.22)'; g.setLineDash([]);
           g.beginPath(); g.arc(px, py, 0.075 * v.s * (on ? 1.12 : 1), 0, Math.PI * 2); g.stroke();
           if (on) {
+            if (fx) fx.vortex(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x)), Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)), 0.42, dt, 34);
             const st = powerStats('pull', ps.get('pull') ? ps.get('pull').tier : 1);
             g.save(); g.strokeStyle = `rgba(200,130,255,${0.35 + 0.15 * pulse})`; g.lineWidth = 1.5 * v.dpr; g.setLineDash([10 * v.dpr, 8 * v.dpr]); g.beginPath(); g.arc(px, py, st.radius * v.s, 0, Math.PI * 2); g.stroke(); g.restore();      // how far the pull reaches
             pocketSwirl(g, px, py, 0.16 * v.s, t, 1);
@@ -697,7 +709,8 @@ export class Game {
         g.lineWidth = 1.6 * v.dpr;
         for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(190,120,255,${0.8 - i * 0.3})`; g.beginPath(); g.ellipse(cx, cy, rr * (1.55 + i * 0.25), rr * (0.7 + i * 0.1), t * (1.8 + i) + i, 0, Math.PI * 2); g.stroke(); }
       } else if (ps.armed === 'explosion') {
-        const c = eng.cue; flameStar(g, v.X(c.x), v.Y(c.y), R * v.s, t, 0.5 + 0.2 * pulse);
+        const c = eng.cue; flameStar(g, v.X(c.x), v.Y(c.y), R * v.s, t, 0.55 + 0.25 * pulse);
+        if (fx) fx.emberAura(c.x, c.y, dt);
       }
       g.restore();
     };
@@ -728,22 +741,58 @@ export class Game {
     else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, pull: st.pull, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
   }
 
-  /** Visuals and sounds for a power as it fires during the shot. */
+  _pocketPos(i) { const p = TABLE.pockets[i]; return { x: Math.min(TABLE.L - 0.02, Math.max(0.02, p.x)), y: Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)) }; }
+
+  /** Remember each ball's route during the shot, so Second Chance can wind the real paths back. */
+  _recordPaths() {
+    const sh = this._shot; if (!sh || !sh.paths) return;
+    for (const b of this.engine.balls) {
+      if (b.pocketed) continue;
+      const arr = sh.paths[b.id] || (sh.paths[b.id] = []), last = arr[arr.length - 1];
+      if (!last || Math.hypot(b.x - last.x, b.y - last.y) > 0.02) { if (arr.length < 160) arr.push({ x: b.x, y: b.y }); }
+    }
+  }
+
+  /** The show for a power as it fires during the shot: particles, light, shake and sound, all driven by what the physics actually does. */
   _powerFx() {
-    const sh = this._shot; if (!sh || !sh.used) return;
-    const u = sh.used, cue = this.engine.cue;
-    if (sh.ember && !sh.hook.fired && cue && !cue.pocketed && sh.ember.pts.length < 90) sh.ember.pts.push({ x: cue.x, y: cue.y, t: this.time });
-    if (sh.after && this.engine.ghost && this.engine.ghost.state === 'passing' && cue && sh.after.pts.length < 60) sh.after.pts.push({ x: cue.x, y: cue.y, t: this.time });
-    if (u.id === 'explosion' && sh.hook && sh.hook.fired && !sh.fxDone) {
-      sh.fxDone = true; const f = sh.hook.fired;
-      if (f.skipped) this.hud.toast('EXPLOSION', 'warn', 'FIRST CONTACT WAS NOT LEGAL — NO BLAST');
-      else { this.effects.push({ kind: 'blast', x: f.x, y: f.y, radius: powerStats('explosion', u.tier).radius + 2 * R, t0: this.time, dur: 0.6 }); this.audio.play('boom'); }
+    const sh = this._shot; if (!sh) return;
+    this._recordPaths();
+    if (!sh.used) return;
+    const u = sh.used, cue = this.engine.cue, fx = this.scene.fx, dt = this._dt || 1 / 60;
+    if (!fx) return;
+    if (u.id === 'explosion') {
+      if (!sh.hook.fired && cue && !cue.pocketed) fx.emberTrail(cue.x, cue.y, cue.vx, cue.vy, dt);               // a comet of fire until it touches something
+      if (sh.hook && sh.hook.fired && !sh.fxDone) {
+        sh.fxDone = true; const f = sh.hook.fired;
+        if (f.skipped) this.hud.toast('EXPLOSION', 'warn', 'FIRST CONTACT WAS NOT LEGAL — NO BLAST');
+        else {
+          const st = powerStats('explosion', u.tier), rad = st.radius + 2 * R;
+          this.effects.push({ kind: 'blast', x: f.x, y: f.y, t0: this.time, dur: 0.6 });
+          fx.explosion(f.x, f.y, rad, 0.9 + 0.1 * u.tier);
+          if (this.scene.shake) this.scene.shake(12 + 4 * u.tier, 0.6);
+          if (this.scene.light) this.scene.light(f.x, f.y, 0xff7a24, 4.5 + 1.2 * u.tier, 0.8);
+          this.audio.play('boom'); sh.blastT = this.time; sh.hot = f.hit || [];
+        }
+      }
+      if (sh.blastT != null && this.time - sh.blastT < 1.7) for (const id of sh.hot) { const b = this.engine.byId[id]; if (b && !b.pocketed) fx.heat(b.x, b.y, b.vx, b.vy, dt); }        // thrown balls shed sparks
+    }
+    if (u.id === 'ghost' && cue && !cue.pocketed) {
+      const gs = this.engine.ghost && this.engine.ghost.state, sp = Math.hypot(cue.vx, cue.vy) || 1;
+      if (gs === 'passing') { fx.ghostDust(cue.x, cue.y, cue.vx, cue.vy, dt); if (this.time - (sh.lastCopy || -1) > 0.04) { sh.lastCopy = this.time; fx.ghostCopy(cue.x, cue.y); } }
+      if (sh.gPrev === 'passing' && gs === 'done') { fx.ghostPass(cue.x, cue.y, cue.vx / sp, cue.vy / sp, true); if (this.scene.light) this.scene.light(cue.x, cue.y, 0x9a5cff, 3, 0.6); }          // out the other side
+      if (gs === 'done' && sh.after && this.time - sh.after.t0 < 0.9) { fx.ghostDust(cue.x, cue.y, cue.vx, cue.vy, dt * 0.6); if (this.time - (sh.lastCopy || -1) > 0.07) { sh.lastCopy = this.time; fx.ghostCopy(cue.x, cue.y, 0.6); } }
+      sh.gPrev = gs;
     }
     if (u.id === 'pull' && sh.field && sh.field.active) {
-      const pk = TABLE.pockets[u.target];
-      if (!sh.pullFx) { sh.pullFx = { kind: 'pull', x: pk.x, y: pk.y, t0: this.time, dur: 4.5, pts: [], live: () => [...sh.field.pulled].map((id) => this.engine.byId[id]).filter((b) => b && !b.pocketed) }; this.effects.push(sh.pullFx); this.audio.play('pull'); }
-      const b = this.engine.byId[sh.field.lastBall];
-      if (b && !b.pocketed && sh.pullFx.pts.length < 140) sh.pullFx.pts.push({ x: b.x, y: b.y });
+      const pk = this._pocketPos(u.target), real = TABLE.pockets[u.target], st = powerStats('pull', u.tier);
+      if (!sh.pullFx) {
+        sh.pullFx = { kind: 'pull', x: pk.x, y: pk.y, t0: this.time, dur: 4.5, pts: [], live: () => [...sh.field.pulled].filter((id) => { const b = this.engine.byId[id]; return b && !b.pocketed && Math.hypot(b.x - real.x, b.y - real.y) < st.radius; }).map((id) => this.engine.byId[id]) };
+        this.effects.push(sh.pullFx); this.audio.play('pull');
+        if (this.scene.light) this.scene.light(pk.x, pk.y, 0xa855ff, 3.5, 1.2);
+      }
+      const live = sh.pullFx.live();
+      fx.vortex(pk.x, pk.y, Math.min(st.radius, 0.5), dt, 40 + 40 * Math.min(3, live.length));
+      for (const b of live) fx.tractor(b.x, b.y, pk.x, pk.y, dt);
     }
   }
 
@@ -833,10 +882,10 @@ export class Game {
     this.rewindHold = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false);
     const from = this.engine.balls.map((b) => ({ id: b.id, x: b.x, y: b.y }));
     const pairs = [];
-    for (const f of from) { const sv = rw.snap.balls.find((b) => b.id === f.id); if (sv && !sv.pocketed && Math.hypot(sv.x - f.x, sv.y - f.y) > 0.02) pairs.push({ from: { x: f.x, y: f.y }, to: { x: sv.x, y: sv.y } }); }
-    this.rewindAnim = { t0: this.time, dur: 0.8, from, snap: rw.snap, player: rw.player, shot: rw.shot };
-    this.effects.push({ kind: 'rewind', pairs, t0: this.time, dur: 0.95 });
-    { const c = this.engine.cue; if (c) this.effects.push({ kind: 'starburst', x: c.x, y: c.y, t0: this.time, dur: 0.75 }); }
+    for (const f of from) { const sv = rw.snap.balls.find((b) => b.id === f.id); if (sv && !sv.pocketed && Math.hypot(sv.x - f.x, sv.y - f.y) > 0.02) pairs.push({ from: { x: f.x, y: f.y }, to: { x: sv.x, y: sv.y }, path: this._shot && this._shot.paths ? this._shot.paths[f.id] : null }); }
+    this.rewindAnim = { t0: this.time, dur: 1.1, from, snap: rw.snap, player: rw.player, shot: rw.shot };
+    this.effects.push({ kind: 'rewind', pairs, t0: this.time, dur: 1.25 });
+    { const c = this.engine.cue; if (c) { this.effects.push({ kind: 'starburst', x: c.x, y: c.y, t0: this.time, dur: 0.9 }); if (this.scene.fx) this.scene.fx.timeBurst(c.x, c.y); if (this.scene.shake) this.scene.shake(7, 0.4); if (this.scene.light) this.scene.light(c.x, c.y, 0x3cc8ff, 4.5, 1); } }
     this.pocketAnims = [];
     this.phase = 'rewinding'; this.audio.quiet = true; this.audio.play('rewind'); this.flashT0 = this.time; this.hud.setLocked(true); this.hud.rewind(this);
     return true;
@@ -861,6 +910,7 @@ export class Game {
   _finishRewind() {
     const a = this.rewindAnim; this.rewindAnim = null;
     for (const sv of a.snap.balls) Object.assign(this.engine.byId[sv.id], sv);
+    if (this.scene.fx) { for (const f of a.from) { const sv = a.snap.balls.find((b) => b.id === f.id); if (sv && !sv.pocketed && Math.hypot(sv.x - f.x, sv.y - f.y) > 0.02) this.scene.fx.restored(sv.x, sv.y); } if (this.scene.light) this.scene.light(TABLE.L / 2, TABLE.W / 2, 0x3cc8ff, 2.5, 0.6); }
     this.rules = cloneRules(a.snap.rules); this.score = [...a.snap.score]; this.lastBreaker = a.snap.lastBreaker;
     this.powers[0].restore(a.snap.powers[0]); this.powers[1].restore(a.snap.powers[1]);
     this.powers[a.player - 1].spendSecond();                       // spent after the table is back

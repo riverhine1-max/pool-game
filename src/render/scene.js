@@ -1,7 +1,8 @@
 // The scene: owns the canvas, the camera (table -> pixels) and draws every frame.
 
 import { TABLE } from '../physics/table.js';
-import { flameStar, rewindArrow, pocketSwirl } from './powerfx.js';
+import { flameStar, rewindArrow, pocketSwirl, tendril, clockDial } from './powerfx.js';
+import { FX } from './fx.js';
 import { R } from '../physics/constants.js';
 import { BallRenderer } from './ballSprite.js';
 import { paintTable, paintLamps } from './tableArt.js';
@@ -15,6 +16,7 @@ export class Scene {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.balls = new BallRenderer();
+    this.fx = new FX();                 // the power effects' particle system
     this.bg = document.createElement('canvas');
     this.view = null;
     this.margin = { top: 92, bottom: 30, left: 20, right: 20 };
@@ -116,10 +118,12 @@ export class Scene {
     // pocket drop animations
     if (f.pocketAnims && !this.overlayOnly) for (const a of f.pocketAnims) this._pocketAnim(g, v, a, f.time || 0);
 
+    this._dt = f.dt || 1 / 60;
     if (f.effects) for (const e of f.effects) this._effect(g, v, e, f.time || 0);
+    this.fx.update(this._dt); this.fx.draw(g, v);
     if (f.charge && eng && eng.cue && !eng.cue.pocketed) this._chargeRing(g, v, eng.cue, f.charge.p);
     if (f.cue && f.cue.visible && eng && eng.cue && !eng.cue.pocketed && !this.overlayOnly) this._cue(g, v, eng.cue, f.cue);
-    if (f.overlay) f.overlay(g, v);
+    if (f.overlay) f.overlay(g, v, this.fx, this._dt);
   }
 
   // -- pieces --------------------------------------------------------------------------------
@@ -249,84 +253,47 @@ export class Scene {
       g.fillStyle = gr; g.beginPath(); g.arc(v.X(e.x), v.Y(e.y), r, 0, Math.PI * 2); g.fill();
       g.restore();
     } else if (e.kind === 'blast') {
-      // Explosion: a compact white-hot burst, sparks, a little smoke and an orange ring
-      const cx = v.X(e.x), cy = v.Y(e.y), rr = e.radius * v.s * (0.15 + 0.85 * Math.min(1, k * 1.7));
-      g.save();
-      for (let i = 0; i < 6; i++) {                                    // smoke: soft grey puffs that drift out and fade
-        const a = i * 1.047 + 0.4, d = rr * (0.25 + 0.55 * k) * (0.6 + 0.4 * ((i * 5) % 3) / 2), pr = R * v.s * (1.1 + 1.6 * k);
-        const gr = g.createRadialGradient(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0, cx + Math.cos(a) * d, cy + Math.sin(a) * d, pr);
-        gr.addColorStop(0, `rgba(120,112,105,${0.28 * (1 - k)})`); gr.addColorStop(1, 'rgba(120,112,105,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, pr, 0, Math.PI * 2); g.fill();
-      }
-      flameStar(g, cx, cy, R * v.s * 1.3, t * 3, Math.max(0, 1 - k * 1.6), 0);
-      g.globalCompositeOperation = 'lighter';
-      const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 2.6);
-      core.addColorStop(0, `rgba(255,255,245,${Math.min(1, 1.3 * (1 - k * 1.4))})`); core.addColorStop(0.4, `rgba(255,214,140,${0.7 * (1 - k)})`); core.addColorStop(1, 'rgba(255,120,20,0)');
-      g.fillStyle = core; g.beginPath(); g.arc(cx, cy, R * v.s * 2.6, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = `rgba(255,150,50,${0.9 * (1 - k)})`; g.lineWidth = (3.5 - 2.2 * k) * v.dpr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke();
-      for (let i = 0; i < 18; i++) {                                    // sparks
-        const a = (i / 18) * 6.283 + 0.2 * Math.sin(i * 3.1), r0 = rr * (0.35 + 0.4 * k), r1 = rr * (0.7 + 0.5 * ((i * 7) % 4) / 3) * (0.6 + 0.6 * k);
-        g.strokeStyle = `rgba(255,${190 + (i * 13) % 60},90,${0.85 * (1 - k)})`; g.lineWidth = 1.4 * v.dpr;
-        g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
-      }
-      g.restore();
-    } else if (e.kind === 'ember') {
-      // Explosion on release: a comet of orange sparks streaming behind the cue ball
-      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-      for (let i = 1; i < e.pts.length; i++) {
-        const a = e.pts[i - 1], p = e.pts[i], age = (t - p.t) / 0.5; if (age < 0 || age > 1) continue;
-        g.strokeStyle = `rgba(255,${130 + 90 * (1 - age)},50,${0.55 * (1 - age)})`; g.lineWidth = R * v.s * (0.9 - 0.7 * age);
-        g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(p.x), v.Y(p.y)); g.stroke();
-        if (i % 2 === 0) { g.fillStyle = `rgba(255,${190 + (i * 13) % 60},90,${0.8 * (1 - age)})`; g.beginPath(); g.arc(v.X(p.x) + ((i * 13) % 9 - 4) * v.dpr, v.Y(p.y) + ((i * 7) % 9 - 4) * v.dpr, Math.max(0.8, 1.6 * v.dpr * (1 - age)), 0, Math.PI * 2); g.fill(); }
-      }
-      g.restore();
-    } else if (e.kind === 'afterimage') {
-      // Ghost Shot: a blurred violet streak where the cue ball passed through, fading quickly
-      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-      for (let i = 1; i < e.pts.length; i++) {
-        const a = e.pts[i - 1], b = e.pts[i], age = (t - b.t) / 0.7; if (age < 0 || age > 1) continue;
-        g.strokeStyle = `rgba(170,120,255,${0.42 * (1 - age)})`; g.lineWidth = R * v.s * (1.7 - 0.7 * age);
-        g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(b.x), v.Y(b.y)); g.stroke();
-      }
-      g.restore();
+      // Explosion: the particle show is in fx.js; here, a flame-star that collapses around the blast point
+      // (the GPU particles draw the blast; nothing flat on the overlay)
     } else if (e.kind === 'pull') {
-      // Pocket Pull: tight purple orbital rings at the pocket and a short curved trail behind the bent ball
-      const cx = v.X(Math.min(TABLE.L, Math.max(0, e.x))), cy = v.Y(Math.min(TABLE.W, Math.max(0, e.y))), fade = k < 0.1 ? k * 10 : Math.max(0, 1 - (k - 0.55) / 0.45);
-      g.save(); g.globalCompositeOperation = 'lighter';
-      pocketSwirl(g, cx, cy, 0.17 * v.s, t * 1 + e.t0, fade);
-      if (e.live) for (const b of e.live()) {                                   // every ball being drawn in gets a purple streak toward the pocket
-        const bx = v.X(b.x), by = v.Y(b.y), dxp = cx - bx, dyp = cy - by, dl = Math.hypot(dxp, dyp) || 1, len = Math.min(dl, R * v.s * 3.2);
-        const gr = g.createLinearGradient(bx, by, bx + dxp / dl * len, by + dyp / dl * len); gr.addColorStop(0, `rgba(215,150,255,${0.95 * fade})`); gr.addColorStop(1, 'rgba(180,90,255,0)');
-        g.strokeStyle = gr; g.lineWidth = R * v.s * 0.9; g.lineCap = 'round'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + dxp / dl * len, by + dyp / dl * len); g.stroke();
+      // Pocket Pull: a big vortex over the pocket, and a curved tractor beam from every ball it is drawing in
+      const px = v.X(Math.min(TABLE.L, Math.max(0, e.x))), py = v.Y(Math.min(TABLE.W, Math.max(0, e.y))), fade = k < 0.06 ? k / 0.06 : Math.max(0, 1 - (k - 0.65) / 0.35);
+      const live = e.live ? e.live() : [], power = Math.min(1.5, 0.6 + live.length * 0.4);
+      pocketSwirl(g, px, py, 0.19 * v.s, t * 1 + e.t0, fade, power);
+      for (const b of live) {
+        const bx = v.X(b.x), by = v.Y(b.y);
+        tendril(g, bx, by, px, py, t + b.id, fade, R * v.s * 0.55);
+        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(220,160,255,${0.9 * fade})`; g.lineWidth = R * v.s * 0.2; g.beginPath(); g.arc(bx, by, R * v.s * 1.18, 0, Math.PI * 2); g.stroke(); g.restore();
       }
-      g.setLineDash([]);
-      if (e.pts && e.pts.length > 1) { g.lineCap = 'round'; for (let i = 1; i < e.pts.length; i++) { const a = e.pts[i - 1], b = e.pts[i], q = i / e.pts.length; g.strokeStyle = `rgba(190,120,255,${0.65 * q * fade})`; g.lineWidth = (1 + 4 * q) * v.dpr; g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(b.x), v.Y(b.y)); g.stroke(); } }
-      g.restore();
-    } else if (e.kind === 'ghostpass') {
-      const cx = v.X(e.x), cy = v.Y(e.y);
-      g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(190,140,255,${0.8 * (1 - k)})`; g.lineWidth = 2 * v.dpr;
-      g.beginPath(); g.arc(cx, cy, R * v.s * (1 + 2 * k), 0, Math.PI * 2); g.stroke(); g.restore();
     } else if (e.kind === 'rewind') {
-      // Second Chance: each ball leaves a cyan trail and a few fading copies as it is wound back to where it was
-      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-      const p = Math.min(1, k * 1.25), fade = 1 - k;
+      // Second Chance: a clock dial winds backwards over the table, and every ball is dragged back along the path it took
+      const p = Math.min(1, k * 1.25), fade = 1 - k * k, W2 = TABLE.W * 0.5;
+      g.save(); g.fillStyle = `rgba(10,50,70,${0.28 * Math.sin(Math.min(1, k * 1.3) * Math.PI)})`; g.fillRect(0, 0, v.width, v.height); g.restore();         // the whole table cools to teal
+      clockDial(g, v.X(TABLE.L / 2), v.Y(W2), Math.min(v.s * TABLE.W * 0.42, v.height * 0.4), p, Math.sin(Math.min(1, k * 1.15) * Math.PI) * 0.9);
+      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
       for (const pr of e.pairs) {
-        const hx = pr.from.x + (pr.to.x - pr.from.x) * p, hy = pr.from.y + (pr.to.y - pr.from.y) * p;
-        const grd = g.createLinearGradient(v.X(pr.from.x), v.Y(pr.from.y), v.X(hx), v.Y(hy));
-        grd.addColorStop(0, 'rgba(40,220,255,0)'); grd.addColorStop(1, `rgba(120,240,255,${0.55 * fade})`);
-        g.strokeStyle = grd; g.lineWidth = R * v.s * 1.1; g.beginPath(); g.moveTo(v.X(pr.from.x), v.Y(pr.from.y)); g.lineTo(v.X(hx), v.Y(hy)); g.stroke();
-        for (let i = 1; i <= 4; i++) {                                          // the copies, closer together near the ball
-          const q = Math.max(0, p - i * 0.07), cx = v.X(pr.from.x + (pr.to.x - pr.from.x) * q), cy = v.Y(pr.from.y + (pr.to.y - pr.from.y) * q);
-          g.fillStyle = `rgba(110,225,255,${0.2 * (1 - i / 5) * fade})`; g.beginPath(); g.arc(cx, cy, R * v.s * (1 - i * 0.05), 0, Math.PI * 2); g.fill();
+        const path = pr.path;
+        if (path && path.length > 1) {                                                       // the real route, wound back from where the ball ended
+          const head = Math.max(1, Math.round((1 - p) * (path.length - 1)));
+          for (let pass = 0; pass < 2; pass++) {
+            g.strokeStyle = pass ? `rgba(200,250,255,${0.85 * fade})` : `rgba(60,200,255,${0.35 * fade})`; g.lineWidth = (pass ? 0.35 : 1.1) * R * v.s;
+            g.beginPath(); g.moveTo(v.X(path[path.length - 1].x), v.Y(path[path.length - 1].y));
+            for (let i = path.length - 2; i >= head; i--) g.lineTo(v.X(path[i].x), v.Y(path[i].y));
+            g.stroke();
+          }
         }
+        const hx = pr.from.x + (pr.to.x - pr.from.x) * p, hy = pr.from.y + (pr.to.y - pr.from.y) * p;
+        for (let i = 1; i <= 4; i++) {                                                       // ghost copies of the ball, spaced back along its way
+          const q = Math.max(0, p - i * 0.06), cx = v.X(pr.from.x + (pr.to.x - pr.from.x) * q), cy = v.Y(pr.from.y + (pr.to.y - pr.from.y) * q);
+          g.fillStyle = `rgba(110,225,255,${0.22 * (1 - i / 5) * fade})`; g.beginPath(); g.arc(cx, cy, R * v.s * (1 - i * 0.05), 0, Math.PI * 2); g.fill();
+        }
+        if (this._fxRewind !== e) { this._fxRewind = e; }
+        this.fx.rewindSparks(hx, hy, this._dt);
       }
       g.restore();
     } else if (e.kind === 'starburst') {
       // Second Chance, the moment it fires: the blue arrow sweeps round the cue ball
       const cx = v.X(e.x), cy = v.Y(e.y), a = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
-      g.save(); g.globalCompositeOperation = 'lighter';
-      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 4); gr.addColorStop(0, `rgba(190,245,255,${0.55 * a})`); gr.addColorStop(1, 'rgba(40,160,255,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * v.s * 4, 0, Math.PI * 2); g.fill(); g.restore();
       rewindArrow(g, cx, cy, R * v.s, k, Math.max(0, a));
     } else if (e.kind === 'chalk') {
       g.save();

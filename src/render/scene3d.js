@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Scene } from './scene.js';
+import { FX3D } from '../world/fx3d.js';
 import { World } from '../world/world.js';
 import { planToThree } from '../world/table3d.js';
 import { R } from '../physics/constants.js';
@@ -18,6 +19,8 @@ export class Scene3D {
     this.canvas.id = 'game';
     container.appendChild(this.canvas);
     this.overlay = new Scene(this.canvas, { overlayOnly: true });
+    this.container = container; this.fx = this.overlay.fx; this._shake = null;
+    this.fx.gpu = true; this.fx3d = new FX3D(this.world.scene);          // the power particles are drawn on the GPU, in the 3D scene
     this.margin = this.overlay.margin;
     this.view = this.overlay.view;
     this._buttDir = new THREE.Vector3();
@@ -55,6 +58,22 @@ export class Scene3D {
     this._last = now;
   }
 
+  /** Shake the whole table view (3D and overlay together): amp in pixels, dur in seconds. A bigger shake replaces a smaller one. */
+  shake(amp = 10, dur = 0.5) {
+    const cur = this._shake, now = performance.now();
+    if (cur && cur.amp * Math.max(0, 1 - (now - cur.t0) / cur.dur) > amp) return;
+    this._shake = { amp, t0: now, dur: dur * 1000 };
+  }
+  _tickShake() {
+    const sh = this._shake; if (!sh) return;
+    const k = (performance.now() - sh.t0) / sh.dur;
+    if (k >= 1) { this._shake = null; this.container.style.transform = ''; return; }
+    const a = sh.amp * (1 - k) * (1 - k);
+    this.container.style.transform = `translate(${((Math.random() - 0.5) * 2 * a).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * a).toFixed(1)}px)`;
+  }
+  /** Flash the 3D table with a coloured light at plan position (x, y). */
+  light(x, y, color, peak, dur) { this.world.pulseLight(x, y, color, peak, dur); }
+
   toWorld(x, y) { return this.overlay.toWorld(x, y); }
   toClient(x, y) { return this.overlay.toClient(x, y); }
 
@@ -67,6 +86,8 @@ export class Scene3D {
     this._cue(f);
     if (f.water && f.water.pool) { f.water.paint(); w.setWater(f.water.canvas); } else w.setWater(null);
     w.update(f.dt || 1 / 60);
+    this._tickShake();
+    this.fx3d.sync(inPlay ? this.fx : { active: false }, f.time || 0);
     this._watchFrameRate();
     w.render();
     if (inPlay) { this._overlayBlank = false; this.overlay.draw(f); }

@@ -154,3 +154,5 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
 
 - **Message slot**: every in-match tip and shot result appears in one fixed pill under the player names (FOUL and SCRATCH in copper, MISS in muted gold, TIP in soft teal). Shot results win over tips; Settings > Gameplay > Show Gameplay Tips hides the tips only.
 - **Powers**: Ghost Shot and Pocket Pull pick their target automatically from your aim (the first ball in the line; the best pocket for the ball you are about to hit), so you aim, hold and release as usual. Click a pocket mouth to choose a different pocket.
+
+- **Power effects**: the particles (sparks, embers, smoke, shards, shock rings, light spikes, ghost copies) are drawn on the GPU in the 3D scene by `src/world/fx3d.js` (two instanced draw calls, procedural shaders, no textures), driven by the recipes in `src/render/fx.js` and tied to real physics events. Explosions also shake the view and flash the table with a coloured light. Two Players is a plain game with no powers.
