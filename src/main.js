@@ -825,7 +825,7 @@ for (const [id, key] of TOGGLES) $(id).addEventListener('change', (e) => {
 });
 $('calm-toggle').addEventListener('change', (e) => { audio.play('tick'); for (const k of CALM_KEYS) settings.set(k, e.target.checked); for (const [id, key] of TOGGLES) if (CALM_KEYS.includes(key)) $(id).checked = e.target.checked; applyCalm(); });
 /** Show a soft fade at the bottom of a pane while there is more to scroll to. */
-function updateMore() { for (const p of document.querySelectorAll('.s-pane')) p.classList.toggle('more', p.scrollHeight > p.clientHeight + 4 && p.scrollTop + p.clientHeight < p.scrollHeight - 6); }
+function updateMore() { for (const p of document.querySelectorAll('.s-pane')) p.classList.toggle('more', p.scrollHeight > p.clientHeight + 14 && p.scrollTop + p.clientHeight < p.scrollHeight - 6); }
 document.querySelectorAll('.s-pane').forEach((p) => p.addEventListener('scroll', updateMore, { passive: true }));
 // tabs: switching changes the controls in place; the camera stays still
 function showTab(name) {

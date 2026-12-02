@@ -937,3 +937,7 @@ body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .engli
 .pw::before { -webkit-mask: radial-gradient(circle, transparent calc(20px * var(--pws, 1)), #000 calc(21px * var(--pws, 1))); mask: radial-gradient(circle, transparent calc(20px * var(--pws, 1)), #000 calc(21px * var(--pws, 1))); }
 .pw svg, .pw img { transform: scale(var(--pws, 1)); }
 #power-hud { gap: calc(10px * var(--pws, 1)); }
+
+/* Settings rows: leave a little slack so nothing scrolls or fades */
+.s-pane .s-row { height: 19.4%; }
+#pane-display .s-row.calm { height: 26%; } #pane-display .s-row.two { height: 16%; } #pane-display .s-row:not(.calm):not(.two) { height: 19.5%; }
