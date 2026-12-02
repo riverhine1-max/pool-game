@@ -12,7 +12,7 @@ export const needFor = (level) => 400 + 120 * level;
 export function xpToReach(level) { let t = 0; for (let k = 1; k < Math.min(level, MAX_LEVEL); k++) t += needFor(k); return t; }
 export function levelForXp(xp) { let l = 1; while (l < MAX_LEVEL && xp >= xpToReach(l + 1)) l++; return l; }
 
-export const POWER_IDS = ['explosion', 'ghost', 'pull', 'second'];
+export const POWER_IDS = ['explosion', 'ghost', 'pull', 'second', 'curve', 'shield', 'swap'];
 export const POWERS = {
   explosion: {
     id: 'explosion', name: 'Explosion', short: 'Once per match. On the cue ball\'s first legal contact, the object ball sends out a short-range blast.',
@@ -30,16 +30,28 @@ export const POWERS = {
     id: 'second', name: 'Second Chance', short: 'Once per match. Undo your last shot before the opponent shoots.',
     tierLevels: [8, 14, 23], charge: [1, 1.12, 1.25],
   },
+  curve: {
+    id: 'curve', name: 'Curve Shot', short: 'Once per match, after your first turn. The cue ball bends as it rolls, up to 16 / 22 / 30 degrees. Press the key again to switch sides.',
+    tierLevels: [5, 11, 19], bendDeg: [16, 22, 30], charge: [1, 1.12, 1.25],
+  },
+  shield: {
+    id: 'shield', name: 'Shield', short: 'Once per match, after your first turn. Click a ball: nothing can pocket it until your opponent\'s next shot is over. Covers 1 / 2 / 3 balls.',
+    tierLevels: [10, 16, 22], maxBalls: [1, 2, 3], charge: [1, 1.12, 1.25],
+  },
+  swap: {
+    id: 'swap', name: 'Swap', short: 'Once per match, after your first turn. Click two balls and they trade places. Reach: 1.0 m / 1.6 m / anywhere.',
+    tierLevels: [15, 20, 25], reach: [1.0, 1.6, 9], charge: [1, 1.12, 1.25],
+  },
 };
 
 export const CUES = [
   { id: 'maple', name: 'Classic Maple', level: 1, builtIn: null },
   { id: 'inferno', name: 'Inferno', level: 3, builtIn: 'explosion' },
-  { id: 'voltage', name: 'Voltage', level: 7, builtIn: null },
+  { id: 'voltage', name: 'Voltage', level: 7, builtIn: 'curve' },
   { id: 'phantom', name: 'Phantom', level: 12, builtIn: 'ghost' },
-  { id: 'frostbite', name: 'Frostbite', level: 15, builtIn: null },
+  { id: 'frostbite', name: 'Frostbite', level: 15, builtIn: 'shield' },
   { id: 'gravity', name: 'Gravity', level: 18, builtIn: 'pull' },
-  { id: 'royal', name: 'Royal', level: 25, builtIn: null },
+  { id: 'royal', name: 'Royal', level: 25, builtIn: 'swap' },
 ];
 export const cueById = (id) => CUES.find((c) => c.id === id) || CUES[0];
 
@@ -52,12 +64,12 @@ export const ARENA_LEVELS = { walnut: 1, break: 5, prohall: 10, arena: 20 };
 export const UNLOCKS = [
   { level: 1, kind: 'cue', id: 'maple' }, { level: 1, kind: 'arena', id: 'walnut' },
   { level: 3, kind: 'cue', id: 'inferno' }, { level: 3, kind: 'power', id: 'explosion' },
-  { level: 5, kind: 'arena', id: 'break' },
+  { level: 5, kind: 'arena', id: 'break' }, { level: 5, kind: 'power', id: 'curve' },
   { level: 7, kind: 'cue', id: 'voltage' },
   { level: 8, kind: 'power', id: 'second' },
-  { level: 10, kind: 'arena', id: 'prohall' },
+  { level: 10, kind: 'arena', id: 'prohall' }, { level: 10, kind: 'power', id: 'shield' },
   { level: 12, kind: 'cue', id: 'phantom' }, { level: 12, kind: 'power', id: 'ghost' },
-  { level: 15, kind: 'cue', id: 'frostbite' },
+  { level: 15, kind: 'cue', id: 'frostbite' }, { level: 15, kind: 'power', id: 'swap' },
   { level: 18, kind: 'cue', id: 'gravity' }, { level: 18, kind: 'power', id: 'pull' },
   { level: 20, kind: 'arena', id: 'arena' },
   { level: 25, kind: 'cue', id: 'royal' }, { level: 25, kind: 'title', id: 'champion' },
@@ -86,5 +98,5 @@ export const arenaUnlocked = (id, level) => level >= (ARENA_LEVELS[id] || 1);
 export function powerStats(id, tier) {
   const t = Math.max(1, Math.min(3, tier || 1)) - 1, p = POWERS[id];
   const pick = (a) => (a ? a[t] : undefined);
-  return { radius: pick(p.radius), peak: pick(p.peak), bendDeg: pick(p.bendDeg), pull: pick(p.pull), maxBalls: pick(p.maxBalls), charge: pick(p.charge) || 1 };
+  return { radius: pick(p.radius), peak: pick(p.peak), bendDeg: pick(p.bendDeg), pull: pick(p.pull), maxBalls: pick(p.maxBalls), reach: pick(p.reach), charge: pick(p.charge) || 1 };
 }

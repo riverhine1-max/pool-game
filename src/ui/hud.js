@@ -85,15 +85,17 @@ export class HUD {
       // the stack of power buttons shrinks to fit the room under the spin pad (Practice shows all four)
       const n = Math.max(1, pw.querySelectorAll('.pw').length), top = Math.round(cy + 76), avail = innerHeight - top - 14;
       const compact = innerHeight < 480;                                       // a phone held sideways: no room under the spin pad, so the buttons go in a 2x2 block in the right margin
-      pw.classList.toggle('compact', compact);
+      pw.classList.toggle('compact', compact); if (compact) pw.classList.remove('two');
       if (compact) {
         const k2 = 0.55, rows = Math.ceil(n / 2), used2 = rows * 54 * k2 + (rows - 1) * 6;
         pw.style.setProperty('--pws', String(k2)); pw.style.left = Math.round(Rr + (innerWidth - Rr) / 2) + 'px'; pw.style.top = Math.round(innerHeight - used2 - 8) + 'px';
       } else {
-        const each = (avail - 10 * (n - 1)) / n - 14;                          // 14px for the small label under each button
+        const two = n > 4, rows = two ? Math.ceil(n / 2) : n;                  // more than four powers (Practice has seven) go in two columns
+        pw.classList.toggle('two', two);
+        const each = (avail - 10 * (rows - 1)) / rows - 14;                    // 14px for the small label under each button
         const k = Math.max(0.55, Math.min(1, each / 54));
         pw.style.setProperty('--pws', k.toFixed(3));
-        const used = n * (54 * k + 14) + (n - 1) * 10 * k;
+        const used = rows * (54 * k + 14) + (rows - 1) * 10 * k;
         pw.style.top = Math.round(Math.min(top, innerHeight - used - 10)) + 'px';
       }
     }
@@ -156,8 +158,9 @@ export class HUD {
     if (box._html !== html) { box.innerHTML = html; box._html = html; }
     const tip = $('power-tip');
     if (ps.armed) {
-      const need = ps.needsTarget(), got = ps.target != null;
-      tip.innerHTML = `<b>${POWERS[ps.armed].name.toUpperCase()}</b><span>${need && !got ? (ps.armed === 'ghost' ? 'Aim at the first ball: it will pass through' : 'Aim at a ball: the best pocket is picked for you') : POWERS[ps.armed].short}</span>`;
+      const a = ps.armed, need = ps.needsTarget(), got = ps.target != null;
+      const line = a === 'curve' ? `Bends ${ps.dir > 0 ? 'left' : 'right'}. Press the key again to switch sides, once more to cancel` : a === 'shield' ? `Click a ball to protect it (${ps.targets.length} chosen). It cannot be pocketed until your opponent's next shot is over` : a === 'swap' ? `Click two balls to trade their places (${ps.targets.length} of 2)` : need && !got ? (a === 'ghost' ? 'Aim at the first ball: it will pass through' : 'Aim at a ball: the best pocket is picked for you') : POWERS[a].short;
+      tip.innerHTML = `<b>${POWERS[a].name.toUpperCase()}</b><span>${line}</span>`;
       tip.classList.remove('hidden');
     } else tip.classList.add('hidden');
   }

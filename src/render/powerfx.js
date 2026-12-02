@@ -38,18 +38,18 @@ export function flameStar(g, cx, cy, r, t, alpha = 1, spin = 0.4) {
   g.restore();
 }
 
-/** Violet copies trailing behind a ball, and a glowing violet rim on it (Ghost Shot). (dx, dy) is the direction of travel in screen space. */
+/** Cold glass copies trailing behind a ball, and a glowing cyan rim on it (Ghost Shot). (dx, dy) is the direction of travel in screen space. */
 export function ghostCopies(g, cx, cy, r, dx, dy, alpha = 1, n = 3) {
   g.save(); g.save(); outsideBall(g, cx, cy, r); g.globalCompositeOperation = 'lighter';
   for (let i = n; i >= 1; i--) {
     const x = cx - dx * r * 1.25 * i, y = cy - dy * r * 1.25 * i, a = (0.42 - i * 0.09) * alpha;
-    g.fillStyle = `rgba(165,105,255,${a})`; g.beginPath(); g.arc(x, y, r * 1.02, 0, TAU); g.fill();
-    g.strokeStyle = `rgba(225,190,255,${a * 1.4})`; g.lineWidth = Math.max(1, r * 0.1); g.beginPath(); g.arc(x, y, r * 0.98, 0, TAU); g.stroke();
+    g.fillStyle = `rgba(80,200,255,${a})`; g.beginPath(); g.arc(x, y, r * 1.02, 0, TAU); g.fill();
+    g.strokeStyle = `rgba(200,248,255,${a * 1.4})`; g.lineWidth = Math.max(1, r * 0.1); g.beginPath(); g.arc(x, y, r * 0.98, 0, TAU); g.stroke();
   }
   g.restore();
   g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = `rgba(170,100,255,${0.35 * alpha})`; g.lineWidth = r * 0.55; g.beginPath(); g.arc(cx, cy, r * 1.18, 0, TAU); g.stroke();
-  g.strokeStyle = `rgba(215,160,255,${0.95 * alpha})`; g.lineWidth = Math.max(1.5, r * 0.16); g.beginPath(); g.arc(cx, cy, r * 1.04, 0, TAU); g.stroke();
+  g.strokeStyle = `rgba(70,190,255,${0.35 * alpha})`; g.lineWidth = r * 0.55; g.beginPath(); g.arc(cx, cy, r * 1.18, 0, TAU); g.stroke();
+  g.strokeStyle = `rgba(170,235,255,${0.95 * alpha})`; g.lineWidth = Math.max(1.5, r * 0.16); g.beginPath(); g.arc(cx, cy, r * 1.04, 0, TAU); g.stroke();
   g.restore();
 }
 
@@ -117,5 +117,19 @@ export function clockDial(g, cx, cy, rad, turn, alpha = 1) {
   const sweep = g.createRadialGradient(cx, cy, 0, cx, cy, rad);                                 // a pale wedge following the long hand
   sweep.addColorStop(0, `rgba(80,210,255,${0.28 * alpha})`); sweep.addColorStop(1, 'rgba(80,210,255,0)');
   g.fillStyle = sweep; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, rad * 0.95, ha, ha + 0.9); g.closePath(); g.fill();
+  g.restore();
+}
+
+/** Second Chance's rewind: a tape bar along the table with an amber playhead running back toward the shot. `p` runs 0..1. */
+export function tapeBar(g, x0, x1, y, h, p, alpha = 1) {
+  g.save(); g.lineCap = 'round';
+  g.strokeStyle = `rgba(239,233,218,${0.55 * alpha})`; g.lineWidth = Math.max(2, h * 0.07); g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+  g.lineWidth = Math.max(1, h * 0.04);
+  for (let i = 0; i <= 18; i++) { const x = x0 + (x1 - x0) * i / 18, t = h * (i % 3 ? 0.18 : 0.34); g.beginPath(); g.moveTo(x, y - t); g.lineTo(x, y + t); g.stroke(); }
+  const hx = x1 - (x1 - x0) * p;                                                  // the playhead starts at the end of the shot and runs back to its start
+  g.strokeStyle = `rgba(255,154,60,${0.95 * alpha})`; g.lineWidth = Math.max(3, h * 0.12); g.beginPath(); g.moveTo(x1, y); g.lineTo(hx, y); g.stroke();
+  g.fillStyle = `rgba(255,154,60,${alpha})`; g.beginPath(); g.moveTo(hx, y - h * 0.5); g.lineTo(hx - h * 0.3, y - h * 1.0); g.lineTo(hx + h * 0.3, y - h * 1.0); g.closePath(); g.fill();
+  g.globalCompositeOperation = 'lighter';
+  const gl = g.createRadialGradient(hx, y, 0, hx, y, h * 1.6); gl.addColorStop(0, `rgba(255,150,50,${0.5 * alpha})`); gl.addColorStop(1, 'rgba(255,150,50,0)'); g.fillStyle = gl; g.fillRect(hx - h * 1.6, y - h * 1.6, h * 3.2, h * 3.2);
   g.restore();
 }

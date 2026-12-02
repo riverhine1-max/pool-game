@@ -1,7 +1,7 @@
 // The scene: owns the canvas, the camera (table -> pixels) and draws every frame.
 
 import { TABLE } from '../physics/table.js';
-import { flameStar, rewindArrow, pocketSwirl, tendril, clockDial } from './powerfx.js';
+import { flameStar, rewindArrow, pocketSwirl, tendril, tapeBar } from './powerfx.js';
 import { FX } from './fx.js';
 import { R } from '../physics/constants.js';
 import { BallRenderer } from './ballSprite.js';
@@ -288,8 +288,10 @@ export class Scene {
     } else if (e.kind === 'rewind') {
       // Second Chance: a clock dial winds backwards over the table, and every ball is dragged back along the path it took
       const p = Math.min(1, k * 1.25), fade = 1 - k * k, W2 = TABLE.W * 0.5;
-      g.save(); g.fillStyle = `rgba(10,50,70,${0.28 * Math.sin(Math.min(1, k * 1.3) * Math.PI)})`; g.fillRect(0, 0, v.width, v.height); g.restore();         // the whole table cools to teal
-      clockDial(g, v.X(TABLE.L / 2), v.Y(W2), Math.min(v.s * TABLE.W * 0.42, v.height * 0.4), p, Math.sin(Math.min(1, k * 1.15) * Math.PI) * 0.9);
+      const wash = Math.sin(Math.min(1, k * 1.3) * Math.PI);
+      g.save(); g.fillStyle = `rgba(70,92,112,${0.3 * wash})`; g.fillRect(0, 0, v.width, v.height);                                              // the cloth drains of colour
+      g.fillStyle = `rgba(0,0,0,${0.07 * wash})`; for (let y = Math.floor(this.time * 30) % 6; y < v.height; y += 6 * v.dpr) g.fillRect(0, y, v.width, 2 * v.dpr); g.restore();   // scanlines
+      tapeBar(g, v.X(TABLE.L * 0.18), v.X(TABLE.L * 0.82), v.Y(0.09), 18 * v.dpr, p, Math.sin(Math.min(1, k * 1.15) * Math.PI));        // a tape bar runs back, not a clock
       g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
       for (const pr of e.pairs) {
         const path = pr.path;
@@ -305,7 +307,9 @@ export class Scene {
         const hx = pr.from.x + (pr.to.x - pr.from.x) * p, hy = pr.from.y + (pr.to.y - pr.from.y) * p;
         for (let i = 1; i <= 4; i++) {                                                       // ghost copies of the ball, spaced back along its way
           const q = Math.max(0, p - i * 0.06), cx = v.X(pr.from.x + (pr.to.x - pr.from.x) * q), cy = v.Y(pr.from.y + (pr.to.y - pr.from.y) * q);
-          g.fillStyle = `rgba(110,225,255,${0.22 * (1 - i / 5) * fade})`; g.beginPath(); g.arc(cx, cy, R * v.s * (1 - i * 0.05), 0, Math.PI * 2); g.fill();
+          const aa = 0.22 * (1 - i / 5) * fade, rr = R * v.s * (1 - i * 0.05), sp = 7 * v.dpr;
+          g.fillStyle = `rgba(255,80,80,${aa})`; g.beginPath(); g.arc(cx - sp, cy, rr, 0, Math.PI * 2); g.fill();                     // colour split: red ahead, blue behind
+          g.fillStyle = `rgba(70,150,255,${aa})`; g.beginPath(); g.arc(cx + sp, cy, rr, 0, Math.PI * 2); g.fill();
         }
         if (this._fxRewind !== e) { this._fxRewind = e; }
         this.fx.rewindSparks(hx, hy, this._dt);

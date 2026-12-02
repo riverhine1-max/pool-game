@@ -15,8 +15,8 @@ test('levels climb to a cap of 25 and the unlock table matches the brief', () =>
   assert.equal(levelForXp(1e9), MAX_LEVEL);
   const at = (l) => UNLOCKS.filter((u) => u.level === l).map((u) => `${u.kind}:${u.id}`).sort();
   assert.deepEqual(at(3), ['cue:inferno', 'power:explosion']);
-  assert.deepEqual(at(5), ['arena:break']); assert.deepEqual(at(7), ['cue:voltage']); assert.deepEqual(at(8), ['power:second']);
-  assert.deepEqual(at(10), ['arena:prohall']); assert.deepEqual(at(12), ['cue:phantom', 'power:ghost']); assert.deepEqual(at(15), ['cue:frostbite']);
+  assert.deepEqual(at(5), ['arena:break', 'power:curve']); assert.deepEqual(at(7), ['cue:voltage']); assert.deepEqual(at(8), ['power:second']);
+  assert.deepEqual(at(10), ['arena:prohall', 'power:shield']); assert.deepEqual(at(12), ['cue:phantom', 'power:ghost']); assert.deepEqual(at(15), ['cue:frostbite', 'power:swap']);
   assert.deepEqual(at(18), ['cue:gravity', 'power:pull']); assert.deepEqual(at(20), ['arena:arena']); assert.deepEqual(at(25), ['cue:royal', 'title:champion']);
   assert.equal(nextUnlock(3).level, 5);
   assert.equal(needFor(25) > 0, true);
@@ -108,10 +108,12 @@ test('ledger: a rewound shot gives back everything it earned', () => {
 test('powers: used per match, one power per shot, Second Chance only after a power-free shot, Ghost Shot three times with a rest', () => {
   const ps = new PowerSet([{ id: 'explosion', tier: 1, builtIn: true }, { id: 'second', tier: 1 }, { id: 'ghost', tier: 1 }]);
   assert.equal(ps.ready('explosion'), true); assert.equal(ps.ready('second'), true);      // no charging: available from the start
-  ps.arm('explosion'); const used = ps.commit(); assert.equal(used.id, 'explosion');
+  assert.equal(ps.ready('ghost'), false, 'Ghost Shot waits for the first turn'); assert.match(ps.why('ghost'), /FIRST TURN/);
+  ps.arm('explosion'); const used = ps.commit(); assert.equal(used.id, 'explosion'); ps.afterShot(); assert.equal(ps.ready('ghost'), true, 'ready after the first turn');
   assert.equal(ps.ready('explosion'), false, 'once per match'); assert.equal(ps.ready('second'), true);
   assert.equal(ps.canRewind(), false);                            // that shot used a power
   ps.usedThisShot = null; assert.equal(ps.canRewind(), true);
+  { const x = new PowerSet([{ id: 'explosion', tier: 1 }]); x.arm('explosion'); x.commit(); x.refund('explosion'); assert.equal(x.ready('explosion'), true, 'an Explosion that went off for nothing is given back'); }
   ps.spendSecond(); assert.equal(ps.canRewind(), false); assert.equal(ps.ready('second'), false);     // once per match
   // Ghost Shot: three uses, never on two shots in a row
   const take = (power) => { ps.arm(power); ps.target = 5; const u = ps.commit(); ps.afterShot(); return u; };
@@ -119,7 +121,7 @@ test('powers: used per match, one power per shot, Second Chance only after a pow
   ps.commit(); ps.afterShot(); assert.equal(ps.ready('ghost'), true, 'ready again the shot after');       // a shot with no power
   assert.ok(take('ghost')); ps.commit(); ps.afterShot(); assert.ok(take('ghost'));
   ps.commit(); ps.afterShot(); assert.equal(ps.ready('ghost'), false, 'three uses in all');
-  const g = new PowerSet([{ id: 'ghost', tier: 1 }]); g.arm('ghost'); assert.equal(g.armedReady(), false); g.target = 5; assert.equal(g.armedReady(), true);
+  const g = new PowerSet([{ id: 'ghost', tier: 1 }]); g.afterShot(); g.arm('ghost'); assert.equal(g.armedReady(), false); g.target = 5; assert.equal(g.armedReady(), true);
   const free = new PowerSet([{ id: 'explosion', tier: 1 }]); free.free = true; free.arm('explosion'); free.commit(); assert.equal(free.ready('explosion'), true, 'Practice never runs out');
 });
 

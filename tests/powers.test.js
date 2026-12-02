@@ -127,3 +127,58 @@ test('pocket pull holds only as many balls as its level allows (1, 2, 3)', () =>
     assert.equal(again, want);                       // later balls are never pulled, earlier ones keep being pulled
   }
 });
+
+// ---------------------------------------------------------------------------------------------- Curve Shot, Shield, Swap
+import { curveField, curvePath } from '../src/physics/powers.js';
+import { PowerSet } from '../src/game/powers.js';
+
+const bentHeading = (bendDeg, dir, speed) => { const e = mk([[0, 0.4, 0.635]]); const f = curveField({ bendDeg, dir }); e.powerField = f; e.hooks = { contact: f.contact }; shoot(e, speed); let g = 0; while (f.angle < (bendDeg * Math.PI) / 180 - 1e-9 && g++ < 400) e.step(1 / 120); return { h: Math.atan2(e.cue.vy, e.cue.vx), f }; };
+
+test('Curve Shot: the cue ball bends by its tier angle, to the chosen side, before it touches anything', () => {
+  for (const dir of [-1, 1]) {
+    const { h } = bentHeading(22, dir, 5);
+    assert.ok(Math.abs(Math.abs(h) - (22 * Math.PI) / 180) < 0.03, `heading bent by ~22 degrees (${(h * 180 / Math.PI).toFixed(1)})`);
+    assert.equal(Math.sign(h), dir, 'bends to the requested side');
+  }
+});
+
+test('Curve Shot: the same bend at any speed, and it stops bending once the cue ball touches a ball', () => {
+  const a = bentHeading(16, 1, 4), b = bentHeading(16, 1, 7);
+  assert.ok(Math.abs(a.h - b.h) < 0.03, 'bend does not depend on speed');
+  const e = mk([[0, 0.4, 0.635], [1, 0.9, 0.635 + 0.05]]); const f = curveField({ bendDeg: 30, dir: 1 }); e.powerField = f; e.hooks = { contact: f.contact }; shoot(e, 2); e.runUntilSettled(4);
+  assert.ok(f.ended && f.angle < (30 * Math.PI) / 180, 'the bend ended at the first contact');
+});
+
+test('Curve Shot: the preview path matches where the ball really goes', () => {
+  const cfg = { bendDeg: 22, dir: 1 }, free = curvePath(mk([[0, 0.4, 0.635]]).balls, 0.4, 0.635, 0, cfg, TABLE.L, TABLE.W);
+  const spot = free.pts[Math.round(free.pts.length * 0.55)];              // put a ball right on the curved path
+  const setup = () => mk([[0, 0.4, 0.635], [1, spot.x, spot.y]]);
+  const pre = curvePath(setup().balls, 0.4, 0.635, 0, cfg, TABLE.L, TABLE.W);
+  const e = setup(); const f = curveField(cfg); e.powerField = f; e.hooks = { contact: f.contact }; shoot(e, 7); e.runUntilSettled(10);
+  const first = e.events.find((ev) => ev.type === 'ball');
+  assert.ok(pre.hit && pre.hit.id === 1, 'the preview shows the hit');
+  assert.ok(first && [first.a, first.b].includes(1), 'and the shot really hits it first');
+  const straight = mk([[0, 0.4, 0.635], [1, spot.x, spot.y]]); shoot(straight, 7); straight.runUntilSettled(10);
+  assert.ok(!straight.events.some((ev) => ev.type === 'ball' && [ev.a, ev.b].includes(1)) || spot.y - 0.635 < 2 * R, 'a straight shot would have missed it');
+});
+
+test('Shield: a shielded ball is turned away at the pocket and stays on the table; others still drop', () => {
+  const p = TABLE.pockets[0], dirx = p.x < TABLE.L / 2 ? 1 : -1, diry = p.y < TABLE.W / 2 ? 1 : -1, n = Math.SQRT1_2;
+  const setup = () => { const e = mk([[0, 1.5, 0.635], [1, p.x + dirx * n * 0.3, p.y + diry * n * 0.3], [2, p.x + dirx * n * 0.3 + 0.0, 0.9]]); const b = e.byId[1]; b.vx = -dirx * n * 1.5; b.vy = -diry * n * 1.5; return e; };
+  const plain = setup(); plain.runUntilSettled(6); assert.ok(plain.byId[1].pocketed, 'without the shield it drops');
+  const s = setup(); s.shield = new Set([1]); s.events.length = 0; s.runUntilSettled(6);
+  assert.ok(!s.byId[1].pocketed, 'shielded ball stays up'); assert.ok(s.events.some((ev) => ev.type === 'shield' && ev.ball === 1), 'the turn-away is reported');
+  const other = setup(); other.byId[2].vx = 0; other.shield = new Set([2]); other.runUntilSettled(6); assert.ok(other.byId[1].pocketed, 'an unshielded ball still drops');
+});
+
+test('PowerSet: Curve, Shield and Swap wait for the first turn; Shield and Swap need their balls; Swap books against the shot', () => {
+  const ps = new PowerSet([{ id: 'curve', tier: 1 }, { id: 'shield', tier: 1 }, { id: 'swap', tier: 1 }]);
+  for (const id of ['curve', 'shield', 'swap']) assert.equal(ps.ready(id), false, id + ' waits for the first turn');
+  ps.afterShot(); for (const id of ['curve', 'shield', 'swap']) assert.equal(ps.ready(id), true);
+  ps.arm('shield'); assert.equal(ps.armedReady(), false); ps.targets = [4]; assert.equal(ps.armedReady(), true);
+  const u = ps.commit(); assert.deepEqual(u.targets, [4]); assert.equal(ps.ready('shield'), false, 'once per match');
+  ps.arm('swap'); ps.targets = [3]; assert.equal(ps.armedReady(), false); ps.targets = [3, 5]; assert.equal(ps.armedReady(), true);
+  ps.spendNow('swap'); assert.equal(ps.ready('swap'), false); assert.equal(ps.armed, null);
+  const used = ps.commit(); assert.equal(used.id, 'swap', 'the shot that follows counts as using Swap'); assert.equal(ps.canRewind(), false);
+  ps.arm('curve'); assert.equal(ps.dir, -1); const c = ps.commit(); assert.equal(c.id, 'curve'); assert.equal(c.dir, -1);
+});

@@ -1111,7 +1111,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'c' || e.key === 'C') game.chalkUp();
   else if ((e.key === 'z' || e.key === 'Z') && !e.repeat && !game.view3d) { toggleZoom(); e.preventDefault(); }
   else if ((e.key === 'v' || e.key === 'V') && !e.repeat) { flow.toggleAim3D(); e.preventDefault(); }
-  else if (['1', '2', '3', '4'].includes(e.key)) { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
+  else if (['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
   else if (e.key === 'r' || e.key === 'R') game.useRewind();
 });
 addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.chargeSource === 'key') game.chargeEnd(); });

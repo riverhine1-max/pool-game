@@ -38,11 +38,11 @@ const ghostSprite = (col) => sprite('gh' + rgbKey(col), 96, (g, s) => {
 export const COLORS = {
   white: [255, 226, 190], yellow: [255, 176, 70], orange: [255, 120, 28], red: [255, 62, 14],
   violet: [180, 110, 255], lilac: [220, 170, 255], cyan: [80, 220, 255], ice: [190, 245, 255], blue: [50, 140, 255],
-  purple: [200, 100, 255],
+  purple: [200, 100, 255], teal: [60, 230, 170], mint: [190, 255, 225], magenta: [255, 90, 200], pink: [255, 170, 230], lime: [190, 255, 80], limeLight: [235, 255, 170],
 };
 
 // ---------------------------------------------------------------------------------------------- system
-const K = { GLOW: 0, STREAK: 1, SMOKE: 2, SHARD: 3, GHOST: 4 };
+const K = { GLOW: 0, STREAK: 1, SMOKE: 2, SHARD: 3, GHOST: 4, SCORCH: 5 };
 
 export class FX {
   constructor() {
@@ -64,7 +64,7 @@ export class FX {
     if (!q) return null;
     q.on = true; q.kind = o.kind ?? K.GLOW; q.x = o.x; q.y = o.y; q.vx = o.vx || 0; q.vy = o.vy || 0; q.ttl = o.ttl || 0.8; q.age = -(o.delay || 0);
     q.size = o.size ?? 0.03; q.grow = o.grow || 0; q.col = o.col || COLORS.white; q.a = o.a ?? 1; q.drag = o.drag || 0; q.rot = o.rot || 0; q.vrot = o.vrot || 0;
-    q.tx = o.tx; q.ty = o.ty; q.pull = o.pull || 0; q.len = o.len || 0.045; q.pow = o.pow ?? 1.3; q.flick = o.flick || 0;
+    q.tx = o.tx; q.ty = o.ty; q.pull = o.pull || 0; q.len = o.len || 0.045; q.pow = o.pow ?? 1.3; q.flick = o.flick || 0; q.ramp = !!o.ramp;
     this.n++; return q;
   }
   ring(o) { this.rings.push({ x: o.x, y: o.y, r0: o.r0 ?? 0.02, r1: o.r1 ?? 0.3, ttl: o.ttl ?? 0.5, age: -(o.delay || 0), col: o.col || COLORS.white, w: o.w ?? 0.012, a: o.a ?? 1, pow: o.pow ?? 0.6 }); }
@@ -153,19 +153,26 @@ export class FX {
   // ---- Explosion
   /** The whole detonation at (x, y): flash, fireball, shock rings, rays, sparks, embers, smoke and shards. `radius` is the blast reach in metres. */
   explosion(x, y, radius = 0.4, power = 1) {
-    this.flash({ col: COLORS.orange, a: 0.2 * power, ttl: 0.3 });
-    this.add({ x, y, ttl: 0.16, size: 0.34 * power, col: COLORS.yellow, a: 0.55, kind: K.GLOW });
-    this.add({ x, y, ttl: 0.55, size: 0.85 * power, grow: 1.4, col: COLORS.orange, a: 0.5, kind: K.GLOW });
-    for (let i = 0; i < 7; i++) this.add({ x: x + rnd(-0.03, 0.03), y: y + rnd(-0.03, 0.03), vx: rnd(-0.5, 0.5), vy: rnd(-0.5, 0.5), ttl: rnd(0.5, 0.9), size: rnd(0.13, 0.26), grow: rnd(0.4, 0.9), col: i % 3 ? COLORS.orange : COLORS.red, a: 0.9, kind: K.GLOW });
-    this.ring({ x, y, r0: 0.04, r1: radius * 1.35, ttl: 0.5, col: COLORS.orange, w: 0.014 });
-    this.ring({ x, y, r0: 0.02, r1: radius * 0.95, ttl: 0.34, col: COLORS.yellow, w: 0.01, delay: 0.04 });
-    this.ring({ x, y, r0: 0.02, r1: radius * 1.9, ttl: 0.8, col: COLORS.red, w: 0.008, delay: 0.1, a: 0.7 });
-    this.rayBurst({ x, y, n: 14, len: radius * 1.5, ttl: 0.42, col: COLORS.yellow });
-    this.rayBurst({ x, y, n: 9, len: radius * 1.05, ttl: 0.3, col: COLORS.yellow, spin: -1.8, a: 0.8 });
-    for (let i = 0; i < 70; i++) { const a = rnd(TAU), sp = rnd(2, 7.5); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.4, 1.0), size: rnd(0.003, 0.006), drag: 2.4, col: [COLORS.white, COLORS.yellow, COLORS.orange][i % 3], kind: K.STREAK, len: 0.05, pow: 1.1 }); }
-    for (let i = 0; i < 46; i++) { const a = rnd(TAU), sp = rnd(0.3, 2.2); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(1.1, 2.6), size: rnd(0.008, 0.022), drag: 1.5, col: i % 2 ? COLORS.orange : COLORS.yellow, flick: rnd(18, 34), kind: K.GLOW, a: 0.9 }); }
-    for (let i = 0; i < 14; i++) { const a = rnd(TAU), sp = rnd(0.25, 1.3); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(1.6, 3), size: rnd(0.06, 0.1), grow: rnd(0.1, 0.24), drag: 1.1, a: 0.6, kind: K.SMOKE, delay: rnd(0, 0.15) }); }
-    for (let i = 0; i < 20; i++) { const a = rnd(TAU), sp = rnd(1.5, 5.2); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.7, 1.5), size: rnd(0.006, 0.014), drag: 1.8, rot: rnd(TAU), vrot: rnd(-14, 14), col: i % 3 ? COLORS.orange : COLORS.yellow, kind: K.SHARD }); }
+    // 1. the flash: a white-hot core and a wash of light over the whole table, gone in a tenth of a second
+    this.flash({ col: COLORS.white, a: 0.3 * power, ttl: 0.14 });
+    this.flash({ col: COLORS.orange, a: 0.16 * power, ttl: 0.5 });
+    this.add({ x, y, ttl: 0.12, size: 0.5 * power, col: COLORS.white, a: 0.95, kind: K.GLOW });
+    // 2. the fireball: overlapping puffs that run white, yellow, orange, red, soot as they age
+    for (let i = 0; i < 16; i++) { const a = rnd(TAU), d = rnd(0.02, 0.1) * power, sp = rnd(0.3, 1.1); this.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.35, 0.9), size: rnd(0.1, 0.2) * power, grow: rnd(0.35, 0.8), drag: 2.2, col: COLORS.orange, a: 0.9, kind: K.GLOW, ramp: true, pow: 1.6 }); }
+    // 3. the shockwave: a bright front, a lagging red band, and a pale ring of dust shaken off the cloth
+    this.ring({ x, y, r0: 0.04, r1: radius * 1.4, ttl: 0.55, col: COLORS.yellow, w: 0.014, a: 0.9 });
+    this.ring({ x, y, r0: 0.02, r1: radius * 1.15, ttl: 0.7, col: COLORS.red, w: 0.01, delay: 0.05, a: 0.55 });
+    this.ring({ x, y, r0: 0.02, r1: radius * 1.9, ttl: 1.0, col: [235, 235, 220], w: 0.02, delay: 0.08, a: 0.22, pow: 0.9 });
+    this.rayBurst({ x, y, n: 12, len: radius * 1.35, ttl: 0.3, col: COLORS.yellow, a: 0.7 });
+    // 4. sparks with streaks, then slower embers that hang and flicker
+    for (let i = 0; i < 90; i++) { const a = rnd(TAU), sp = rnd(2, 8.5); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.4, 1.1), size: rnd(0.003, 0.006), drag: 2.6, col: [COLORS.white, COLORS.yellow, COLORS.orange][i % 3], kind: K.STREAK, len: 0.05 }); }
+    for (let i = 0; i < 40; i++) { const a = rnd(TAU), sp = rnd(0.3, 2.2); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(1.4, 3.2), size: rnd(0.008, 0.02), drag: 1.5, col: i % 2 ? COLORS.orange : COLORS.yellow, kind: K.GLOW, flick: rnd(14, 26), a: 0.9 }); }
+    for (let i = 0; i < 16; i++) { const a = rnd(TAU), sp = rnd(1.5, 5.2); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.7, 1.5), size: rnd(0.006, 0.014), drag: 1.8, rot: rnd(TAU), vrot: rnd(-14, 14), col: COLORS.orange, kind: K.SHARD }); }
+    // 5. smoke: big soft puffs, lit orange from inside at first, drifting up and thinning for seconds
+    for (let i = 0; i < 24; i++) { const a = rnd(TAU), sp = rnd(0.15, 1.1); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(2.2, 4.2), size: rnd(0.08, 0.14) * power, grow: rnd(0.12, 0.3), drag: 1.2, a: 0.78, kind: K.SMOKE, delay: rnd(0, 0.35) }); }
+    // 6. the scorch: a dark burn on the cloth that stays for the rest of the shot and fades slowly, with soot flecks around it
+    this.add({ x, y, ttl: 7, size: 0.2 * power, grow: 0.01, col: [8, 5, 3], a: 0.62, kind: K.SCORCH, pow: 0.3, rot: rnd(TAU) });
+    for (let i = 0; i < 12; i++) { const a = rnd(TAU), d = rnd(0.06, 0.2) * power; this.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, ttl: 7, size: rnd(0.012, 0.03), col: [8, 5, 3], a: 0.5, kind: K.SCORCH, pow: 0.3, delay: 0.1 }); }
   }
   /** A comet of fire behind a moving ball (the Explosion cue ball in flight). */
   emberTrail(x, y, vx, vy, dt) {
@@ -187,22 +194,23 @@ export class FX {
   // ---- Ghost Shot
   /** Violet motes and a soft aura drifting around the armed cue ball. */
   ghostAura(x, y, dt, t) {
-    for (let i = this.count('gaura', 34, dt); i > 0; i--) { const a = rnd(TAU), d = rnd(R * 1.0, R * 1.8); this.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.sin(a) * 0.12 + rnd(-0.03, 0.03), vy: Math.cos(a) * 0.12 + rnd(-0.03, 0.03), ttl: rnd(0.8, 1.5), size: rnd(0.006, 0.016), drag: 0.4, col: Math.random() < 0.7 ? COLORS.violet : COLORS.lilac, kind: K.GLOW, a: 0.9 }); }
+    for (let i = this.count('gaura', 34, dt); i > 0; i--) { const a = rnd(TAU), d = rnd(R * 1.0, R * 1.8); this.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.sin(a) * 0.12 + rnd(-0.03, 0.03), vy: Math.cos(a) * 0.12 + rnd(-0.03, 0.03), ttl: rnd(0.8, 1.5), size: rnd(0.006, 0.016), drag: 0.4, col: Math.random() < 0.7 ? COLORS.cyan : COLORS.ice, kind: K.GLOW, a: 0.9 }); }
   }
   /** The cue ball slips into (or out of) a ball: phase ripples, motes and a chromatic split. */
   ghostPass(x, y, dx, dy, exit = false) {
-    this.ring({ x, y, r0: 0.02, r1: 0.26, ttl: 0.55, col: COLORS.violet, w: 0.012 });
+    this.ring({ x, y, r0: 0.02, r1: 0.26, ttl: 0.55, col: COLORS.cyan, w: 0.012 });
     this.ring({ x, y, r0: 0.01, r1: 0.2, ttl: 0.45, col: COLORS.cyan, w: 0.007, delay: 0.05, a: 0.8 });
-    this.ring({ x: x + dx * 0.012, y: y + dy * 0.012, r0: 0.01, r1: 0.32, ttl: 0.7, col: COLORS.lilac, w: 0.006, delay: 0.1, a: 0.6 });
-    this.add({ x, y, ttl: 0.35, size: 0.2, grow: 0.5, col: COLORS.violet, a: 0.7, kind: K.GLOW });
-    for (let i = 0; i < 30; i++) { const a = rnd(TAU), sp = rnd(0.2, 1.5); this.add({ x, y, vx: Math.cos(a) * sp + dx * 0.5, vy: Math.sin(a) * sp + dy * 0.5, ttl: rnd(0.5, 1.2), size: rnd(0.006, 0.016), drag: 1.4, col: i % 3 ? COLORS.violet : COLORS.cyan, kind: K.GLOW, a: 0.9 }); }
-    for (let i = 0; i < 10; i++) { const a = Math.atan2(dy, dx) + rnd(-0.5, 0.5), sp = rnd(2, 5); this.add({ x, y, vx: Math.cos(a) * sp * (exit ? 1 : -0.4), vy: Math.sin(a) * sp * (exit ? 1 : -0.4), ttl: rnd(0.25, 0.5), size: 0.004, drag: 3, col: COLORS.lilac, kind: K.STREAK }); }
-    if (exit) this.flash({ col: COLORS.violet, a: 0.1, ttl: 0.25 });
+    this.ring({ x: x + dx * 0.012, y: y + dy * 0.012, r0: 0.01, r1: 0.32, ttl: 0.7, col: COLORS.ice, w: 0.006, delay: 0.1, a: 0.6 });
+    this.add({ x, y, ttl: 0.35, size: 0.2, grow: 0.5, col: COLORS.cyan, a: 0.7, kind: K.GLOW });
+    for (let i = 0; i < 30; i++) { const a = rnd(TAU), sp = rnd(0.2, 1.5); this.add({ x, y, vx: Math.cos(a) * sp + dx * 0.5, vy: Math.sin(a) * sp + dy * 0.5, ttl: rnd(0.5, 1.2), size: rnd(0.006, 0.016), drag: 1.4, col: i % 3 ? COLORS.cyan : COLORS.cyan, kind: K.GLOW, a: 0.9 }); }
+    for (let i = 0; i < 10; i++) { const a = Math.atan2(dy, dx) + rnd(-0.5, 0.5), sp = rnd(2, 5); this.add({ x, y, vx: Math.cos(a) * sp * (exit ? 1 : -0.4), vy: Math.sin(a) * sp * (exit ? 1 : -0.4), ttl: rnd(0.25, 0.5), size: 0.004, drag: 3, col: COLORS.ice, kind: K.STREAK }); }
+    if (exit) this.flash({ col: COLORS.cyan, a: 0.1, ttl: 0.25 });
   }
   /** A fading translucent copy of the ball left in the air behind it. */
-  ghostCopy(x, y, a = 1) { this.add({ x, y, ttl: 0.55, size: R * 1.05, col: COLORS.violet, kind: K.GHOST, a: 0.85 * a, pow: 1.1 }); }
+  ghostCopy(x, y, a = 1) { this.add({ x, y, ttl: 0.7, size: R * 1.05, col: COLORS.cyan, kind: K.GHOST, a: 0.7 * a, pow: 1.2 }); }
   ghostDust(x, y, vx, vy, dt) {
-    for (let i = this.count('gdust', 90, dt); i > 0; i--) this.add({ x: x + rnd(-0.01, 0.01), y: y + rnd(-0.01, 0.01), vx: -vx * 0.06 + rnd(-0.25, 0.25), vy: -vy * 0.06 + rnd(-0.25, 0.25), ttl: rnd(0.4, 0.9), size: rnd(0.005, 0.013), drag: 1.2, col: Math.random() < 0.6 ? COLORS.violet : COLORS.lilac, kind: K.GLOW });
+    for (let i = this.count('gdust', 90, dt); i > 0; i--) this.add({ x: x + rnd(-0.01, 0.01), y: y + rnd(-0.01, 0.01), vx: -vx * 0.06 + rnd(-0.25, 0.25), vy: -vy * 0.06 + rnd(-0.25, 0.25), ttl: rnd(0.4, 0.9), size: rnd(0.005, 0.013), drag: 1.2, col: Math.random() < 0.6 ? COLORS.cyan : COLORS.ice, kind: K.GLOW });
+    for (let i = this.count('gmist', 22, dt); i > 0; i--) this.add({ x: x + rnd(-0.015, 0.015), y: y + rnd(-0.015, 0.015), vx: -vx * 0.03 + rnd(-0.12, 0.12), vy: -vy * 0.03 + rnd(-0.12, 0.12), ttl: rnd(0.9, 1.6), size: rnd(0.03, 0.06), grow: 0.08, drag: 1.4, col: COLORS.ice, a: 0.4, kind: K.SMOKE });      // cold mist peeling off behind it
   }
 
   // ---- Pocket Pull
@@ -212,6 +220,11 @@ export class FX {
       const a = rnd(TAU), d = reach * rnd(0.35, 1), sp = rnd(0.25, 0.7);
       this.add({ x: px + Math.cos(a) * d, y: py + Math.sin(a) * d, vx: -Math.sin(a) * sp, vy: Math.cos(a) * sp, ttl: rnd(0.9, 1.7), size: rnd(0.006, 0.016), col: Math.random() < 0.7 ? COLORS.purple : COLORS.lilac, kind: K.GLOW, tx: px, ty: py, pull: 2.2, a: 0.95 });
     }
+  }
+  /** The felt dips toward the pocket: a dark soft bowl under the vortex and rings that slide in toward the opening. */
+  pullBowl(px, py, reach, dt) {
+    for (let i = this.count('bowl', 9, dt); i > 0; i--) this.add({ x: px, y: py, ttl: 0.5, size: reach * 0.8, col: [14, 6, 40], a: 0.5, kind: K.SMOKE, pow: 1 });
+    for (let i = this.count('prings', 2.6, dt); i > 0; i--) this.ring({ x: px, y: py, r0: reach, r1: 0.05, ttl: 0.85, col: COLORS.violet, w: 0.012, a: 0.5, pow: 0.4 });
   }
   /** A tractor stream from a ball being drawn in to the pocket. */
   tractor(bx, by, px, py, dt) {
@@ -243,5 +256,55 @@ export class FX {
     this.ring({ x, y, r0: R * 0.8, r1: 0.16, ttl: 0.5, col: COLORS.cyan, w: 0.008 });
     this.add({ x, y, ttl: 0.35, size: 0.1, grow: 0.25, col: COLORS.ice, kind: K.GLOW, a: 0.8 });
     for (let i = 0; i < 9; i++) { const a = rnd(TAU), sp = rnd(0.2, 0.8); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.1, ttl: rnd(0.5, 1), size: rnd(0.005, 0.011), drag: 1.5, col: COLORS.ice, kind: K.GLOW }); }
+  }
+
+  // ---- Curve Shot
+  /** A lime comet behind the cue ball while it bends: a bright core trail, sparks, and a faint electric flicker. */
+  curveTrail(x, y, vx, vy, dt, bending) {
+    const sp = Math.hypot(vx, vy) || 1e-6;
+    for (let i = this.count('curve', bending ? 160 : 70, dt); i > 0; i--) { const j = rnd(-0.5, 0.5); this.add({ x: x + rnd(-0.006, 0.006), y: y + rnd(-0.006, 0.006), vx: -vx / sp * rnd(0.3, 1.2) + rnd(-0.3, 0.3), vy: -vy / sp * rnd(0.3, 1.2) + rnd(-0.3, 0.3) + j * 0.1, ttl: rnd(0.25, 0.6), size: rnd(0.008, 0.018), drag: 2.2, col: Math.random() < 0.6 ? COLORS.lime : COLORS.limeLight, kind: K.GLOW, a: 0.9 }); }
+    for (let i = this.count('curveS', bending ? 60 : 20, dt); i > 0; i--) this.add({ x, y, vx: -vx * rnd(0.05, 0.2) + rnd(-1.4, 1.4), vy: -vy * rnd(0.05, 0.2) + rnd(-1.4, 1.4), ttl: rnd(0.2, 0.45), size: 0.0035, drag: 2, col: COLORS.limeLight, kind: K.STREAK, len: 0.04 });
+  }
+  /** The moment the bend starts: a lime ring and a flick of sparks. */
+  curveKick(x, y) {
+    this.ring({ x, y, r0: R * 0.9, r1: 0.22, ttl: 0.45, col: COLORS.lime, w: 0.01, a: 0.8 });
+    this.add({ x, y, ttl: 0.25, size: 0.16, col: COLORS.limeLight, a: 0.7, kind: K.GLOW });
+  }
+  /** Lime motes around the armed cue ball. */
+  curveAura(x, y, dt) {
+    for (let i = this.count('curveA', 30, dt); i > 0; i--) { const a = rnd(TAU), d = rnd(R * 1.0, R * 1.6); this.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.sin(a) * 0.35, vy: Math.cos(a) * 0.35, ttl: rnd(0.4, 0.8), size: rnd(0.006, 0.012), col: COLORS.lime, kind: K.GLOW, a: 0.8 }); }
+  }
+
+  // ---- Shield
+  /** The shield goes up: a teal ring races out, a soft glow settles, motes rise. */
+  shieldUp(x, y) {
+    this.ring({ x, y, r0: R, r1: 0.3, ttl: 0.6, col: COLORS.teal, w: 0.012, a: 0.9 });
+    this.ring({ x, y, r0: R, r1: 0.2, ttl: 0.45, col: COLORS.mint, w: 0.007, delay: 0.06, a: 0.7 });
+    this.add({ x, y, ttl: 0.5, size: 0.2, grow: 0.3, col: COLORS.teal, a: 0.7, kind: K.GLOW });
+    for (let i = 0; i < 22; i++) { const a = rnd(TAU), sp = rnd(0.3, 1.4); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.5, 1.1), size: rnd(0.006, 0.014), drag: 1.8, col: i % 2 ? COLORS.teal : COLORS.mint, kind: K.GLOW }); }
+  }
+  /** A pocket tried to take the shielded ball: a hard ring, a flash and a spray of sparks turn it away. */
+  shieldHit(x, y) {
+    this.ring({ x, y, r0: R, r1: 0.26, ttl: 0.4, col: COLORS.teal, w: 0.014, a: 1 });
+    this.add({ x, y, ttl: 0.2, size: 0.3, col: COLORS.mint, a: 0.9, kind: K.GLOW });
+    this.flash({ col: COLORS.teal, a: 0.1, ttl: 0.25 });
+    for (let i = 0; i < 30; i++) { const a = rnd(TAU), sp = rnd(1.5, 5); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.3, 0.7), size: 0.004, drag: 2.4, col: i % 2 ? COLORS.mint : COLORS.teal, kind: K.STREAK, len: 0.045 }); }
+  }
+
+  // ---- Swap
+  /** Two balls trade places: a magenta flash and ring at each spot, and glass copies that fly across to the other one. */
+  swapBurst(ax, ay, bx, by) {
+    for (const [x, y] of [[ax, ay], [bx, by]]) {
+      this.ring({ x, y, r0: R, r1: 0.24, ttl: 0.5, col: COLORS.magenta, w: 0.012, a: 0.9 });
+      this.ring({ x, y, r0: 0.02, r1: 0.16, ttl: 0.4, col: COLORS.pink, w: 0.007, delay: 0.08, a: 0.7 });
+      this.add({ x, y, ttl: 0.35, size: 0.24, grow: 0.4, col: COLORS.magenta, a: 0.8, kind: K.GLOW });
+      for (let i = 0; i < 16; i++) { const a = rnd(TAU), sp = rnd(0.4, 2.2); this.add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, ttl: rnd(0.4, 0.9), size: rnd(0.005, 0.012), drag: 1.8, col: i % 2 ? COLORS.pink : COLORS.magenta, kind: K.GLOW }); }
+    }
+    const T = 0.38;
+    for (let k = 0; k < 4; k++) {
+      this.add({ x: ax, y: ay, vx: (bx - ax) / T, vy: (by - ay) / T, ttl: T, size: R * 1.05, col: COLORS.magenta, kind: K.GHOST, a: 0.75 - k * 0.15, delay: k * 0.035, pow: 0.6 });
+      this.add({ x: bx, y: by, vx: (ax - bx) / T, vy: (ay - by) / T, ttl: T, size: R * 1.05, col: COLORS.magenta, kind: K.GHOST, a: 0.75 - k * 0.15, delay: k * 0.035, pow: 0.6 });
+    }
+    this.flash({ col: COLORS.magenta, a: 0.1, ttl: 0.3 });
   }
 }

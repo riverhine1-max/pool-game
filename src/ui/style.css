@@ -393,13 +393,13 @@ body.reduced .ld-dots i { opacity: .85; transform: none; }
 
 .locker-panel { width: min(780px, 94vw); padding: 3vh 2.6vw 3vh; border: 1px solid rgba(217,177,92,.7); border-radius: 10px; background: linear-gradient(180deg, rgba(20,14,10,.98), rgba(7,6,5,.99)); box-shadow: 0 0 0 1px #000, 0 0 0 6px rgba(18,11,7,.95), 0 0 0 7px rgba(217,177,92,.32), 0 40px 90px rgba(0,0,0,.75); }
 .locker-sub { text-align: center; margin: 1vh 0 2.4vh; font-size: clamp(10px, 1.8vh, 17px); letter-spacing: .24em; color: var(--muted); }
-.locker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6vh 1.4vw; }
-.lk-card { position: relative; height: 21vh; border: 1.5px solid rgba(255,255,255,.2); border-radius: 12px; overflow: hidden; cursor: pointer; padding: 0; background: #090a0d; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; color: var(--ivory); transition: border-color .2s, box-shadow .2s, transform .15s; }
+.locker-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.4vh 1vw; }
+.lk-card { position: relative; height: 19vh; border: 1.5px solid rgba(255,255,255,.2); border-radius: 12px; overflow: hidden; cursor: pointer; padding: 0; background: #090a0d; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; color: var(--ivory); transition: border-color .2s, box-shadow .2s, transform .15s; }
 .lk-card .art { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 5vh; }
 .lk-card .art svg, .lk-card .art img { width: 11vh; height: 11vh; filter: drop-shadow(0 0 12px rgba(255,255,255,.25)); }
 .lk-card[data-id="explosion"] { color: #ff8a2a; background: radial-gradient(circle at 50% 38%, #4a1f08, #0a0604 70%); } .lk-card[data-id="ghost"] { color: #a77bff; background: radial-gradient(circle at 50% 38%, #2a1650, #07050e 70%); }
 .lk-card[data-id="pull"] { color: #c07cff; background: radial-gradient(circle at 50% 38%, #2b123f, #07040c 70%); } .lk-card[data-id="second"] { color: #4aa8ff; background: radial-gradient(circle at 50% 38%, #0e2a4a, #040810 70%); }
-.lk-card .nm { position: relative; z-index: 1; font-size: clamp(14px, 2.8vh, 28px); letter-spacing: .22em; color: #f2ead4; text-shadow: 0 2px 8px #000; }
+.lk-card .nm { position: relative; z-index: 1; font-size: clamp(11px, 2.1vh, 22px); letter-spacing: .16em; color: #f2ead4; text-shadow: 0 2px 8px #000; }
 .lk-card .st { position: relative; z-index: 1; margin: .3vh 0 1.4vh; font-size: clamp(9px, 1.6vh, 15px); letter-spacing: .2em; color: #c9c0aa; }
 .lk-card:hover:not(.locked) { transform: translateY(-2px); border-color: #f0c660; }
 .lk-card.selected { border-color: #b98cff; box-shadow: 0 0 0 1px #b98cff, 0 0 20px rgba(160,110,255,.55); }
@@ -968,3 +968,11 @@ body.challenge .v3d { }
 /* a soft darkening toward the corners while a match is on: depth without costing a frame */
 #vignette { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .6s ease; background: radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30) 100%); }
 body:has(#hud.show) #vignette { opacity: 1; }
+
+/* the three newer powers in the Power Locker */
+.lk-card[data-id="curve"] { color: #c6ff4a; background: radial-gradient(circle at 50% 38%, #2c3d0a, #060803 70%); }
+.lk-card[data-id="shield"] { color: #3ce6aa; background: radial-gradient(circle at 50% 38%, #0b3a2e, #030907 70%); }
+.lk-card[data-id="swap"] { color: #ff5ac8; background: radial-gradient(circle at 50% 38%, #4a0f38, #08030a 70%); }
+.lk-card .st { letter-spacing: .12em; }
+
+#power-hud.two { display: grid; grid-template-columns: repeat(2, auto); column-gap: calc(8px * var(--pws, 1)); justify-items: center; }

@@ -8,7 +8,11 @@ import * as THREE from 'three';
 import { TABLE } from '../physics/table.js';
 
 const ADD_CAP = 1700, SMOKE_CAP = 320;
-const K = { GLOW: 0, STREAK: 1, SMOKE: 2, SHARD: 3, GHOST: 4, RING: 5, RAY: 6 };
+const K = { GLOW: 0, STREAK: 1, SMOKE: 2, SHARD: 3, GHOST: 4, RING: 5, RAY: 6, SCORCH: 7 };
+// white-hot to yellow to orange to red to soot, by the fraction of a fireball puff's life
+const RAMP = [[0, 1, 0.96, 0.8], [0.18, 1, 0.75, 0.3], [0.42, 0.95, 0.4, 0.1], [0.7, 0.55, 0.15, 0.06], [1, 0.2, 0.07, 0.04]];
+function ramp(k, out) { for (let i = 1; i < RAMP.length; i++) if (k <= RAMP[i][0]) { const a = RAMP[i - 1], b = RAMP[i], f = (k - a[0]) / (b[0] - a[0]); out[0] = a[1] + (b[1] - a[1]) * f; out[1] = a[2] + (b[2] - a[2]) * f; out[2] = a[3] + (b[3] - a[3]) * f; return; } out[0] = 0.2; out[1] = 0.07; out[2] = 0.04; }
+const _rc = [1, 1, 1];
 const HALF_L = TABLE.L / 2, HALF_W = TABLE.W / 2;
 
 const VERT = /* glsl */`
@@ -56,9 +60,12 @@ void main() {
     float wedge = step(abs(q.y), (0.95 - q.x) * 0.42) * step(-0.7, q.x) * step(q.x, 0.95);
     col = vCol.rgb * (0.65 + 0.7 * (q.x * 0.5 + 0.5)) + vec3(1.0, 0.85, 0.5) * pow(max(0.0, q.x), 6.0) * 0.6;
     a = wedge * vCol.a;
+  } else if (kind == 7) {                        // scorch: a burnt patch with a ragged edge
+    float n = fbm(q * 2.4 + seed * 9.0), edge = smoothstep(1.0, 0.2, r + (n - 0.5) * 0.6);
+    col = vCol.rgb; a = edge * vCol.a * (0.5 + 0.7 * (1.0 - r));
   } else if (kind == 4) {                        // ghost copy: a translucent ball with a bright rim
     float rim = exp(-pow((r - 0.8) / 0.07, 2.0)), body = smoothstep(0.88, 0.0, r) * 0.3, inner = exp(-pow((r - 0.45) / 0.18, 2.0)) * 0.18;
-    col = vCol.rgb * (body + inner) * 1.6 + vec3(0.85, 0.7, 1.0) * rim * 1.25;
+    col = vCol.rgb * (body + inner) * 1.6 + mix(vec3(0.9, 0.97, 1.0), vCol.rgb, 0.4) * rim * 1.25;
     a = (rim * 0.95 + body + inner) * vCol.a;
   } else if (kind == 5) {                        // ring: a thin bright line with a soft glow either side
     float w = max(0.01, prm), d = abs(r - 0.9);
@@ -117,7 +124,9 @@ export class FX3D {
       const k = q.age / q.ttl, fade = Math.pow(1 - k, q.pow) * (k < 0.06 ? k / 0.06 : 1);
       let a = q.a * fade; if (q.flick) a *= 0.7 + 0.3 * Math.sin(q.age * q.flick + i);
       if (a <= 0.01) continue;
-      const c = q.col, r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+      const c = q.col; let r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+      if (q.ramp) { ramp(k, _rc); r = _rc[0]; g = _rc[1]; b = _rc[2]; }
+      if (q.kind === 5) { this._put(S, q.x, q.y, Z - 0.068, q.size * 2, q.size * 2, q.rot, r, g, b, Math.min(1, a), K.SCORCH, k, (i * 0.137) % 1, 0); continue; }
       if (q.kind === 2) { const fadeS = k < 0.15 ? k / 0.15 : (1 - k); this._put(S, q.x, q.y, Z - 0.01, q.size * 2, q.size * 2, q.rot + q.age * 0.15, 0.2 + r * 0.2, 0.18 + g * 0.2, 0.18 + b * 0.2, Math.max(0, q.a * fadeS), K.SMOKE, k, (i * 0.137) % 1, 0); continue; }
       if (q.kind === 0) this._put(A, q.x, q.y, Z, q.size * 2.2, q.size * 2.2, 0, r, g, b, Math.min(1, a), K.GLOW, k, 0, 0);
       else if (q.kind === 4) this._put(A, q.x, q.y, Z, q.size * 2, q.size * 2, 0, r, g, b, Math.min(1, a), K.GHOST, k, 0, 0);

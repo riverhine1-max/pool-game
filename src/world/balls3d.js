@@ -77,8 +77,8 @@ export class Balls3D {
     this._cueDirty = true;
     let cr = 1, cg = 1, cb = 1, er = 0, eg = 0, eb = 0, op = 1;
     if (st.crack > 0.01) { const p = st.crack * (0.6 + 0.4 * Math.sin(t * 5.5)); er += p; eg += p; eb += p; m.emissiveIntensity = 1.4; }           // the glow map is orange: white emissive shows it as is
-    if (st.shimmer > 0.01) { const p = st.shimmer * (0.12 + 0.12 * Math.sin(t * 6)); cr -= 0.12 * st.shimmer; cg -= 0.22 * st.shimmer; er += 0.55 * p; eg += 0.2 * p; eb += 1.0 * p; }
-    if (st.ghost > 0.01) { op = 1 - 0.5 * st.ghost; cr -= 0.35 * st.ghost; cg -= 0.6 * st.ghost; er += 0.25 * st.ghost; eg += 0.08 * st.ghost; eb += 0.5 * st.ghost; }
+    if (st.shimmer > 0.01) { const p = st.shimmer * (0.12 + 0.12 * Math.sin(t * 6)); cr -= 0.2 * st.shimmer; cg -= 0.04 * st.shimmer; er += 0.1 * p; eg += 0.7 * p; eb += 1.0 * p; }
+    if (st.ghost > 0.01) { op = 1 - 0.66 * st.ghost; cr -= 0.42 * st.ghost; cg -= 0.18 * st.ghost; er += 0.12 * st.ghost; eg += 0.5 * st.ghost; eb += 0.7 * st.ghost; m.emissiveIntensity = 1; }      // glass: mostly see-through, lit cool from inside
     if (st.flash > 0.01) { const f = st.flash; cr -= 0.55 * f; cg -= 0.18 * f; er += 0.1 * f; eg += 0.55 * f; eb += 0.75 * f; }
     if (st.crack <= 0.01) m.emissiveIntensity = 1;
     m.transparent = op < 0.999; m.opacity = op;

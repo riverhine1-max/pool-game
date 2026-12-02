@@ -13,7 +13,7 @@ import { Practice } from '../rules/practice.js';
 import { EightBall, validPlacement, nearestPlacement, respotPosition } from '../rules/eightBall.js';
 import { computeGuide } from '../render/guide.js';
 import { AIClient } from '../ai/aiClient.js';
-import { explosionHook, pullField } from '../physics/powers.js';
+import { explosionHook, pullField, curveField, curvePath } from '../physics/powers.js';
 import { flameStar, ghostCopies, pocketSwirl } from '../render/powerfx.js';
 import { COLORS } from '../render/fx.js';
 import { PowerSet } from './powers.js';
@@ -67,7 +67,7 @@ export class Game {
     this.lastTs = 0;
     this.powers = [new PowerSet(), new PowerSet()];
     this.ledger = new Ledger(); this.matchStats = freshStats(); this.xpMatch = false; this.practice = false;
-    this.rewind = null; this.rewindHold = false; this.rewindT = 0; this.rewindAnim = null; this._shot = null;
+    this.rewind = null; this.rewindHold = false; this.rewindT = 0; this.rewindAnim = null; this._shot = null; this.shield = null;
     this._loop = this._loop.bind(this);
   }
 
@@ -82,7 +82,7 @@ export class Game {
     this.practice = mode === 'practice';
     if (this.practice) for (const ps of this.powers) ps.free = true;            // Practice: every power, unlimited
     this.xpMatch = !!xp && !this.twoPlayer && mode !== 'practice';
-    this.ledger = new Ledger(); this.matchStats = freshStats(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null;
+    this.ledger = new Ledger(); this.matchStats = freshStats(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this.shield = null;
     this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear(); if (this.audio) { this.audio.quiet = false; this.audio.suppressBallUntil = 0; }       // a restart or rematch clears every pending effect
     this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
@@ -200,7 +200,7 @@ export class Game {
     this.practice = false; this.xpMatch = !!d.xp;
     this.ledger = Object.assign(new Ledger(), { items: d.ledger.items || [], shot: d.ledger.shot || 0, oppPots: d.ledger.oppPots || 0, myPots: d.ledger.myPots || 0 });
     this.matchStats = { ...freshStats(), ...(d.stats || {}) };
-    this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this._rp = null; this._rec = null;
+    this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this.shield = null; this._rp = null; this._rec = null;
     this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear();
     this.mode = d.mode; this.difficulty = d.difficulty; this.raceTo = d.raceTo; this.score = [...d.score]; this.lastBreaker = d.lastBreaker || 1;
     this.names = [...d.names];
@@ -555,8 +555,9 @@ export class Game {
     // what this shot is: its snapshot (for Second Chance), the power it spends, and what counted as legal beforehand
     const ps = this.powers[this.owner - 1];
     const snap = this._takeSnapshot();
-    if (human && ps.armed && ps.needsTarget() && ps.target == null) this.hud.toast(POWERS[ps.armed].name.toUpperCase(), 'warn', 'NO BALL IN YOUR LINE: POWER KEPT');
+    if (human && ps.armed && ps.needsTarget() && !ps.armedReady()) this.hud.toast(POWERS[ps.armed].name.toUpperCase(), 'warn', ps.armed === 'swap' ? 'PICK TWO BALLS FIRST: POWER KEPT' : ps.armed === 'shield' ? 'PICK A BALL FIRST: POWER KEPT' : 'NO BALL IN YOUR LINE: POWER KEPT');
     const used = ps.commit();
+    if (used && used.id === 'shield') { this.shield = { ids: used.targets.slice(), owner: this.owner, tier: used.tier, t0: this.time }; this.audio.play('armed'); if (this.scene.fx) for (const id of this.shield.ids) { const b = this.engine.byId[id]; if (b) this.scene.fx.shieldUp(b.x, b.y); } }
     this._shot = {
       player: this.owner, used, idx: this.ledger.beginShot(), snap, paths: Object.fromEntries(this.engine.balls.filter((x) => !x.pocketed).map((x) => [x.id, [{ x: x.x, y: x.y }]])),
       targets: this.rules.targets(this.owner).slice(), openTable: this.rules.phase === 'open' || this.rules.phase === 'break', brk: this.rules.phase === 'break',
@@ -704,6 +705,11 @@ export class Game {
       if (fx && c) { fx.ghostPass(ev.x, ev.y, c.vx / sp, c.vy / sp, false); if (this.scene.light) this.scene.light(ev.x, ev.y, 0x9a5cff, 3, 0.6); if (this.scene.shake) this.scene.shake(3, 0.25); }
       this.audio.play('whoosh');
       if (this._shot) this._shot.after = { t0: this.time };
+    } else if (ev.type === 'shield') {
+      if (this.scene.fx) this.scene.fx.shieldHit(ev.x, ev.y);
+      if (this.scene.light) this.scene.light(ev.x, ev.y, 0x3ce6aa, 3.5, 0.6);
+      if (this.scene.shake) this.scene.shake(4, 0.25);
+      this.audio.play('jaw', { speed: Math.max(1.5, ev.speed) });
     } else if (ev.type === 'rail') this.audio.play('rail', { speed: ev.speed });
     else if (ev.type === 'jaw') this.audio.play('jaw', { speed: ev.speed });
     else if (ev.type === 'pocket') {
@@ -805,16 +811,37 @@ export class Game {
   _dashArrow(g, v, x0, y0, dx, dy, len, col) {
     const sx0 = v.X(x0), sy0 = v.Y(y0), sx1 = v.X(x0 + dx * len), sy1 = v.Y(y0 + dy * len), t = this.time;
     const ang = Math.atan2(sy1 - sy0, sx1 - sx0), ah = 11 * v.dpr;
-    g.save(); g.strokeStyle = 'rgba(150,90,255,.28)'; g.lineWidth = 7 * v.dpr; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx1, sy1); g.stroke();       // a soft glow under the line
+    g.save(); g.strokeStyle = 'rgba(70,190,255,.28)'; g.lineWidth = 7 * v.dpr; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx1, sy1); g.stroke();       // a soft glow under the line
     g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.4 * v.dpr; g.setLineDash([10 * v.dpr, 7 * v.dpr]); g.lineDashOffset = -t * 36 * v.dpr;        // dashes that flow toward the arrow
     g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx1 - Math.cos(ang) * ah * 0.6, sy1 - Math.sin(ang) * ah * 0.6); g.stroke(); g.setLineDash([]);
-    { const k = (t * 0.9) % 1, px = sx0 + (sx1 - sx0) * k, py = sy0 + (sy1 - sy0) * k; g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(235,205,255,.95)'; g.beginPath(); g.arc(px, py, 4 * v.dpr, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(170,100,255,.35)'; g.beginPath(); g.arc(px, py, 11 * v.dpr, 0, Math.PI * 2); g.fill(); g.restore(); }       // a light running along it
+    { const k = (t * 0.9) % 1, px = sx0 + (sx1 - sx0) * k, py = sy0 + (sy1 - sy0) * k; g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(220,250,255,.95)'; g.beginPath(); g.arc(px, py, 4 * v.dpr, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(170,100,255,.35)'; g.beginPath(); g.arc(px, py, 11 * v.dpr, 0, Math.PI * 2); g.fill(); g.restore(); }       // a light running along it
     g.beginPath(); g.moveTo(sx1, sy1); g.lineTo(sx1 - Math.cos(ang - 0.45) * ah, sy1 - Math.sin(ang - 0.45) * ah); g.lineTo(sx1 - Math.cos(ang + 0.45) * ah, sy1 - Math.sin(ang + 0.45) * ah); g.closePath(); g.fill();
     g.restore();
   }
 
-  /** On-table drawings for the powers: targeting while aiming, and Ghost Shot's line and ring during the shot. */
+  /** A teal bubble around a protected ball: a soft rim, a bright edge and six turning hex arcs. */
+  _bubble(g, v, b, t, s = 1) {
+    const x = v.X(b.x), y = v.Y(b.y), r = R * v.s * 1.6;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const gr = g.createRadialGradient(x, y, r * 0.55, x, y, r); gr.addColorStop(0, 'rgba(60,230,170,0)'); gr.addColorStop(0.8, `rgba(60,230,170,${0.16 * s})`); gr.addColorStop(1, `rgba(170,255,230,${0.5 * s})`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = `rgba(200,255,240,${0.8 * s})`; g.lineWidth = 1.8 * v.dpr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = `rgba(120,250,200,${0.7 * s})`; g.lineWidth = 2.4 * v.dpr; g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) { const a = t * 0.8 + (i / 6) * Math.PI * 2; g.beginPath(); g.arc(x, y, r * 0.86, a, a + 0.55); g.stroke(); }
+    g.restore();
+  }
+
+  /** On-table drawings for the powers: targeting while aiming, a live Shield bubble, and the shot in flight. */
   _powerOverlay() {
+    const base = this._powerOverlayBase(), sh = this.shield;
+    if (!sh) return base;
+    return (g, v, fx, dt) => {
+      for (const id of sh.ids) { const b = this.engine.byId[id]; if (b && !b.pocketed) this._bubble(g, v, b, this.time, 0.75 + 0.25 * Math.sin(this.time * 3)); }
+      if (base) base(g, v, fx, dt);
+    };
+  }
+
+  _powerOverlayBase() {
     const eng = this.engine, t = this.time, sh = this._shot;
     // Ghost Shot in flight: a violet ring while the cue ball is inside the ball it passes through, then the dashed line runs on to the next ball
     if (this.phase === 'rolling' && sh && sh.used && sh.used.id === 'ghost' && eng.ghost && eng.cue && !eng.cue.pocketed) {
@@ -826,7 +853,7 @@ export class Game {
         } else if (st === 'done' && sh.after && t - sh.after.t0 < 1.6) {
           const sp = Math.hypot(c.vx, c.vy); if (sp < 0.3) return;
           const dx = c.vx / sp, dy = c.vy / sp, hit = this._rayAhead(c.x, c.y, dx, dy, [sh.used.target]);
-          this._dashArrow(g, v, c.x + dx * R * 1.3, c.y + dy * R * 1.3, dx, dy, Math.max(0.05, (hit ? hit.t : this._railDist(c.x, c.y, dx, dy)) - R * 1.3), `rgba(196,160,255,${0.85 * (1 - (t - sh.after.t0) / 1.6)})`);
+          this._dashArrow(g, v, c.x + dx * R * 1.3, c.y + dy * R * 1.3, dx, dy, Math.max(0.05, (hit ? hit.t : this._railDist(c.x, c.y, dx, dy)) - R * 1.3), `rgba(150,225,255,${0.85 * (1 - (t - sh.after.t0) / 1.6)})`);
         }
       };
     }
@@ -841,12 +868,12 @@ export class Game {
         if (tg != null && eng.byId[tg] && !eng.byId[tg].pocketed) {
           const b = eng.byId[tg];                                                   // the ball the cue ball will pass through: a violet ring
           const bx = v.X(b.x), by = v.Y(b.y), br = R * v.s * 1.5;                       // the ball the cue ball will pass through: a glowing ring with turning rune dashes
-          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(150,90,255,.3)'; g.lineWidth = 6 * v.dpr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke();
-          g.strokeStyle = `rgba(215,170,255,${0.85 + 0.15 * pulse})`; g.lineWidth = 2.2 * v.dpr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke();
+          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(70,190,255,.3)'; g.lineWidth = 6 * v.dpr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = `rgba(170,235,255,${0.85 + 0.15 * pulse})`; g.lineWidth = 2.2 * v.dpr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.stroke();
           g.setLineDash([5 * v.dpr, 9 * v.dpr]); g.lineDashOffset = t * 30 * v.dpr; g.beginPath(); g.arc(bx, by, br * 1.35, 0, Math.PI * 2); g.stroke(); g.restore();
           if (fx) fx.ghostAura(b.x, b.y, dt * 0.4, t);
           const nxt = this._rayAhead(c.x, c.y, dx, dy, [tg]);                       // the dashed line runs through it to whatever is behind
-          this._dashArrow(g, v, c.x + dx * R * 1.6, c.y + dy * R * 1.6, dx, dy, Math.max(0.05, (nxt ? nxt.t : this._railDist(c.x, c.y, dx, dy)) - R * 1.6), 'rgba(196,160,255,.92)');
+          this._dashArrow(g, v, c.x + dx * R * 1.6, c.y + dy * R * 1.6, dx, dy, Math.max(0.05, (nxt ? nxt.t : this._railDist(c.x, c.y, dx, dy)) - R * 1.6), 'rgba(150,225,255,.92)');
         }
         { const ux = v.X(c.x + dx * 0.1) - v.X(c.x), uy = v.Y(c.y + dy * 0.1) - v.Y(c.y), ul = Math.hypot(ux, uy) || 1;       // violet copies trail behind the cue ball, as in the icon
           ghostCopies(g, v.X(c.x), v.Y(c.y), R * v.s, ux / ul, uy / ul, 0.8 + 0.2 * pulse); }
@@ -867,8 +894,34 @@ export class Game {
         const c = eng.cue, cx = v.X(c.x), cy = v.Y(c.y), rr = R * v.s;               // a thin purple band orbits the cue ball
         g.lineWidth = 1.6 * v.dpr;
         for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(190,120,255,${0.8 - i * 0.3})`; g.beginPath(); g.ellipse(cx, cy, rr * (1.55 + i * 0.25), rr * (0.7 + i * 0.1), t * (1.8 + i) + i, 0, Math.PI * 2); g.stroke(); }
+      } else if (ps.armed === 'curve') {
+        const c = eng.cue, st = powerStats('curve', ps.get('curve') ? ps.get('curve').tier : 1), cp = curvePath(eng.balls, c.x, c.y, this.aim, { bendDeg: st.bendDeg, dir: ps.dir }, TABLE.L, TABLE.W);
+        g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
+        g.strokeStyle = 'rgba(190,255,80,.22)'; g.lineWidth = 7 * v.dpr; g.beginPath(); cp.pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke();
+        g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(225,255,150,.95)'; g.lineWidth = 2.4 * v.dpr; g.setLineDash([10 * v.dpr, 7 * v.dpr]); g.lineDashOffset = -t * 36 * v.dpr;
+        g.beginPath(); cp.pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke(); g.setLineDash([]);
+        const e = cp.pts[cp.pts.length - 1]; g.strokeStyle = 'rgba(225,255,150,.9)'; g.lineWidth = 2 * v.dpr; g.beginPath(); g.arc(v.X(e.x), v.Y(e.y), R * v.s, 0, Math.PI * 2); g.stroke();
+        if (cp.hit) { g.strokeStyle = `rgba(190,255,80,${0.55 + 0.25 * pulse})`; g.beginPath(); g.arc(v.X(cp.hit.x), v.Y(cp.hit.y), R * v.s * 1.5, 0, Math.PI * 2); g.stroke(); }
+        g.restore();
+        if (fx) fx.curveAura(c.x, c.y, dt);
+      } else if (ps.armed === 'shield' || ps.armed === 'swap') {
+        const pick = ps.armed === 'shield' ? 'rgba(60,230,170,' : 'rgba(255,90,200,';
+        for (const b of eng.balls) {
+          if (b.id === 0 || b.pocketed) continue;
+          const sel = ps.targets.includes(b.id), x = v.X(b.x), y = v.Y(b.y);
+          if (sel && ps.armed === 'shield') { this._bubble(g, v, b, t, 1); continue; }
+          g.save(); g.strokeStyle = pick + (sel ? 0.95 : 0.28) + ')'; g.lineWidth = (sel ? 2.6 : 1.4) * v.dpr; g.setLineDash(sel ? [] : [5 * v.dpr, 6 * v.dpr]); g.lineDashOffset = -t * 14 * v.dpr; g.beginPath(); g.arc(x, y, R * v.s * (sel ? 1.55 : 1.4), 0, Math.PI * 2); g.stroke(); g.restore();
+        }
+        if (ps.armed === 'swap' && ps.targets.length === 1) {                                      // a thin line to every other ball it could trade with
+          const a = eng.byId[ps.targets[0]], reach = powerStats('swap', ps.get('swap') ? ps.get('swap').tier : 1).reach;
+          g.save(); g.strokeStyle = 'rgba(255,150,225,.22)'; g.lineWidth = 1.2 * v.dpr; g.setLineDash([3 * v.dpr, 7 * v.dpr]);
+          for (const b of eng.balls) { if (b.id === 0 || b.pocketed || b === a || Math.hypot(a.x - b.x, a.y - b.y) > reach) continue; g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(b.x), v.Y(b.y)); g.stroke(); }
+          g.restore();
+        }
       } else if (ps.armed === 'explosion') {
         const c = eng.cue; flameStar(g, v.X(c.x), v.Y(c.y), R * v.s, t, 0.55 + 0.25 * pulse);
+        { const gd = computeGuide(eng, this.aim), ob = gd && gd.type === 'ball' ? eng.byId[gd.ballId] : null;       // the blast reach, drawn around the ball the cue ball will hit first
+          if (ob) { const st = powerStats('explosion', ps.get('explosion') ? ps.get('explosion').tier : 1); g.save(); g.strokeStyle = `rgba(255,150,60,${0.5 + 0.2 * pulse})`; g.lineWidth = 1.6 * v.dpr; g.setLineDash([10 * v.dpr, 8 * v.dpr]); g.beginPath(); g.arc(v.X(ob.x), v.Y(ob.y), (st.radius + 2 * R) * v.s, 0, Math.PI * 2); g.stroke(); g.restore(); } }
         if (fx) fx.emberAura(c.x, c.y, dt);
       }
       g.restore();
@@ -890,13 +943,15 @@ export class Game {
 
   /** Put the armed power's physics into the engine for this shot. */
   _installPower(eng) {
-    eng.hooks = null; eng.powerField = null; eng.ghost = null;
+    eng.hooks = null; eng.powerField = null; eng.ghost = null; eng.shield = null;
     const sh = this._shot, u = sh && sh.used;
+    if (this.shield && sh && sh.player !== this.shield.owner) eng.shield = new Set(this.shield.ids);       // the owner's ball is safe from the opponent's shot
     if (!u) return;
     const st = powerStats(u.id, u.tier);
     const legal = (id) => sh.brk || sh.targets.includes(id);
     if (u.id === 'explosion') { sh.hook = explosionHook({ radius: st.radius, peak: st.peak, isLegal: legal }); eng.hooks = { contact: sh.hook }; }
     else if (u.id === 'ghost') eng.ghost = { id: u.target, state: 'armed' };
+    else if (u.id === 'curve') { sh.curve = curveField({ bendDeg: st.bendDeg, dir: u.dir }); eng.powerField = sh.curve; eng.hooks = { contact: sh.curve.contact }; }
     else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, pull: st.pull, maxBalls: st.maxBalls, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
   }
 
@@ -923,7 +978,7 @@ export class Game {
       if (!sh.hook.fired && cue && !cue.pocketed) fx.emberTrail(cue.x, cue.y, cue.vx, cue.vy, dt);               // a comet of fire until it touches something
       if (sh.hook && sh.hook.fired && !sh.fxDone) {
         sh.fxDone = true; const f = sh.hook.fired;
-        if (f.skipped) this.hud.toast('EXPLOSION', 'warn', 'FIRST CONTACT WAS NOT LEGAL — NO BLAST');
+        if (f.skipped) { this.powers[this.owner - 1].refund('explosion'); this.hud.powers(this); this.hud.toast('EXPLOSION', 'warn', 'FIRST CONTACT WAS NOT LEGAL — NO BLAST, YOU KEEP IT'); }
         else {
           const st = powerStats('explosion', u.tier), rad = st.radius + 2 * R;
           this.effects.push({ kind: 'blast', x: f.x, y: f.y, t0: this.time, dur: 0.6 });
@@ -937,10 +992,15 @@ export class Game {
     }
     if (u.id === 'ghost' && cue && !cue.pocketed) {
       const gs = this.engine.ghost && this.engine.ghost.state, sp = Math.hypot(cue.vx, cue.vy) || 1;
-      if (gs === 'passing') { fx.ghostDust(cue.x, cue.y, cue.vx, cue.vy, dt); if (this.time - (sh.lastCopy || -1) > 0.04) { sh.lastCopy = this.time; fx.ghostCopy(cue.x, cue.y); } }
-      if (sh.gPrev === 'passing' && gs === 'done') { fx.ghostPass(cue.x, cue.y, cue.vx / sp, cue.vy / sp, true); if (this.scene.light) this.scene.light(cue.x, cue.y, 0x9a5cff, 3, 0.6); }          // out the other side
+      if (gs === 'passing') { fx.ghostDust(cue.x, cue.y, cue.vx, cue.vy, dt); if (this.time - (sh.lastCopy || -1) > 0.025) { sh.lastCopy = this.time; fx.ghostCopy(cue.x, cue.y); } }
+      if (sh.gPrev === 'passing' && gs === 'done') { fx.ghostPass(cue.x, cue.y, cue.vx / sp, cue.vy / sp, true); if (this.scene.light) this.scene.light(cue.x, cue.y, 0x6fd4ff, 3, 0.6); }          // out the other side
       if (gs === 'done' && sh.after && this.time - sh.after.t0 < 0.9) { fx.ghostDust(cue.x, cue.y, cue.vx, cue.vy, dt * 0.6); if (this.time - (sh.lastCopy || -1) > 0.07) { sh.lastCopy = this.time; fx.ghostCopy(cue.x, cue.y, 0.6); } }
       sh.gPrev = gs;
+    }
+    if (u.id === 'curve' && cue && !cue.pocketed && sh.curve) {
+      const bending = sh.curve.active && !sh.curve.ended && Math.hypot(cue.vx, cue.vy) > 0.15;
+      if (bending && !sh.kicked) { sh.kicked = true; fx.curveKick(cue.x, cue.y); if (this.scene.light) this.scene.light(cue.x, cue.y, 0xbfff50, 3, 0.6); this.audio.play('whoosh'); }
+      if (!sh.curve.ended && Math.hypot(cue.vx, cue.vy) > 0.12) fx.curveTrail(cue.x, cue.y, cue.vx, cue.vy, dt, bending);
     }
     if (u.id === 'pull' && sh.field && sh.field.active) {
       const pk = this._pocketPos(u.target), real = TABLE.pockets[u.target], st = powerStats('pull', u.tier);
@@ -950,7 +1010,7 @@ export class Game {
         if (this.scene.light) this.scene.light(pk.x, pk.y, 0xa855ff, 3.5, 1.2);
       }
       const live = sh.pullFx.live();
-      fx.vortex(pk.x, pk.y, Math.min(st.radius, 0.5), dt, 40 + 40 * Math.min(3, live.length));
+      fx.vortex(pk.x, pk.y, Math.min(st.radius, 0.5), dt, 40 + 40 * Math.min(3, live.length)); fx.pullBowl(pk.x, pk.y, st.radius, dt);
       for (const b of live) fx.tractor(b.x, b.y, pk.x, pk.y, dt);
     }
   }
@@ -962,6 +1022,7 @@ export class Game {
     const a = analyseShot(this.shotEvents, legal);
     const ps = this.powers[player - 1];
     ps.afterShot();                                                         // a power that rested through this shot is ready again
+    if (this.shield && player !== this.shield.owner) this.shield = null;     // the opponent's shot is over: the shield drops
     if (this.xpMatch) {
       if (player === 1) { this.ledger.addShot(a); if (a.notices.length) this.hud.notice(a.notices.join('  ·  ')); }
       else this.ledger.noteOpponentPots(legal.length);
@@ -988,14 +1049,52 @@ export class Game {
     if (!ps.has(id) || id === 'second') return false;
     if (this.rules.phase === 'break' && !ps.free) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', 'NO POWERS ON THE BREAK'); return false; }
     if (!ps.ready(id)) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', ps.why(id)); return false; }
+    if (id === 'curve' && ps.armed === 'curve' && ps.dir < 0) { ps.dir = 1; this.audio.play('tick'); this.hud.toast('CURVE SHOT', 'good', 'BENDS LEFT · PRESS AGAIN TO CANCEL'); this.hud.powers(this); return true; }
     ps.arm(id); this.audio.play('armed');
-    if (ps.armed) this.hud.toast(POWERS[id].name.toUpperCase(), 'good', id === 'ghost' ? 'PASSES THROUGH THE FIRST BALL IN YOUR LINE' : id === 'pull' ? 'BEST POCKET PICKED · CLICK ANOTHER TO CHANGE' : 'ON THE FIRST LEGAL CONTACT');
+    if (ps.armed === 'shield') this._autoShield(ps);
+    if (ps.armed) this.hud.toast(POWERS[id].name.toUpperCase(), 'good', id === 'ghost' ? 'PASSES THROUGH THE FIRST BALL IN YOUR LINE' : id === 'pull' ? 'BEST POCKET PICKED · CLICK ANOTHER TO CHANGE' : id === 'curve' ? 'BENDS RIGHT · PRESS AGAIN TO BEND LEFT' : id === 'shield' ? 'CLICK A BALL TO PROTECT IT' : id === 'swap' ? 'CLICK TWO BALLS TO SWAP THEM' : 'ON THE FIRST LEGAL CONTACT');
     this.hud.powers(this);
     return true;
   }
 
+  /** Swap: the two chosen balls trade places on the spot, then the shot goes ahead as usual. */
+  _doSwap(ps) {
+    const [ia, ib] = ps.targets, a = this.engine.byId[ia], b = this.engine.byId[ib];
+    const reach = powerStats('swap', ps.get('swap') ? ps.get('swap').tier : 1).reach;
+    if (!a || !b || a.pocketed || b.pocketed) { ps.targets = []; return; }
+    if (Math.hypot(a.x - b.x, a.y - b.y) > reach) { ps.targets = []; this.audio.play('deny'); this.hud.toast('SWAP', 'warn', 'TOO FAR APART FOR YOUR TIER'); this.hud.powers(this); return; }
+    const ax = a.x, ay = a.y;
+    a.x = b.x; a.y = b.y; b.x = ax; b.y = ay; a.vx = a.vy = b.vx = b.vy = 0;
+    ps.spendNow('swap'); this.audio.play('whoosh');
+    if (this.scene.fx) this.scene.fx.swapBurst(ax, ay, a.x, a.y);
+    if (this.scene.light) { this.scene.light(ax, ay, 0xff5ac8, 3, 0.6); this.scene.light(a.x, a.y, 0xff5ac8, 3, 0.6); }
+    this.hud.toast('SWAP', 'good', 'THEY TRADED PLACES'); this.hud.powers(this);
+  }
+
   /** Pocket Pull: a click right on a pocket's mouth chooses that pocket by hand. Every other click (including one on a ball) just aims and charges the shot. */
+  /** The ball under a click (not the cue ball), or null. */
+  _ballAt(x, y) {
+    let best = null, bd = R * 1.35;
+    for (const b of this.engine.balls) { if (b.id === 0 || b.pocketed) continue; const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
+    return best;
+  }
+  /** Shield: start with the legal ball that sits closest to a pocket (the one most at risk); a click changes it. */
+  _autoShield(ps) {
+    const legal = this.rules.targets(this.owner); let best = null, bd = Infinity;
+    for (const b of this.engine.balls) { if (b.id === 0 || b.pocketed || !legal.includes(b.id)) continue; const d = Math.min(...TABLE.pockets.map((p) => Math.hypot(p.x - b.x, p.y - b.y))); if (d < bd) { bd = d; best = b; } }
+    ps.targets = best ? [best.id] : [];
+  }
   _pickTarget(ps, x, y) {
+    if (ps.armed === 'shield' || ps.armed === 'swap') {
+      const b = this._ballAt(x, y); if (!b) return false;
+      const max = ps.armed === 'shield' ? (powerStats('shield', ps.get('shield') ? ps.get('shield').tier : 1).maxBalls || 1) : 2;
+      const i = ps.targets.indexOf(b.id);
+      if (i >= 0) ps.targets.splice(i, 1);
+      else { if (ps.targets.length >= max) ps.targets.shift(); ps.targets.push(b.id); }
+      this.audio.play('tick'); this.hud.powers(this);
+      if (ps.armed === 'swap' && ps.targets.length === 2) this._doSwap(ps);
+      return true;
+    }
     if (ps.armed === 'pull') {
       let best = null, bd = 0.07;
       for (const p of TABLE.pockets) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
@@ -1011,7 +1110,7 @@ export class Game {
    */
   _autoTarget() {
     const ps = this.powers[this.owner - 1];
-    if (!ps || !ps.armed || !ps.needsTarget() || ps.manual) return;
+    if (!ps || !ps.armed || !ps.needsTarget() || ps.manual || ps.armed === 'shield' || ps.armed === 'swap') return;
     const g = computeGuide(this.engine, this.aim);
     if (!g || g.type !== 'ball') { ps.target = null; return; }
     if (ps.armed === 'ghost') { ps.target = g.ballId; return; }
@@ -1148,7 +1247,7 @@ export class Game {
     const style = assist === 'easy' ? 'pro' : assist === 'hard' ? (this.practice || this.twoPlayer ? 'line' : 'short') : (rank[cap] >= rank.pro ? 'pro' : cap);
     if (humanAim && this.phase === 'aim' && style !== 'off') {
       guide = computeGuide(eng, this.aim);
-      { const gp = this.powers[this.owner - 1]; if (gp && gp.armed === 'ghost' && gp.target != null) guide = null; }       // Ghost Shot draws its own dashed line through the ball
+      { const gp = this.powers[this.owner - 1]; if (gp && ((gp.armed === 'ghost' && gp.target != null) || gp.armed === 'curve')) guide = null; }       // Ghost Shot draws its own dashed line through the ball
       if (guide && style === 'short') { const c = eng.cue, L = 0.55; guide = { ...guide, type: 'none', end: { x: c.x + Math.cos(this.aim) * L, y: c.y + Math.sin(this.aim) * L }, bounce: null, deflect: null }; }
     }
     // Spin preview: with english / follow / draw dialled in, show where the cue ball goes after it hits the first ball

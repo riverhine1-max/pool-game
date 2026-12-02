@@ -72,3 +72,38 @@ export function pullField({ pocket, radius, bendDeg, pull = 2.6, maxBalls = Infi
   f.active = false; f.lastBall = null; f.used = used; f.pulled = new Set();
   return f;
 }
+
+/**
+ * Curve Shot: the cue ball's heading turns steadily as it rolls, a fixed number of degrees per metre travelled
+ * (so the bend does not depend on how hard it is hit), up to `bendDeg` in all, until it first touches another ball.
+ * `dir` +1 bends to the left of the direction of travel, -1 to the right. Install `f` as `engine.powerField` and
+ * `f.contact` as the engine's contact hook. `f.angle` is how far it has bent so far (radians), for the visuals.
+ */
+export function curveField({ bendDeg, dir = -1, length = 1.1 }) {
+  const max = (bendDeg * Math.PI) / 180; let done = 0, ended = false;
+  const f = (b, dt) => {
+    if (ended || b.id !== 0 || b.pocketed || done >= max) return null;
+    const sp = Math.hypot(b.vx, b.vy); if (sp < 0.12) return null;
+    const dth = Math.min(max - done, (max / length) * sp * dt) * dir;
+    done += Math.abs(dth); f.angle = done; f.active = true;
+    const c = Math.cos(dth), s = Math.sin(dth);
+    return [((b.vx * c - b.vy * s) - b.vx) / dt, ((b.vx * s + b.vy * c) - b.vy) / dt];
+  };
+  f.contact = (a, b) => { if (a.id === 0 || b.id === 0) { ended = true; f.ended = true; } };
+  f.angle = 0; f.active = false; f.ended = false; f.dir = dir;
+  return f;
+}
+
+/** The path a curve shot's cue ball will take from (x, y): heading `aim` turning at the same rate, until it would touch a ball or a rail. */
+export function curvePath(balls, x, y, aim, { bendDeg, dir = -1, length = 1.1 }, L, W, maxLen = 3.2) {
+  const max = (bendDeg * Math.PI) / 180, pts = [{ x, y }], step = 0.012; let th = aim, s = 0, hit = null;
+  while (s < maxLen) {
+    th = aim + dir * max * Math.min(1, s / length);
+    x += Math.cos(th) * step; y += Math.sin(th) * step; s += step;
+    if (x < R || x > L - R || y < R || y > W - R) break;
+    for (const b of balls) if (b.id !== 0 && !b.pocketed && Math.hypot(b.x - x, b.y - y) < 2 * R) { hit = b; break; }
+    pts.push({ x, y });
+    if (hit) break;
+  }
+  return { pts, hit, heading: th };
+}

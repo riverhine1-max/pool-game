@@ -164,7 +164,8 @@ export class Engine {
     this.forceField = null;     // optional (ball, t) => [ax, ay], used by Wavepool
     this.recordEvents = true;
     this.hooks = null;          // { contact(a, b, engine) }: powers (Explosion) hang here
-    this.powerField = null;     // (ball, dt) => [ax, ay] | null: Pocket Pull
+    this.powerField = null;     // (ball, dt) => [ax, ay] | null: Pocket Pull, Curve Shot
+    this.shield = null;         // Set of ball ids that cannot be pocketed (Shield): they bounce back out of the pocket mouth
     this.ghost = null;          // { id, state: 'armed' | 'passing' | 'done' }: Ghost Shot, the cue ball slips through ball `id` once
   }
 
@@ -438,6 +439,14 @@ export class Engine {
 
   _pocket(b, pk, how) {
     const speed = Math.hypot(b.vx, b.vy);
+    if (this.shield && this.shield.has(b.id) && b.id !== 0) {                       // a shielded ball is turned away at the pocket's mouth
+      const dx = b.x - pk.x, dy = b.y - pk.y, d = Math.hypot(dx, dy) || 1e-6, nx = dx / d, ny = dy / d;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vy -= 1.7 * vn * ny; }
+      b.x = pk.x + nx * (pk.r + 0.004); b.y = pk.y + ny * (pk.r + 0.004);
+      this._emit({ type: 'shield', ball: b.id, pocket: pk.index, speed, x: b.x, y: b.y });
+      return;
+    }
     b.pocketed = true; b.pocket = pk.index;
     b.pocketSpeed = speed;
     b.px = b.x; b.py = b.y;
