@@ -9,7 +9,7 @@ import { Settings } from './game/settings.js';
 import { Water } from './game/water.js';
 import { HUD } from './ui/hud.js';
 import { AudioEngine } from './audio/audio.js';
-import { renderCardThumbs } from './world/thumbs.js';
+import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { Progress } from './progress/progress.js';
@@ -143,7 +143,7 @@ const venueUI = (arena) => {
 };
 // each arena has its own music: Rookie, Hustler, Elite, World Champ
 const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ' };
-const flowState = { twoPlayer: false, mode: '8ball', arena: 'walnut' };
+const flowState = { twoPlayer: false, mode: '8ball', arena: 'walnut', powersOn: settings.get('powersOn') === true };       // Power Rules: Powers Off unless the player chose otherwise
 // what each opponent brings: the stronger the arena, the more situational tools they carry
 const AI_POWERS = { easy: [], medium: [], hard: [{ id: 'explosion', tier: 1 }], impossible: [{ id: 'explosion', tier: 2 }, { id: 'pull', tier: 2 }] };
 const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.tier, builtIn: p.builtIn }));
@@ -153,6 +153,7 @@ function matchPowers({ practice, two, difficulty }) {
   // Two Players is a plain game of pool: neither player has any powers (Practice and Play keep theirs)
   // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
   const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
+  if (!practice && !two && !flowState.powersOn) return [[], []];             // Powers Off: classic pool for both players
   return practice ? [all, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
 }
 
@@ -227,7 +228,7 @@ function pickArena(id, silent) {
   if (!progress.arenaUnlocked(id)) { audio.play('deny'); id = progress.arenaUnlocked(flowState.arena) ? flowState.arena : 'walnut'; silent = true; }
   flowState.arena = id;
   audio.preload(ARENA_TRACK[id] || 'rookie');          // decode the track while the player is still choosing
-  document.querySelectorAll('.dcard').forEach((c) => { const sel = c.dataset.id === id; c.classList.toggle('selected', sel); c.setAttribute('aria-checked', sel); });
+  document.querySelectorAll('#diff-cards .dcard').forEach((c) => { const sel = c.dataset.id === id; c.classList.toggle('selected', sel); c.setAttribute('aria-checked', sel); });
   if (!silent) audio.play('tick');
 }
 
@@ -373,27 +374,51 @@ const flow = {
     setTimeout(() => { if (!$('settings-screen').classList.contains('on')) $('settings-screen').classList.remove('floating'); }, 420);
   },
 
-  // ---- game select -> choose difficulty (or arena, for two players)
+  // ---- game select -> power rules (walnut wall) -> choose difficulty / arena (the night windows)
+  /** Start Match on the game board. Against the computer the camera goes to the Power Rules screen first; Two Players has no powers, so it goes straight to the maps. */
   async selectToDiff() {
     if (this.busy) return; this.busy = true;
     audio.unlock(); audio.play('tick');
     flowState.mode = settings.get('mode') === '9ball' ? '9ball' : '8ball';
+    on('select-screen', false);
+    if (flowState.twoPlayer) { await this._toMapPicker(); return; }
+    setPowerChoice(flowState.powersOn);
+    await cam.go('picker', 1.0);                       // the camera leaves the sign board for the walnut wall
+    on('powers-screen', true);
+    this.busy = false;
+  },
+  async powersBack() {
+    if (this.busy) return; this.busy = true;
+    audio.play('tick'); on('powers-screen', false);
+    await cam.go('select', 1.0);
+    positionBoardUI(); on('select-screen', true);
+    this.busy = false;
+  },
+  /** Power Rules -> the map and opponent picker. */
+  async powersNext() {
+    if (this.busy) return; this.busy = true;
+    audio.unlock(); audio.play('tick');
+    settings.set('powersOn', flowState.powersOn);
+    on('powers-screen', false);
+    await this._toMapPicker();
+  },
+  /** Fly to the night windows and show the opponent / arena cards there. */
+  async _toMapPicker() {
     $('diff-title').textContent = flowState.twoPlayer ? 'CHOOSE ARENA' : 'CHOOSE DIFFICULTY';
     $('diff-screen').classList.toggle('arena-only', flowState.twoPlayer);
     $('diff-screen').classList.remove('zooming');
     if (!flowState.twoPlayer) flowState.arena = ARENAS.find((a) => a.difficulty === settings.get('difficulty'))?.id || 'walnut';
     if (!progress.arenaUnlocked(flowState.arena)) flowState.arena = 'walnut';
     buildArenaCards();
-    on('select-screen', false);
-    await cam.go('picker', 1.0);                       // the camera leaves the sign board for the walnut wall
+    await cam.go('window', 1.1);
     on('diff-screen', true);
     this.busy = false;
   },
   async diffBack() {
     if (this.busy) return; this.busy = true;
     audio.play('tick'); on('diff-screen', false);
-    await cam.go('select', 1.0);
-    positionBoardUI(); on('select-screen', true);
+    if (flowState.twoPlayer) { await cam.go('select', 1.0); positionBoardUI(); on('select-screen', true); }
+    else { await cam.go('picker', 1.0); on('powers-screen', true); }
     this.busy = false;
   },
 
@@ -545,6 +570,13 @@ $('select-back').addEventListener('click', () => flow.selectBack());
 $('select-cues').addEventListener('click', () => flow.openCues('select-screen', 'select'));
 $('start-match').addEventListener('click', () => flow.selectToDiff());
 $('diff-back').addEventListener('click', () => flow.diffBack());
+$('powers-back').addEventListener('click', () => flow.powersBack());
+$('powers-start').addEventListener('click', () => flow.powersNext());
+function setPowerChoice(on_) {
+  flowState.powersOn = !!on_;
+  for (const c of document.querySelectorAll('.pcard')) { const sel = (c.dataset.powers === 'on') === flowState.powersOn; c.classList.toggle('selected', sel); c.setAttribute('aria-checked', sel); }
+}
+for (const c of document.querySelectorAll('.pcard')) c.addEventListener('click', () => { audio.unlock(); audio.play('tick'); setPowerChoice(c.dataset.powers === 'on'); });
 $('diff-start').addEventListener('click', () => flow.startPlay({ mode: flowState.mode }));
 for (const card of document.querySelectorAll('.sel-card')) card.addEventListener('click', () => {
   audio.unlock(); audio.play('tick');
@@ -775,6 +807,7 @@ addEventListener('keydown', (e) => {
     if ($('career-screen').classList.contains('on')) { flow.closeCareer(); return; }
     if ($('cues-screen').classList.contains('on')) { flow.closeCues(); return; }
     if ($('diff-screen').classList.contains('on')) { flow.diffBack(); return; }
+    if ($('powers-screen').classList.contains('on')) { flow.powersBack(); return; }
     if ($('select-screen').classList.contains('on')) { flow.selectBack(); return; }
     if ($('players-screen').classList.contains('on')) { flow.playersToMenu(); return; }
     if (game.paused) { flow.closePause(); return; }
@@ -797,6 +830,7 @@ addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
 document.querySelectorAll('.sel-card').forEach((c) => { const sel = c.dataset.mode === settings.get('mode'); c.classList.toggle('selected', sel); });
 if (world) world.setCueFinish(progress.lookFor(progress.cue));
 try { const t = renderCardThumbs(); $('thumb-8').src = t.eight; $('thumb-9').src = t.nine; } catch (err) { console.warn('card art unavailable', err); }
+try { const t = renderPowerThumbs(); $('pthumb-off').src = t.off; $('pthumb-on').src = t.on; } catch (err) { console.warn('power card art unavailable', err); }
 await tick();
 relayout();
 if (world) {

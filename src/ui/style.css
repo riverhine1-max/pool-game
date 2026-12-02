@@ -612,3 +612,19 @@ body.reduced .ld-dust i, body.reduced .ld-lamp { animation: none; }
 .pw u { position: absolute; right: -4px; top: -4px; z-index: 2; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #0b0b0b; border: 1.5px solid #f0c660; color: #f6e3a4; font: 600 11px/15px var(--font); text-align: center; text-decoration: none; }
 .pw.rest { opacity: .55; } .pw.rest svg, .pw.rest img { filter: grayscale(.7); opacity: .6; }
 .pw.rest i { color: #e0a060; }
+
+
+/* ---------------------------------------------------------------- Power Rules (two big cards over the night windows) */
+#powers-screen { z-index: 30; background: transparent; }
+.power-cards { position: absolute; left: 50%; top: 19%; width: min(56%, 96vh); height: 57%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 3%; }
+.power-cards .dcard { position: relative; height: 100%; }
+#powers-screen .pbtn-row { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; gap: 2.2vw; }
+#powers-screen .plate-dark, #powers-screen .plate-gold { position: relative; left: auto; right: auto; bottom: auto; }
+#powers-screen .plate-dark { width: clamp(120px, 17vw, 240px); height: clamp(44px, 9vh, 92px); }
+#powers-screen .plate-gold { width: clamp(180px, 26vw, 380px); height: clamp(44px, 9vh, 92px); }
+#powers-screen.zooming .power-cards, #powers-screen.zooming .pbtn-row { opacity: 0; transition: opacity .35s ease; }
+/* the title never wraps, whatever the window shape */
+.diff-title span { white-space: nowrap; font-size: min(clamp(34px, 11vh, 108px), 7vw); }
+
+/* over the night windows the cards sit on a lighter shade than over the walnut wall */
+#diff-screen:not(.arena-only) .diff-bg, #diff-screen .diff-bg { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 30%, rgba(0,0,0,.4) 100%), linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0) 26%, rgba(0,0,0,0) 80%, rgba(0,0,0,.35)); }

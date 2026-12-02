@@ -56,6 +56,12 @@ export const VIEWS = {
     focus: 2.8, aperture: 0.0007, maxblur: 0.006,
     light: { key: 5.0, fill: 1.5, hemi: 0.9, env: 0.5, kp: [-2.2, 1.5, 0.3], kt: [-2.8, 0.8, -2.3] },
   },
+  // the map and opponent picker: from the table's end, straight across the room to the rainy night windows
+  window: {
+    pos: [4.7, 0.62, 0.3], target: [8.6, 1.3, -0.8], fov: 44,
+    focus: 4.4, aperture: 0.0008, maxblur: 0.006,
+    light: { key: 2.8, fill: 0.7, hemi: 0.35, env: 0.35, kp: [2.2, 1.5, 0.8], kt: [5.5, 0.8, -0.6] },
+  },
   select: {
     // the board is 70% of the frame wide at this distance (the reference measurement)
     pos: [0, 0.55, 1.21], target: [0, 0.84, -1.62], fov: 34,

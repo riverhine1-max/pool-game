@@ -10,6 +10,24 @@ import { ballTexture, cueTexture, cueGlowTexture, CUE_FINISHES } from './texture
 
 const CUE_LEN = 1.47;
 
+/** Orange cracks on a black field: the cue ball's glow map while Explosion is armed (also used for the Powers On card). */
+export function crackTexture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.lineCap = 'round'; g.lineJoin = 'round';
+    let a = 12345; const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let i = 0; i < 26; i++) {                       // thin jagged veins that branch once or twice
+      let x = r() * 512, y = r() * 256, ang = r() * 6.28;
+      const walk = (x0, y0, a0, len, w, depth) => {
+        g.strokeStyle = '#ff8a1c'; g.lineWidth = w; g.shadowColor = '#ff6a00'; g.shadowBlur = 5; g.beginPath(); g.moveTo(x0, y0);
+        let cx = x0, cy = y0, ca = a0;
+        for (let k = 0; k < len; k++) { ca += (r() - 0.5) * 1.1; cx += Math.cos(ca) * 9; cy += Math.sin(ca) * 9; g.lineTo(cx, cy); if (depth < 2 && r() < 0.12) walk(cx, cy, ca + (r() < 0.5 ? 0.8 : -0.8), len * 0.5, w * 0.7, depth + 1); }
+        g.stroke();
+      };
+      walk(x, y, ang, 9 + (r() * 8) | 0, 1.8, 0);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
+}
+
 export class Balls3D {
   constructor() {
     this.group = new THREE.Group(); this.group.name = 'balls';
@@ -29,23 +47,7 @@ export class Balls3D {
     this.group.add(this.ghost);
   }
 
-  /** Orange cracks on a black field, used as the cue ball's glow map while Explosion is armed. */
-  _crackTexture() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
-    g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.lineCap = 'round'; g.lineJoin = 'round';
-    let a = 12345; const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    for (let i = 0; i < 26; i++) {                       // thin jagged veins that branch once or twice
-      let x = r() * 512, y = r() * 256, ang = r() * 6.28;
-      const walk = (x0, y0, a0, len, w, depth) => {
-        g.strokeStyle = '#ff8a1c'; g.lineWidth = w; g.shadowColor = '#ff6a00'; g.shadowBlur = 5; g.beginPath(); g.moveTo(x0, y0);
-        let cx = x0, cy = y0, ca = a0;
-        for (let k = 0; k < len; k++) { ca += (r() - 0.5) * 1.1; cx += Math.cos(ca) * 9; cy += Math.sin(ca) * 9; g.lineTo(cx, cy); if (depth < 2 && r() < 0.12) walk(cx, cy, ca + (r() < 0.5 ? 0.8 : -0.8), len * 0.5, w * 0.7, depth + 1); }
-        g.stroke();
-      };
-      walk(x, y, ang, 9 + (r() * 8) | 0, 1.8, 0);
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
-  }
+  _crackTexture() { return crackTexture(); }
 
   /**
    * The cue ball is plain white in ordinary play. This layers on the power looks:

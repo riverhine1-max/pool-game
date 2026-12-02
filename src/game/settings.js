@@ -7,6 +7,7 @@ const DEFAULTS = {
   guide: 'pro',          // 'pro' (line + ghost + deflection lines) | 'line' | 'off'
   musicVol: 0.3,         // 0..1  (Settings > Audio)
   sfxVol: 0.65,          // 0..1
+  powersOn: false,       // Power Rules choice for matches against the computer (Powers Off first)
   tips: true,            // Settings > Gameplay > Show Gameplay Tips
   ambience: true,        // the quiet room tone
   muteAll: false,
