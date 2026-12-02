@@ -79,3 +79,13 @@ test('rewards: a save that names a cue or cloth it does not own is repaired, and
   assert.equal(p.cue, 'maple'); assert.equal(p.cloth, 'house');
   assert.deepEqual(p.data.owned.cues, ['petes']); assert.deepEqual(p.data.owned.cloths, ['violet']); assert.deepEqual(p.data.owned.trophies, [1]);
 });
+
+test('campaign cues have a free power slot that works like the Classic Maple\'s', () => {
+  const p = new Progress(memory()); p.setLevelForTesting(25); p.grantChapter(4);
+  assert.equal(p.equipCue('angle'), true);
+  assert.deepEqual(p.activePowers('angle').map((x) => x.id), ['explosion'], 'the first unlocked power fills a fresh slot, nothing is built in');
+  assert.equal(p.setLoadout('angle', 'pull'), true); assert.deepEqual(p.activePowers('angle').map((x) => [x.id, x.builtIn]), [['pull', false]]);
+  assert.equal(p.setLoadout('angle', null), true); assert.deepEqual(p.activePowers('angle'), []);
+  const q = new Progress(memory()); q.setLevelForTesting(25); assert.equal(q.setLoadout('comet', 'explosion'), true, 'the slot can be set even before the cue is earned, but the cue itself stays locked');
+  assert.equal(q.cueUnlocked('comet'), false);
+});
