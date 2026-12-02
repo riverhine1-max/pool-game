@@ -191,3 +191,14 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
 ## Opponent tuning and the spin preview
 - **Spin preview:** with follow, draw or side spin dialled in on the spin pad (and the Pro guide on), a dotted cyan line shows where the cue ball goes after it hits the first ball. It is a short simulation of a copy of the table, redone only when the aim, spin, charge or table changes.
 - **Opponent:** `tools/aimatch.mjs` plays headless AI-vs-AI racks to measure each difficulty. Breaks now come from the middle of the head string at ~95% power with a touch of follow (about 8% illegal, was ~30%). Strong opponents also check whether a miss would foul and whether a shot still works when the table is stepped another way, so they foul less. Medium and Easy racks are shorter (medium ~30 shots, was ~37; easy ~43, was ~49).
+
+## Aiming: 3D view, zoom and fine control
+- **3D button (or V)** moves the camera behind the cue ball and looks down the exact line the cue is pointing, with the ball and the cue still in frame and a 3D aim line, ghost ball and (with a spin dialled in) the cue ball's path after contact. It is a view you can play from: move the mouse to turn, hold to charge, release to shoot. The view returns to the overhead for ball-in-hand, game over, or any time you press the button again.
+- **Zoom (magnifier button or Z)** eases the overhead camera in on the cue ball and the first thing it will hit, and back out when you shoot. It shares one mutable view with the pointer mapping, so aiming stays exact while zoomed (`Scene.setZoom`, `Scene3D._tickZoom`).
+- **Fine aim:** the `◄ 342.5° ►` control under the spin pad (hold to repeat), mouse wheel, arrow keys; Shift makes every one of them finer. The readout is the aim angle in degrees.
+
+## Pockets, breaks, look and performance
+- A ball pocketed hard no longer shoots out of the cup: the drop animation caps its speed and is clamped to the pocket.
+- The rack has sub-millimetre jitter, so breaks scatter like real ones instead of repeating one symmetric pattern.
+- The cloth is shaded in its own shader (warm centre, shade toward the cushions) and a light vignette frames the screen: no extra draw calls.
+- Weaker devices (few cores, low memory, touch with modest cores) start one quality step down, and a very slow device steps down faster. Quality still only goes down on its own; Settings > Quality overrides it.

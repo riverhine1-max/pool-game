@@ -49,7 +49,7 @@ export class Scene3D {
         this._ema = this._ema * 0.9 + dt * 0.1;
         this._frames++;
         if (w.auto && this._frames > 90 && this._ema > 30 && w.quality > 1) {
-          if (++this._slow > 40) {
+          if (++this._slow > (this._ema > 50 ? 15 : 40)) {                 // a really slow device steps down faster
             this._slow = 0; this._frames = 0; this._ema = 16;
             w.setQuality(w.quality - 1); this.resize();
             if (this.onQualityChange) this.onQualityChange(w.quality);

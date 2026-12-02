@@ -144,7 +144,10 @@ export class World {
     if (this.lowFx) return 1;
     if (q >= 1 && q <= 3) { this.auto = false; return q; }
     this.auto = true;
-    return 3;
+    // weaker devices start one step down (phones and small laptops) instead of discovering it by stuttering first
+    const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
+    const touch = matchMedia && matchMedia('(pointer: coarse)').matches;
+    return cores <= 4 || mem <= 4 || (touch && cores <= 6) ? 2 : 3;
   }
   get tier() { return { 3: { dpr: 2, msaa: 4, shadow: 2048, bloom: true }, 2: { dpr: 1.5, msaa: 4, shadow: 1024, bloom: false }, 1: { dpr: 1, msaa: 0, shadow: 1024, bloom: false } }[this.quality]; }
   setQuality(q) {
