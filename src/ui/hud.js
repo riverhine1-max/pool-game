@@ -76,8 +76,7 @@ export class HUD {
     const rs = document.documentElement.style;
     const put = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
     put($('status'), L + tw * 0.27, B - wood);
-    put($('coach'), L + tw * 0.73, T + wood);
-    $('toast').style.top = Math.round(T + rail + 12) + 'px';
+    { const sb = $('scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
     const pw = $('power-hud');
     if (pw) { const mL = L; pw.style.left = (mL > 78 ? Math.round(mL / 2) : 28) + 'px'; pw.style.top = Math.round(cy + 76) + 'px'; }
     if (document.body.classList.contains('rail-ui')) {
@@ -104,18 +103,18 @@ export class HUD {
     }
   }
 
+  /** Instructional tips go to the one message slot (they are hidden by Settings > Gameplay > Show Gameplay Tips). */
   coach(game) {
-    const el = $('coach');
     const touch = document.body.classList.contains('touch');
     let t = '';
-    if (game.phase === 'place' && game.humanTurn()) t = touch ? 'TAP TO PLACE THE CUE BALL' : 'CLICK TO PLACE  ·  SPACE KEEPS IT HERE';
+    if (game.phase === 'place' && game.humanTurn()) t = touch ? 'Tap to place the cue ball' : 'Click to place the cue ball · Space keeps it here';
     else if (game.canAct) {
-      if (game.charging) t = 'RELEASE TO SHOOT';
-      else if ((this.settings.get('shots') || 0) < 4) t = touch ? 'DRAG TO AIM  ·  HOLD SHOOT, RELEASE TO FIRE' : 'MOVE TO AIM  ·  HOLD CLICK  ·  RELEASE TO SHOOT  ·  SHIFT = PRECISE';
+      if (game.charging) t = 'Release to shoot';
+      else if ((this.settings.get('shots') || 0) < 4) t = touch ? 'Drag to aim · hold Shoot, release to fire' : 'Move to aim · hold click, release to shoot';
     }
-    el.textContent = t;
-    el.classList.toggle('hidden', !t);
+    this.tip(t);
   }
+
 
   // ------------------------------------------------------------------ powers
 
@@ -170,12 +169,35 @@ export class HUD {
   }
   thinking(on, name) { if (name) $('thinking-text').textContent = `${name} IS LINING UP`; $('thinking').classList.toggle('hidden', !on); }
   setLocked(locked) { $('shot-control').classList.toggle('locked', locked); $('english-control').classList.toggle('locked', locked); }
+  // ---- the one message slot, centred under the player names and above the top rail ----
+  // One message at a time: a shot result (FOUL, MISS, SCRATCH) or notice beats a tip; tips come back when it has faded.
   toast(text, kind = '', sub = '') {
-    const t = $('toast');
-    t.className = ''; t.innerHTML = text + (sub ? `<small>${sub}</small>` : ''); void t.offsetWidth; t.className = 'show ' + kind;
-    clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+    const full = sub ? `${text} · ${sub}` : text;
+    this._res = { kind: kind || 'info', lab: null, text: full }; this._resTimer && clearTimeout(this._resTimer);
+    this._resTimer = setTimeout(() => { this._res = null; this._renderSlot(); }, 2300);
+    this._renderSlot();
   }
-  clearToast() { clearTimeout(this.toastTimer); $('toast').classList.remove('show'); }
+  /** A shot result: only the short label. */
+  result(label, kind) {
+    this._res = { kind, lab: label, text: '' }; this._resTimer && clearTimeout(this._resTimer);
+    this._resTimer = setTimeout(() => { this._res = null; this._renderSlot(); }, 2600);
+    this._renderSlot();
+  }
+  tip(text) { this._tip = text || ''; this._renderSlot(); }
+  clearToast() { clearTimeout(this._resTimer); this._res = null; this._renderSlot(); }
+  _renderSlot() {
+    const el = $('toast'); if (!el) return;
+    const tipsOn = this.settings.get('tips') !== false;
+    const m = this._res || (this._tip && tipsOn ? { kind: 'tip', lab: 'TIP', text: this._tip } : null);
+    const key = m ? `${m.kind}|${m.lab}|${m.text}` : '';
+    if (!m) { el.classList.remove('show'); return; }
+    if (key !== this._slotKey) {
+      el.firstElementChild.className = 'm-' + m.kind;
+      el.firstElementChild.innerHTML = (m.lab ? `<b>${m.lab}</b>` : '') + (m.lab && m.text ? '<i>·</i>' : '') + (m.text ? `<span>${m.text}</span>` : '');
+      this._slotKey = key;
+    }
+    el.classList.add('show');
+  }
   status(text) { $('status').textContent = text; }
   show(on) { $('hud').classList.toggle('hidden', false); $('hud').classList.toggle('show', on); }
 
@@ -261,14 +283,13 @@ export class HUD {
     const two = game.twoPlayer, you = !two && prevPlayer === 1, nmOf = (p) => (!two && p === 1 ? 'YOU' : game.names[p - 1]);
     if (result.gameOver || game.mode === 'practice') return;
     if (result.foul) {
-      const next = nmOf(result.nextPlayer);
-      this.toast('FOUL', 'foul', `${(result.foulText[0] || '').toUpperCase()} · BALL IN HAND FOR ${next}`);
+      this.result(/scratch/i.test(result.foulText.join(' ')) ? 'SCRATCH' : 'FOUL', 'foul');
     } else if (result.assigned) {
       const a = result.assigned;
       this.toast(`${nmOf(a.player)} ${!two && a.player === 1 ? 'ARE' : 'IS'} ${a.group.toUpperCase()}`, 'good');
     } else if (result.respot8 || (result.respot && result.respot.length)) this.toast(result.respot8 ? '8-BALL SPOTTED' : '9-BALL SPOTTED', 'good');
     else if (result.continues) this.toast(you ? 'NICE SHOT' : `${game.names[prevPlayer - 1]} SHOOTS AGAIN`, 'good');
-    else if (result.pocketed.length === 0 && game.rules.phase !== 'break') this.toast(you ? 'MISS' : `${game.names[prevPlayer - 1]} MISSES`, '');
+    else if (result.pocketed.length === 0 && game.rules.phase !== 'break') this.result('MISS', 'miss');
   }
 
   rackOver(game, info) {
@@ -276,6 +297,6 @@ export class HUD {
     const name = game.names[info.winner - 1];
     if (!info.decided) this.toast(`${name} TAKES THE RACK`, 'good', `${info.score[0]} – ${info.score[1]}  ·  ${info.reason.toUpperCase()}`);
     this.status(info.decided ? 'MATCH COMPLETE' : 'RACK COMPLETE');
-    $('coach').classList.add('hidden');
+    this.tip('');
   }
 }

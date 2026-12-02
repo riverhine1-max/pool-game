@@ -15,6 +15,7 @@ import { ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { Progress } from './progress/progress.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
+import { loadTitleArt, playTitleCinematic } from './ui/titlecine.js';
 
 const $ = (id) => document.getElementById(id);
 const nextFrames = (n = 2) => new Promise((res) => { const f = () => (--n <= 0 ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
@@ -37,6 +38,7 @@ addEventListener('pageshow', () => audio.unlock());
 
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
+const titleArtReady = loadTitleArt().catch(() => null);        // decoded while the loading screen shows
 
 const progress = new Progress();
 // Testing build: start at the top level so every cue, power and arena can be tried. Set to 0 to play the real progression.
@@ -92,8 +94,8 @@ window.__game = game; window.__world = world;
 // ------------------------------------------------------------------ layout
 function applyMargins() {
   const H = innerHeight;
-  if (touchUI) Object.assign(scene.margin, H < 520 ? { top: 58, bottom: 6, left: 96, right: 92 } : { top: 92, bottom: 30, left: 128, right: 122 });
-  else Object.assign(scene.margin, { top: Math.round(H * 0.14), bottom: Math.round(H * 0.095), left: Math.round(innerWidth * 0.1), right: Math.round(innerWidth * 0.1) });   // table at about 80% width, with the room showing around it
+  if (touchUI) Object.assign(scene.margin, H < 520 ? { top: 100, bottom: 6, left: 96, right: 92 } : { top: 134, bottom: 30, left: 128, right: 122 });
+  else Object.assign(scene.margin, { top: Math.round(H * 0.215) + (innerWidth < 700 ? 16 : 0), bottom: Math.round(H * 0.095), left: Math.round(innerWidth * 0.1), right: Math.round(innerWidth * 0.1) });   // table at about 80% width, with the room showing around it
 }
 let settingsMode = 'board';                   // 'board': on the 3D walnut board (from the menu); 'floating': a panel over a paused match
 /** Fit an overlay exactly over the 3D walnut board (the board is a plane in the scene, so the screen position follows the camera). */
@@ -112,6 +114,7 @@ function floatBoard(el) {
 function positionBoardUI() {
   placeBoard($('board-ui'));
   if (settingsMode === 'floating') floatBoard($('settings-board')); else placeBoard($('settings-board'));
+  requestAnimationFrame(() => placePills());       // the pills follow the board's size
 }
 function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayout, 80); });
@@ -138,6 +141,8 @@ const venueUI = (arena) => {
   $('venue-name').textContent = arena.caption; $('venue-tier').textContent = arena.tier;
   $('venue-caption').classList.toggle('long', arena.caption.length > 16);
 };
+// each arena has its own music: Rookie, Hustler, Elite, World Champ
+const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ' };
 const flowState = { twoPlayer: false, mode: '8ball', arena: 'walnut' };
 // what each opponent brings: the stronger the arena, the more situational tools they carry
 const AI_POWERS = { easy: [], medium: [], hard: [{ id: 'explosion', tier: 1 }], impossible: [{ id: 'explosion', tier: 2 }, { id: 'pull', tier: 2 }] };
@@ -217,6 +222,7 @@ function buildArenaCards() {
 function pickArena(id, silent) {
   if (!progress.arenaUnlocked(id)) { audio.play('deny'); id = progress.arenaUnlocked(flowState.arena) ? flowState.arena : 'walnut'; silent = true; }
   flowState.arena = id;
+  audio.preload(ARENA_TRACK[id] || 'rookie');          // decode the track while the player is still choosing
   document.querySelectorAll('.dcard').forEach((c) => { const sel = c.dataset.id === id; c.classList.toggle('selected', sel); c.setAttribute('aria-checked', sel); });
   if (!silent) audio.play('tick');
 }
@@ -398,7 +404,7 @@ const flow = {
     const p1 = settings.get('name1') || 'PLAYER 1';
     game.names = practice ? [p1, 'OPPONENT'] : two ? [p1, settings.get('name2') || 'PLAYER 2'] : [p1, randomOpponent([p1])];
     venueUI(arena);
-    audio.setTrack('match');                          // the quieter match track fades in as the match begins
+    audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');   // this arena's track crossfades in as the camera moves into the match
     if (practice) {
       on('menu-screen', false); on('select-screen', false);
       if (world) world.setArena(arena.id);
@@ -427,19 +433,21 @@ const flow = {
   },
   closePause() { game.paused = false; on('pause-screen', false); },
 
-  /** Back to the main menu from a match or the results: the room settles, the camera glides in along the rail, then the menu appears, exactly as when the game first opens. */
+  /** Back to the main menu from a match, pause or the results: one continuous camera glide into the menu framing, with the menu appearing as it settles (no fade to black). */
   async gameToMenu() {
     if (this.busy) return; this.busy = true;
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
-    await blackout(async () => {
-      game.stop(); game.paused = false; hud.show(false);
-      audio.setTrack('menu');                         // back to the menu track
-      if (world) world.setArena('walnut');
-      document.body.dataset.arena = 'walnut';
-      flowState.twoPlayer = false;
-      cam.cut('menuStart');                           // the same starting shot as the first open
-    });
-    await menuIntro();
+    game.stop(); game.paused = false; hud.show(false);
+    audio.setTrack('menu');                           // back to the menu track
+    if (world) world.setArena('walnut');
+    document.body.dataset.arena = 'walnut';
+    flowState.twoPlayer = false;
+    const menu = $('menu-screen');
+    const move = cam.go('menu', 2.6);                 // straight from the current camera, whatever it is
+    await sleep(1000);
+    menu.classList.toggle('intro', !reducedNow()); on('menu-screen', true); moveUnderline(items[0]);
+    await move;
+    currentView = 'menu'; menu.classList.remove('intro');
     this.busy = false;
   },
 
@@ -555,20 +563,34 @@ $('settings-close').addEventListener('click', closeSettings);
 $('settings-back').addEventListener('click', closeSettings);
 
 function segSet(id, value) {
-  for (const b of $(id).children) { const on_ = b.dataset.v === String(value); b.setAttribute('aria-checked', on_); }
+  for (const b of $(id).children) if (b.dataset.v !== undefined) b.setAttribute('aria-checked', b.dataset.v === String(value));
 }
+/** Put a segmented control's gold pill under its chosen option. Animated when the player changes the choice, instant otherwise. */
+function placePill(seg, animate = false) {
+  let pill = seg.querySelector('.seg-pill');
+  if (!pill) { pill = document.createElement('i'); pill.className = 'seg-pill'; pill.setAttribute('aria-hidden', 'true'); seg.prepend(pill); }
+  const sel = seg.querySelector('[aria-checked="true"]');
+  if (!sel || !seg.offsetWidth) return;
+  pill.classList.toggle('nt', !animate);
+  pill.style.left = sel.offsetLeft + 'px'; pill.style.width = sel.offsetWidth + 'px';
+  if (!animate) { pill.getBoundingClientRect(); pill.classList.remove('nt'); }
+}
+const placePills = () => document.querySelectorAll('.seg').forEach((s) => placePill(s, false));
 function setRange(id, valId, v) { $(id).value = v; $(id).style.setProperty('--p', v + '%'); $(valId).textContent = v + '%'; }
 /** Show the saved values in every control (called each time Settings opens). */
 function syncSettings() {
   $('name-1').value = settings.get('name1');
   segSet('race-to', settings.get('raceTo')); segSet('guide-select', settings.get('guide')); segSet('motion-select', settings.get('motion')); segSet('quality-select', String(settings.get('quality')));
   setRange('music-volume', 'music-val', Math.round(audio.musicVol * 100)); setRange('sfx-volume', 'sfx-val', Math.round(audio.sfxVol * 100));
+  $('tips-toggle').checked = settings.get('tips') !== false;
   $('ambience-toggle').checked = settings.get('ambience') !== false; $('mute-toggle').checked = audio.muted;
+  placePills();
 }
 // tabs: switching changes the controls in place; the camera stays still
 function showTab(name) {
   for (const t of document.querySelectorAll('.s-tab')) { const on_ = t.dataset.tab === name; t.classList.toggle('on', on_); t.setAttribute('aria-selected', on_); t.tabIndex = on_ ? 0 : -1; }
   for (const p of document.querySelectorAll('.s-pane')) p.classList.toggle('on', p.id === 'pane-' + name);
+  placePills();
 }
 const tabs = [...document.querySelectorAll('.s-tab')];
 tabs.forEach((t, i) => {
@@ -590,7 +612,7 @@ const SEG = {
     scene.resize(); hud.layout(scene); positionBoardUI();
   },
 };
-for (const [id, fn] of Object.entries(SEG)) for (const b of $(id).children) b.addEventListener('click', () => { audio.play('tick'); segSet(id, b.dataset.v); fn(b.dataset.v); });
+for (const [id, fn] of Object.entries(SEG)) for (const b of $(id).children) b.addEventListener('click', () => { audio.play('tick'); segSet(id, b.dataset.v); placePill($(id), true); fn(b.dataset.v); });
 $('name-1').addEventListener('input', (e) => {
   const v = (e.target.value || '').toUpperCase().slice(0, 12) || 'YOU';
   settings.set('name1', v); game.names[0] = v; hud.setNames(game.names);
@@ -599,6 +621,7 @@ $('name-1').addEventListener('input', (e) => {
 $('music-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('musicVol', v / 100); setRange('music-volume', 'music-val', v); audio.unlock(); audio.applyVolumes(); });
 $('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); setRange('sfx-volume', 'sfx-val', v); audio.applyVolumes(); });
 $('sfx-volume').addEventListener('change', () => { audio.unlock(); audio.play('preview'); });                    // one quick preview when the slider is released (silent at zero or while muted)
+$('tips-toggle').addEventListener('change', (e) => { settings.set('tips', e.target.checked); hud._renderSlot(); });          // applies at once: tips vanish, results stay
 $('ambience-toggle').addEventListener('change', (e) => { settings.set('ambience', e.target.checked); audio.unlock(); audio.applyVolumes(); });
 $('mute-toggle').addEventListener('change', (e) => { settings.set('muteAll', e.target.checked); audio.unlock(); audio.applyVolumes(); });
 $('settings-credits').addEventListener('click', () => { audio.play('tick'); on('credits-screen', true); });
@@ -807,15 +830,22 @@ async function enterMenu() {
   await nextFrames(3);                                    // a couple of frames of the first room before the reveal
   const menu = $('menu-screen');
   const animated = !reducedNow();
+  const art = await titleArtReady;
+  const params = new URLSearchParams(location.search);
+  // the opening: the title, the 8-ball breaking through it, then straight into the menu's own entrance
+  const cine = world && animated && art && !params.has('nointro') ? playTitleCinematic({ art, audio }) : null;
+  window.__cine = cine;
+  if (world) world.canvas.style.visibility = '';          // the live scene (already showing the menu's first frame) is revealed under the loading still
+  $('loading').classList.add('done');                     // crossfade: loading out, the title (or the menu) in
+  if (cine) await cine.exiting;
   menu.classList.toggle('intro', animated);
   on('menu-screen', true);
   moveUnderline(items[0]);
-  if (world) world.canvas.style.visibility = '';          // the live scene (already showing the menu's first frame) is revealed under the still
-  $('loading').classList.add('done');                     // crossfade: loading out, menu in
   if (world && animated) await world.goTo('menu', { duration: 2.8 });
   else { cam.cut('menu'); }
   currentView = 'menu';
   menu.classList.remove('intro');
+  if (cine) await cine.done;
   setTimeout(() => $('loading') && $('loading').remove(), 1200);
   window.__app.ready = true;
 }

@@ -8,6 +8,7 @@ export class PowerSet {
     this.slots = list.map((p) => ({ id: p.id, tier: p.tier || 1, builtIn: !!p.builtIn, charge: 0, spent: false }));
     this.armed = null;          // power id chosen for the next shot
     this.target = null;         // ghost: blocking ball id; pull: pocket index
+    this.manual = false;        // the player clicked a ball or pocket, so the automatic pick leaves it alone
     this.usedThisShot = null;   // the power the current/last shot used
   }
 
@@ -24,9 +25,9 @@ export class PowerSet {
 
   arm(id) {
     if (id !== 'second' && !this.ready(id)) return false;
-    this.armed = this.armed === id ? null : id; this.target = null; return true;
+    this.armed = this.armed === id ? null : id; this.target = null; this.manual = false; return true;
   }
-  disarm() { this.armed = null; this.target = null; }
+  disarm() { this.armed = null; this.target = null; this.manual = false; }
 
   /** Needs a target (a ball or a pocket) before it can be used. */
   needsTarget(id = this.armed) { return id === 'ghost' || id === 'pull'; }
@@ -37,7 +38,7 @@ export class PowerSet {
     if (!this.armed || !this.armedReady()) { this.usedThisShot = null; return null; }
     const s = this.get(this.armed); s.charge = 0;
     const used = { id: this.armed, tier: s.tier, target: this.target };
-    this.usedThisShot = this.armed; this.armed = null; this.target = null;
+    this.usedThisShot = this.armed; this.armed = null; this.target = null; this.manual = false;
     return used;
   }
   /** Second Chance can undo a shot only if that shot used no other power. */

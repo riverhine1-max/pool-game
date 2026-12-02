@@ -20,6 +20,6 @@ test('bad saved values fall back to the defaults and out-of-range values are cla
 });
 test('nothing plays before the browser lets audio start', () => {
   const a = new AudioEngine(store());
-  assert.doesNotThrow(() => { a.play('tick'); a.play('boom'); a.setTrack('match'); a.applyVolumes(); });
+  assert.doesNotThrow(() => { a.play('tick'); a.play('boom'); a.setTrack('rookie'); a.applyVolumes(); });
   assert.equal(a.playing, null);
 });

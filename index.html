@@ -136,10 +136,9 @@
   <div id="venue-caption" aria-hidden="true"><i></i><b id="venue-name">The Walnut Room</b><i></i><em id="venue-tier">Club Rookie</em></div>
   <div id="power-hud" aria-label="Powers"></div>
   <div id="power-tip" class="hidden"></div>
-  <div id="rewind-bar" class="hidden"><button id="rewind-btn" type="button"><span>SECOND CHANCE</span><b>REWIND LAST SHOT</b><em id="rewind-count"></em></button><button id="rewind-skip" type="button">CONTINUE</button></div>
+  <div id="rewind-bar" class="hidden"><button id="rewind-btn" type="button"><svg class="rw-ico" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M11 6 3 12l8 6zM21 6l-8 6 8 6z" fill="currentColor"/></svg><span>SECOND CHANCE</span><b>REWIND LAST SHOT</b><em id="rewind-count"></em></button><button id="rewind-skip" type="button">CONTINUE</button></div>
   <div id="status" class="pill">Break</div>
-  <div id="coach" class="pill hidden"></div>
-  <div id="toast" role="status"></div>
+  <div id="toast" role="status" aria-live="polite"><div class="m-info"></div></div>
   <div id="thinking" class="hidden"><i></i><i></i><i></i><span id="thinking-text">LINING UP</span></div>
 
   <aside id="english-control" class="panel">
@@ -208,6 +207,7 @@
       <div class="s-row"><label for="name-1">PLAYER 1 NAME</label><input id="name-1" class="s-text" type="text" maxlength="12" autocomplete="off" spellcheck="false"></div>
       <div class="s-row"><span class="s-lab" id="lab-race">RACE TO</span><div id="race-to" class="seg" role="radiogroup" aria-labelledby="lab-race">
         <button type="button" role="radio" data-v="1">1 RACK</button><button type="button" role="radio" data-v="3">3 RACKS</button><button type="button" role="radio" data-v="5">5 RACKS</button><button type="button" role="radio" data-v="7">7 RACKS</button></div></div>
+      <div class="s-row"><label for="tips-toggle">SHOW GAMEPLAY TIPS</label><span class="switch"><input id="tips-toggle" type="checkbox"><span class="slider"></span></span></div>
       <div class="s-row"><span class="s-lab" id="lab-guide">AIM GUIDE</span><div id="guide-select" class="seg" role="radiogroup" aria-labelledby="lab-guide">
         <button type="button" role="radio" data-v="pro">PRO</button><button type="button" role="radio" data-v="line">LINE</button><button type="button" role="radio" data-v="off">OFF</button></div></div>
     </div>
@@ -236,7 +236,10 @@
     <div class="credits-body">
       <h3>Music</h3>
       <p><b>&ldquo;I Knew a Guy&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100199" target="_blank" rel="noopener">incompetech.com</a>. Edited: the last 5 seconds are crossfaded into the first 5 and the trailing silence removed so it loops cleanly, loudness-matched, re-encoded as MP3.</p>
-      <p><b>&ldquo;Local Forecast &ndash; Slower&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300011" target="_blank" rel="noopener">incompetech.com</a>. Edited: loudness-matched and re-encoded as MP3; it already loops cleanly, so it is used as is.</p>
+      <p><b>&ldquo;Walking Along&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Walking%20Along.mp3" target="_blank" rel="noopener">incompetech.com</a>. Edited: silence trimmed and the last 4 seconds crossfaded into the first 4 so it loops without a seam, loudness-matched to the other arena tracks, re-encoded as MP3. Rookie arena (The Walnut Room) and Practice.</p>
+      <p><b>&ldquo;Backbay Lounge&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Backbay%20Lounge.mp3" target="_blank" rel="noopener">incompetech.com</a>. Edited: silence trimmed and the last 4 seconds crossfaded into the first 4 so it loops without a seam, loudness-matched to the other arena tracks, re-encoded as MP3. Hustler arena (The Break Room).</p>
+      <p><b>&ldquo;Hard Boiled&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hard%20Boiled.mp3" target="_blank" rel="noopener">incompetech.com</a>. Edited: silence trimmed and the last 4 seconds crossfaded into the first 4 so it loops without a seam, loudness-matched to the other arena tracks, re-encoded as MP3. Elite arena (The Pro Hall).</p>
+      <p><b>&ldquo;George Street Shuffle&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/mp3-royaltyfree/George%20Street%20Shuffle.mp3" target="_blank" rel="noopener">incompetech.com</a>. Edited: silence trimmed and the last 4 seconds crossfaded into the first 4 so it loops without a seam, loudness-matched to the other arena tracks, re-encoded as MP3. World Champ arena (World Championship Arena).</p>
       <h3>Table sounds</h3>
       <p>KVV Audio, via Freesound, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: <a href="https://freesound.org/people/KVV_Audio/sounds/851086/" target="_blank" rel="noopener">&ldquo;Billiard Ball Cue Hit 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851087/" target="_blank" rel="noopener">&ldquo;Billiard Ball Impact 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851088/" target="_blank" rel="noopener">&ldquo;Billiard Ball Impact Multiple 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851089/" target="_blank" rel="noopener">&ldquo;Dropping Ball In Full Pocket 01&rdquo;</a>. Edited: individual hits cut out of the recordings, normalised, faded, converted to 32 kHz mono. The files used are Freesound&rsquo;s HQ MP3 previews.</p>
       <h3>Powers and interface</h3>

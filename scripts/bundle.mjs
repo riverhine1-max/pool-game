@@ -21,9 +21,10 @@ const esc = (t) => t.replace(/<\/script/gi, '<\\/script');
 const audioDir = join(root, 'assets/audio');
 const audio = {};
 for (const f of readdirSync(audioDir)) if (/\.(wav|mp3)$/.test(f)) audio[f] = readFileSync(join(audioDir, f)).toString('base64');
-const js = `globalThis.__EP_AUDIO=${JSON.stringify(audio)};\n` + `globalThis.__RAILCLUB_AI_WORKER_SRC=${esc(JSON.stringify(workerSrc))};\n` + esc(bundle.outputFiles[0].text);
+const titleArt = 'data:image/webp;base64,' + readFileSync(join(root, 'assets/title/title-burst.webp')).toString('base64');
+const js = `globalThis.__EP_AUDIO=${JSON.stringify(audio)};\nglobalThis.__EP_TITLE=${JSON.stringify(titleArt)};\n` + `globalThis.__RAILCLUB_AI_WORKER_SRC=${esc(JSON.stringify(workerSrc))};\n` + esc(bundle.outputFiles[0].text);
 
-const font = (f) => `data:font/woff2;base64,${readFileSync(join(root, 'assets/fonts', f)).toString('base64')}`;
+const font = (f) => `data:font/${f.endsWith('.ttf') ? 'ttf' : 'woff2'};base64,${readFileSync(join(root, 'assets/fonts', f)).toString('base64')}`;
 const css = readFileSync(join(root, 'src/ui/style.css'), 'utf8')
   .replace(/url\("\.\.\/\.\.\/assets\/fonts\/([^"]+)"\)/g, (_, f) => `url("${font(f)}")`);
 

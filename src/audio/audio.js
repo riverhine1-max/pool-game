@@ -5,8 +5,9 @@
 
 import { loadSamples, loadMusic } from './assets.js';
 
-const MUSIC_FILES = { menu: 'music_menu', match: 'music_match' };
-const MUSIC_TRIM = { menu: 1.0, match: 0.85 };       // the match track sits a little lower than the menu track
+// the menu track, then one track per arena (Rookie, Hustler, Elite, World Champ). All are loudness-matched, so the trims only keep the match music a little under the menu.
+const MUSIC_FILES = { menu: 'music_menu', rookie: 'music_rookie', hustler: 'music_hustler', elite: 'music_elite', champ: 'music_champ' };
+const MUSIC_TRIM = { menu: 1.0, rookie: 0.78, hustler: 0.78, elite: 0.78, champ: 0.78 };
 const MAX_VOICES = 14;
 
 export class AudioEngine {
@@ -88,13 +89,17 @@ export class AudioEngine {
     if (this.ctx) { this._loadMusic(id).then(() => this._musicSync()); }
   }
 
+  /** Decode a track on demand (they are large). Only the menu track and the current arena track are kept in memory. */
   async _loadMusic(id) {
-    if (this.musicBuf[id] || !this.ctx) return;
-    try { this.musicBuf[id] = await loadMusic(this.ctx, MUSIC_FILES[id]); } catch { /* no file: stay silent */ }
-    // fetch the other track in the background so the switch is instant
-    const other = id === 'menu' ? 'match' : 'menu';
-    if (!this.musicBuf[other] && !this._loadingOther) { this._loadingOther = true; loadMusic(this.ctx, MUSIC_FILES[other]).then((b) => { this.musicBuf[other] = b; }).catch(() => {}).finally(() => { this._loadingOther = false; }); }
+    if (this.musicBuf[id] || !this.ctx || !MUSIC_FILES[id]) return;
+    this._loading = this._loading || {};
+    if (this._loading[id]) return this._loading[id];
+    this._loading[id] = (async () => { try { this.musicBuf[id] = await loadMusic(this.ctx, MUSIC_FILES[id]); } catch { /* no file: stay silent */ } delete this._loading[id]; })();
+    await this._loading[id];
+    for (const k of Object.keys(this.musicBuf)) if (k !== 'menu' && k !== this.want && !(this.cur && this.cur.id === k)) delete this.musicBuf[k];
   }
+  /** Start decoding a track ahead of time (the arena the player is looking at). */
+  preload(id) { if (this.ctx) this._loadMusic(id); }
 
   /** Make the sound match the wanted track and the volume: start, crossfade or stop. Never layers two copies of a track. */
   _musicSync() {
@@ -103,7 +108,7 @@ export class AudioEngine {
     if (!this.musicOn) { if (cur) this._fadeOut(cur, 0.1, true); this.cur = null; return; }      // zero volume or muted: nothing plays
     if (cur && cur.id === want) return;
     const buf = this.musicBuf[want]; if (!buf) return;                   // not decoded yet: called again when it is
-    const fade = want === 'match' ? 2.6 : 2.0, t = c.currentTime;
+    const fade = want === 'menu' ? 2.0 : 2.6, t = c.currentTime;
     if (cur) { this._fadeOut(cur, fade, false); this.pos[cur.id] = ((t - cur.startedAt) + cur.offset) % cur.buf.duration; }
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
     const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_TRIM[want], t + fade);
