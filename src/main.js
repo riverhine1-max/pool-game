@@ -211,10 +211,11 @@ function buildArenaCards() {
   for (const a of ARENAS) {
     const b = document.createElement('button');
     const open = progress.arenaUnlocked(a.id);
-    b.type = 'button'; b.className = 'dcard' + (open ? '' : ' locked'); b.dataset.id = a.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', `${a.tier}, ${a.venue}`);
+    b.type = 'button'; b.className = 'dcard' + (open ? '' : ' locked'); b.dataset.id = a.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', flowState.twoPlayer ? a.venue : `${a.tier}, ${a.venue}`);
     const img = document.createElement('img'); img.alt = ''; const art = (arenaArt[flowState.mode] || arenaArt['8ball'] || {}).card; if (art && art[a.id]) img.src = art[a.id];
     const cap = document.createElement('span'); cap.className = 'cap';
-    cap.innerHTML = `<span class="tier">${a.tier}</span><span class="hair"></span><span class="venue">${a.venue}</span><span class="blurb">${a.blurb}</span>`;
+    // against the computer a card says who you are facing; for two players it is only the map
+    cap.innerHTML = flowState.twoPlayer ? `<span class="venue">${a.venue}</span>` : `<span class="tier">${a.tier}</span><span class="hair"></span><span class="venue">${a.venue}</span><span class="blurb">${a.blurb}</span>`;
     if (!open) cap.insertAdjacentHTML('afterbegin', `<span class="lockbadge">&#128274; REACH LEVEL ${ARENA_LEVELS[a.id]}</span>`);
     b.append(img, cap);
     b.addEventListener('click', () => pickArena(a.id));

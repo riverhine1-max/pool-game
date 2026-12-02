@@ -74,7 +74,7 @@ export class Game {
     // powers are chosen before the match and locked for its length
     if (powers) this.powers = [new PowerSet(powers[0] || []), new PowerSet(powers[1] || [])];
     this.practice = mode === 'practice';
-    if (this.practice) for (const ps of this.powers) { ps.free = true; ps.gain(100); }
+    if (this.practice) for (const ps of this.powers) ps.free = true;            // Practice: every power, unlimited
     this.xpMatch = !!xp && !this.twoPlayer && mode !== 'practice';
     this.ledger = new Ledger(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null;
     this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear(); if (this.audio) { this.audio.quiet = false; this.audio.suppressBallUntil = 0; }       // a restart or rematch clears every pending effect
@@ -616,7 +616,7 @@ export class Game {
    */
   _aiPower(plan) {
     const ps = this.powers[1];
-    if (!ps || !ps.slots.length || this.powers[1].armed) return;
+    if (!ps || !ps.slots.length || this.powers[1].armed || this.rules.phase === 'break') return;       // no powers on the break
     const meta = plan.meta || {};
     let obj = meta.objId;
     if (obj == null) { const gd = computeGuide(this.engine, plan.angle); if (gd && gd.type === 'ball') obj = gd.ballId; }
@@ -802,15 +802,13 @@ export class Game {
     const legal = legalPots({ result, targetsBefore: sh.targets, openTable: sh.openTable, mode: this.mode });
     const a = analyseShot(this.shotEvents, legal);
     const ps = this.powers[player - 1];
-    const filled = ps.gain(a.chargePoints);
-    if (filled.length && player === 1) this.audio.play('charged');          // one warm chime when a power first fills
-    if (ps.free) for (const s of ps.slots) { s.charge = 100; s.spent = false; }     // Practice: always ready
+    ps.afterShot();                                                         // a power that rested through this shot is ready again
     if (this.xpMatch) {
       if (player === 1) { this.ledger.addShot(a); if (a.notices.length) this.hud.notice(a.notices.join('  ·  ')); }
       else this.ledger.noteOpponentPots(legal.length);
     }
     sh.analysis = a;
-    this.rewind = (!result.gameOver && !result.cleared && ps.canRewind()) ? { player, shot: sh.idx, snap: sh.snap } : null;
+    this.rewind = (!result.gameOver && !result.cleared && !sh.brk && ps.canRewind()) ? { player, shot: sh.idx, snap: sh.snap } : null;
     this.hud.powers(this);
   }
 
@@ -818,7 +816,8 @@ export class Game {
     if (!this.canAct || this.charging) return false;
     const ps = this.powers[this.owner - 1];
     if (!ps.has(id) || id === 'second') return false;
-    if (!ps.ready(id)) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', 'NOT CHARGED YET'); return false; }
+    if (this.rules.phase === 'break' && !ps.free) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', 'NO POWERS ON THE BREAK'); return false; }
+    if (!ps.ready(id)) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', ps.why(id)); return false; }
     ps.arm(id); this.audio.play('armed');
     if (ps.armed) this.hud.toast(POWERS[id].name.toUpperCase(), 'good', id === 'ghost' ? 'PASSES THROUGH THE FIRST BALL IN YOUR LINE' : id === 'pull' ? 'BEST POCKET PICKED · CLICK ANOTHER TO CHANGE' : 'ON THE FIRST LEGAL CONTACT');
     this.hud.powers(this);

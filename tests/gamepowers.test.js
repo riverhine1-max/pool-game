@@ -65,11 +65,10 @@ test('Ghost Shot through the match: the chosen ball is untouched and the first c
 
 test('Second Chance restores the table, turn and state exactly, once, and spends itself afterwards', () => {
   const g = newGame({ mode: '8ball', powers: [[{ id: 'second', tier: 1 }], []], xp: true });
-  g.powers[0].slots[0].charge = 100;
-  g.rules.ballInHand = null; g.phase = 'aim'; g.beginTurn({});            // skip the cue-ball placement
+  g.rules.ballInHand = null; g.rules.phase = 'open'; g.phase = 'aim'; g.beginTurn({});            // skip the cue-ball placement (and the break: nothing is rewound on the break)
   const snapBefore = JSON.stringify(g.engine.balls.map((b) => [b.id, +b.x.toFixed(9), +b.y.toFixed(9), b.pocketed]));
   const turnBefore = g.rules.current;
-  shoot(g, 0.05, 4);                                               // the break
+  shoot(g, 0.05, 4);
   assert.ok(g.rewind, 'a rewind window is open after a shot that used no power');
   assert.equal(g.rewind.player, 1);
   assert.equal(g.useRewind(), true);
@@ -84,22 +83,23 @@ test('Second Chance restores the table, turn and state exactly, once, and spends
 
 test('a shot that used a power cannot be rewound, and a rack-ending shot is final', () => {
   const g = newGame({ powers: [[{ id: 'explosion', tier: 1, builtIn: true }, { id: 'second', tier: 1 }], []] });
-  g.powers[0].slots[1].charge = 100;
   setup(g, [[0, 0.6, 0.635], [1, 1.2, 0.635], [2, 1.2, 0.8]]);
   g.armPower('explosion'); shoot(g, 0);
   assert.equal(g.rewind, null, 'the shot used Explosion, so Second Chance cannot undo it');
 });
 
-test('charge: legal pots charge a power, fouls do not, and the charge is spent on use', () => {
-  const g = newGame({ mode: '9ball', powers: [[{ id: 'ghost', tier: 1 }], []], xp: true });
-  const ps = g.powers[0]; assert.equal(ps.get('ghost').charge, 0);
-  setup(g, [[0, 0.6, 0.635], [1, 1.5, 0.635], [9, 2.2, 0.2]]);
-  const pk = TABLE.pockets.find((p) => p.name === 'TR') || TABLE.pockets[5];
-  // aim the 1 at the nearest top-right pocket
-  const b1 = g.engine.byId[1]; place(g, 1, pk.x - 0.4, pk.y - 0.4);
-  const ang = Math.atan2(g.engine.byId[1].y - g.engine.cue.y, g.engine.byId[1].x - g.engine.cue.x);
-  shoot(g, ang, 3.2);
-  const pots = g._shot.analysis.pots.length;
-  if (pots) assert.ok(ps.get('ghost').charge > 0, 'a legal pot charged the power');
-  else assert.equal(ps.get('ghost').charge, 0);
+test('no powers on the break, and powers are used up per match (Explosion once, Ghost Shot three times with a rest)', () => {
+  const g = newGame({ mode: '8ball', powers: [[{ id: 'explosion', tier: 1 }, { id: 'ghost', tier: 1 }], []] });
+  g.rules.ballInHand = null; g.phase = 'aim'; g.beginTurn({});
+  assert.equal(g.rules.phase, 'break');
+  assert.equal(g.armPower('explosion'), false, 'nothing on the break');
+  const again = () => { g.rules.current = 1; setup(g, [[0, 0.6, 0.635], [1, 1.2, 0.635], [2, 1.9, 0.635]]); g.rules.phase = 'open'; g.owner = 1; };     // a miss hands the turn over, so give it back
+  again();
+  assert.equal(g.armPower('explosion'), true); shoot(g, 0);
+  assert.equal(g.powers[0].ready('explosion'), false, 'one use a match');
+  again(); assert.equal(g.armPower('explosion'), false, 'used up');
+  assert.equal(g.armPower('ghost'), true); g.powers[0].target = 1; shoot(g, 0);
+  again(); assert.equal(g.armPower('ghost'), false, 'Ghost Shot rests for the next shot');
+  shoot(g, 0.3);
+  again(); assert.equal(g.armPower('ghost'), true, 'ready again the shot after');
 });

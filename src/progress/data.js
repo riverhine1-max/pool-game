@@ -15,19 +15,19 @@ export function levelForXp(xp) { let l = 1; while (l < MAX_LEVEL && xp >= xpToRe
 export const POWER_IDS = ['explosion', 'ghost', 'pull', 'second'];
 export const POWERS = {
   explosion: {
-    id: 'explosion', name: 'Explosion', short: 'On the cue ball\'s first legal contact, the object ball sends out one short-range impulse.',
+    id: 'explosion', name: 'Explosion', short: 'Once per match. On the cue ball\'s first legal contact, the object ball sends out a short-range blast.',
     tierLevels: [3, 9, 16], radius: [0.22, 0.25, 0.28], peak: [1.1, 1.3, 1.5], charge: [1, 1.12, 1.25],
   },
   ghost: {
-    id: 'ghost', name: 'Ghost Shot', short: 'Pick one blocking ball. The cue ball passes through it once.',
+    id: 'ghost', name: 'Ghost Shot', short: 'Three uses a match, any time, but not on back-to-back turns. The cue ball passes through the first ball in its line.',
     tierLevels: [12, 17, 22], charge: [1, 1.12, 1.25],
   },
   pull: {
-    id: 'pull', name: 'Pocket Pull', short: 'Pick a pocket. Legal balls near it are pulled in toward the opening.',
-    tierLevels: [18, 21, 24], radius: [0.7, 0.8, 0.9], bendDeg: [14, 18, 22], pull: [2.4, 3.2, 4.0], charge: [1, 1.12, 1.25],
+    id: 'pull', name: 'Pocket Pull', short: 'Once per match. Legal balls near the chosen pocket are pulled in toward the opening.',
+    tierLevels: [18, 21, 24], radius: [0.47, 0.53, 0.6], bendDeg: [14, 18, 22], pull: [2.4, 3.2, 4.0], charge: [1, 1.12, 1.25],
   },
   second: {
-    id: 'second', name: 'Second Chance', short: 'Undo your last shot before the opponent shoots. Once per match.',
+    id: 'second', name: 'Second Chance', short: 'Once per match. Undo your last shot before the opponent shoots.',
     tierLevels: [8, 14, 23], charge: [1, 1.12, 1.25],
   },
 };

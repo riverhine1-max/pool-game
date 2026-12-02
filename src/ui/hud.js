@@ -126,9 +126,10 @@ export class HUD {
     if (!ps || !ps.slots.length) { box.innerHTML = ''; box.classList.add('empty'); $('power-tip').classList.add('hidden'); return; }
     box.classList.remove('empty');
     const html = ps.slots.map((s) => {
-      const full = !s.spent && s.charge >= 100, armed = ps.armed === s.id;
-      const cls = ['pw', full ? 'ready' : '', armed ? 'armed' : '', s.spent ? 'spent' : '', s.builtIn ? 'builtin' : ''].join(' ').trim();
-      return `<button type="button" class="${cls}" data-id="${s.id}" style="--p:${s.spent ? 0 : Math.round(s.charge)}" aria-label="${POWERS[s.id].name}, ${s.spent ? 'used' : Math.round(s.charge) + ' percent'}">${powerIcon(s.id, 30)}<i>${s.builtIn ? 'BUILT-IN' : 'SLOT'}</i></button>`;
+      const ok = ps.ready(s.id), armed = ps.armed === s.id, resting = !s.spent && s.uses > 0 && s.rest > 0 && !ps.free;
+      const cls = ['pw', ok ? 'ready' : '', armed ? 'armed' : '', s.spent || s.uses <= 0 ? 'spent' : '', resting ? 'rest' : '', s.builtIn ? 'builtin' : ''].join(' ').trim();
+      const left = ps.free ? '' : s.maxUses > 1 ? `<u>${s.uses}</u>` : '';
+      return `<button type="button" class="${cls}" data-id="${s.id}" style="--p:${ok ? 100 : 0}" aria-label="${POWERS[s.id].name}, ${ps.free ? 'unlimited' : s.uses + (s.uses === 1 ? ' use' : ' uses') + ' left'}${resting ? ', resting this turn' : ''}">${powerIcon(s.id, 30)}${left}<i>${resting ? 'RESTING' : s.builtIn ? 'BUILT-IN' : 'SLOT'}</i></button>`;
     }).join('');
     if (box._html !== html) { box.innerHTML = html; box._html = html; }
     const tip = $('power-tip');

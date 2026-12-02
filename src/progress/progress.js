@@ -94,7 +94,12 @@ export class Progress {
   /** The look to draw for a cue id (the maple takes the chosen wood finish). */
   lookFor(id) { return id === 'maple' ? this.data.finish : id; }
 
-  loadout(cueId = this.data.cue) { return this.data.loadouts[cueId] || null; }
+  /** The power in a cue's slot. A cue nobody has chosen for yet starts with the first power you have unlocked (Explosion first), so a match never begins empty-handed; CLEAR SLOT still empties it. */
+  loadout(cueId = this.data.cue) {
+    if (cueId in this.data.loadouts) return this.data.loadouts[cueId] || null;
+    const lvl = this.level, built = cueById(cueId).builtIn;
+    return POWER_IDS.find((id) => id !== built && powerUnlocked(id, lvl)) || null;
+  }
   /** Pick a power for the cue's one customisable slot. Returns false when the pick is not allowed. */
   setLoadout(cueId, powerId) {
     if (powerId == null) { this.data.loadouts[cueId] = null; this.save(); return true; }
