@@ -20,7 +20,7 @@ reference framing, the wordmark fades in, then Play, Two Players, Practice, Sett
 focused item and a little dust drifts under the lamp.
 
 Flow: **Play** (vs computer) → game select (8-ball / 9-ball) → **Choose Difficulty** → low-angle arena entrance →
-straight-overhead play → results. Every step is a camera move in the one room: the menu camera slides along the rail for
+straight-overhead play → results (the overhead lifts off the table and swings down to the winning ball). Every step is a camera move in the one room: the menu camera slides along the rail for
 the names screen, glides to the sign board, then to a walnut wall and round table behind the difficulty cards. Start Match
 zooms the chosen card to fill the screen; the card is a render of that arena's entrance shot (and the first rack is seeded
 to match), so it hands over to the live 3D entrance with no cut, then holds, then orbits up into the overhead. **Two Players** asks for both names, then goes to game select and **Choose Arena**.
@@ -160,3 +160,11 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
 - **Power rules**: powers are not charged; they are ready from the start of a match and run out. Explosion, Pocket Pull and Second Chance are once per match. Ghost Shot is three uses a match, never on two of your shots in a row. No power can be used on the break. Pocket Pull reaches 0.47 / 0.53 / 0.60 m at tiers I / II / III. Practice gives every power, unlimited. A cue with nothing chosen for its slot starts with your first unlocked power.
 
 - **Power Rules**: against the computer, Start Match on the game board flies the camera to the walnut wall for CHOOSE POWER RULES (Powers Off first and selected, then Powers On), and Start Match there flies it to the night windows for the opponent and arena cards. Back retraces the path. Two Players has no powers, so it skips Power Rules and goes straight to the maps; Practice always has every power. The choice is saved.
+
+## Living arena backgrounds
+- Each arena's overhead play area is a picture (Walnut Room, Break Room, Pro Hall, World Championship Arena) laid under the live table
+  and scaled so the table sits on its marked spot; the picture continues under the table and covers the whole screen.
+- `src/world/venuelife.js` animates them: flickering lamps, pendants and aisle lights as an additive light layer, and in the World
+  Championship Arena an instanced crowd (a random half of the stands cheers for every ball that drops; the whole crowd cheers
+  when the match ends, then the camera leaves the table for the win/lose shot).
+- Powers On is locked until level 3 (the level of the first power).

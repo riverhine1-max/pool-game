@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { FLOOR_Y } from './dims.js';
 import { woodTexture, bokehSprite, clothTextures } from './textures.js';
 import { canvasTex, buildLamp, buildPlant, buildCueRack, glowPlane } from './room.js';
-import { venueArtTexture, ART_W, ART_H } from './venueArt.js';
+import { BG, BG_META } from './venuebg.js';
+import { VenueLife } from './venuelife.js';
 
 const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
 const glowMat = (r, g, b, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * k, g * k, b * k), toneMapped: false });
@@ -112,10 +113,13 @@ function base(id, { floorMat, wallColor }) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), floorMat);
   floor.rotation.x = -Math.PI / 2; floor.position.set(1, FLOOR_Y, 0); floor.receiveShadow = true;
   const floorBase = new THREE.Group(); floorBase.add(floor); g.add(floorBase);
-  const art = new THREE.Mesh(new THREE.PlaneGeometry(ART_W, ART_H), new THREE.MeshBasicMaterial({ map: venueArtTexture(id), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  // the overhead background is the arena's own picture (see venuebg.js), sized to the screen and lined up with the table in world.js
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x08080a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  new THREE.TextureLoader().load(BG[id], (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; art.material.map = t; art.material.color.set(0xffffff); art.material.needsUpdate = true; });
   art.rotation.x = -Math.PI / 2; art.position.set(0, FLOOR_Y + 0.012, 0); art.visible = false; art.renderOrder = -1; g.add(art);
+  const life = new VenueLife(art, id);
   const wallMat = std(wallColor, 0.8);
-  return { group: g, dress, floorBase, art, wallMat, lamps: [], hanging: [] };
+  return { group: g, dress, floorBase, art, life, bgMeta: BG_META[id], wallMat, lamps: [], hanging: [] };
 }
 
 function buildBreakRoom() {

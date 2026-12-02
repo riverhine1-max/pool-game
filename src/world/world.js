@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TABLE } from '../physics/table.js';
 import { R } from '../physics/constants.js';
 import { buildTable, planToThree } from './table3d.js';
+import { BORDER } from './dims.js';
 import { buildRoom, buildSignBoard, buildLamp, buildPickerProps } from './room.js';
 import { buildVenue, applyTableTheme } from './venues.js';
 import { arenaById, ARENAS } from './arenas.js';
@@ -79,7 +80,7 @@ export class World {
 
   /** Build a venue the first time it is needed (they are all built while the loading screen shows). */
   ensureVenue(id) {
-    if (!this.venues[id]) { const v = buildVenue(id); v.group.visible = false; this.venues[id] = v; this.scene.add(v.group); }
+    if (!this.venues[id]) { const v = buildVenue(id); v.group.visible = false; this.venues[id] = v; this.scene.add(v.group); this._fitArt(v); }
     return this.venues[id];
   }
 
@@ -265,11 +266,24 @@ export class World {
    * `view` is the 2D mapping (px per metre and the pixel position of the table origin) so the
    * orthographic camera and the 2D overlay agree to the pixel.
    */
+  /** Size and place a venue's background picture: the table sits on its marked spot, and the picture is scaled up if needed to cover the whole screen. */
+  _fitArt(v) {
+    const o = this.overhead, m = v && v.bgMeta; if (!m || !o || o.left === undefined) return;
+    const pxm = m.tw / (TABLE.L + 2 * BORDER);                        // picture pixels per metre
+    const Wm = 1536 / pxm, Hm = 1024 / pxm;
+    const cE = (768 - m.cx) / pxm, cN = (m.cy - 512) / pxm;           // plane centre, table-centred metres (east, north)
+    const edges = [[o.left, cE - Wm / 2], [o.right, cE + Wm / 2], [o.top, cN + Hm / 2], [o.bottom, cN - Hm / 2]];
+    let f = 1; for (const [need, have] of edges) if (Math.abs(have) > 1e-6 && need / have > f) f = need / have;
+    f *= 1.01;
+    v.art.scale.set(Wm * f, Hm * f, 1); v.art.position.set(cE * f, v.art.position.y, -cN * f);
+  }
+
   setOverheadFrame(view) {
     const { s, width, height } = view;
     const L = TABLE.L, W = TABLE.W;
     const wx = (px) => view.worldX(px) - L / 2, wy = (py) => view.worldY(py) - W / 2;   // table-centred metres (y = north)
     this.overhead = { left: wx(0), right: wx(width), top: wy(0), bottom: wy(height), s };
+    for (const v of Object.values(this.venues)) this._fitArt(v);
     if (this.state && this.state.view === 'gameplay' && !this.state.anim) this._applyCamera(this._viewState('gameplay'));
   }
 
@@ -379,13 +393,15 @@ export class World {
    * gameplay view is a dolly-zoom: the lens narrows while the camera rises, so by the end the
    * perspective frame is indistinguishable from the orthographic one, and the hand-over is exact.
    */
-  goTo(name, { duration = 0.8 } = {}) {
+  goTo(name, { duration = 0.8, orbit = false } = {}) {
     return new Promise((resolve) => {
       const from = { pos: this.camera === this.ortho ? this._viewState('gameplay').pos.clone() : this.persp.position.clone(), target: null, st: this.state.cur };
       const a = this.state.cur, b = this._viewState(name);
       const d = Math.max(0.001, duration);
-      this.room.dress.visible = true;               // keep the room until the overhead camera has landed
+      const out = orbit && a.ortho && !b.ortho;      // leaving the overhead on a reverse orbit (the win / lose shot)
+      if (!out) this.room.dress.visible = true;       // keep the room until the overhead camera has landed
       this._stage(name, this.state.view);
+      if (out) { this._outProps = true; this.resultBalls.eight.visible = this.resultBalls.nine.visible = this.resultCue.group.visible = false; this._setCeilings(false); }
       this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow, kp: this.lights.key.position.toArray(), kt: this.lights.key.target.position.toArray() }, lb: this._lightFor(name) } };
       if (b.ortho && !a.ortho) {
         // Into the overhead: orbit up over the table while the lens narrows, keeping the table framed the whole way,
@@ -393,6 +409,11 @@ export class World {
         const Ta = a.target.clone(), A = a.pos.clone(), da = A.distanceTo(Ta);
         this.state.anim.orbit = { Ta, Tb: b.target.clone(), dirA: A.sub(Ta).normalize(), da, fa: a.fov, fb: b.fov, ha: 2 * da * Math.tan((a.fov * Math.PI) / 360), H: (this.overhead.top - this.overhead.bottom) || 1.6, upA: a.up.clone(), upB: b.up.clone() };
         this._setCeilings(false);
+      } else if (out) {
+        // Out of the overhead: the same orbit run backwards. The camera starts straight above the table and swings down to the shot
+        // while the lens opens from the flat overhead frame, so the 2D game becomes the 3D room in one continuous move.
+        const Tb = b.target.clone(), Bp = b.pos.clone(), db = Bp.distanceTo(Tb);
+        this.state.anim.orbit = { rev: true, Ta: Tb, Tb: a.target.clone(), dirA: Bp.sub(Tb).normalize(), da: db, fa: b.fov, fb: a.fov, ha: 2 * db * Math.tan((b.fov * Math.PI) / 360), H: (this.overhead.top - this.overhead.bottom) || 1.6, upA: b.up.clone(), upB: a.up.clone(), roll: b.roll || 0 };
       }
     });
   }
@@ -416,8 +437,14 @@ export class World {
     this.fxLight.intensity = p.peak * (1 - k) * (1 - k);
   }
 
+  /** Cheer in the stands (only the World Championship Arena has a crowd). */
+  cheer(fraction, dur) { if (this.room && this.room.life) this.room.life.cheer(fraction, dur); }
+  get crowdCheering() { return !!(this.room && this.room.life && this.room.life.cheering); }
+  get hasCrowd() { return !!(this.room && this.room.life && this.room.life.hasCrowd); }
+
   update(dt) {
     this._tickPulse();
+    if (this.room && this.room.life) this.room.life.update(dt, this.room.art.visible ? this.room.art.material.opacity : 0);
     const an = this.state.anim;
     if (!an) return;
     an.t = (performance.now() - an.start) / 1000;      // wall clock: a 0.8 s move is 0.8 s at any frame rate
@@ -451,9 +478,10 @@ export class World {
     }
   }
 
-  /** One frame of the orbit-style dolly-zoom into the overhead view. */
-  _orbit(an, s, k) {
-    const o = an.orbit, { a, b } = an;
+  /** One frame of the orbit-style dolly-zoom into the overhead view (or, with `rev`, out of it to a close view). */
+  _orbit(an, p, k) {
+    const o = an.orbit, { a, b } = an, rev = !!o.rev;
+    const s = rev ? 1 - p : p;                       // 0 = the orbit's first view (the close one), 1 = the overhead
     const T = o.Ta.clone().lerp(o.Tb, s);
     const tA = Math.log(Math.tan((o.fa * Math.PI) / 360)), tB = Math.log(Math.tan((o.fb * Math.PI) / 360));
     const tanH = Math.exp(tA + (tB - tA) * s), fov = (2 * Math.atan(tanH) * 180) / Math.PI;
@@ -463,23 +491,40 @@ export class World {
     const q = new THREE.Quaternion().setFromUnitVectors(o.dirA, dirB), qs = new THREE.Quaternion().slerp(q, s);
     const dir = o.dirA.clone().applyQuaternion(qs);
     const up = o.upA.clone().lerp(o.upB, s).normalize();
-    const cur = { pos: T.clone().addScaledVector(dir, d), target: T, fov, up, focus: d, aperture: a.aperture * (1 - s), maxblur: a.maxblur * (1 - s), dof: a.dof && s < 0.85, ortho: false };
+    const near = rev ? b : a;
+    const cur = { pos: T.clone().addScaledVector(dir, d), target: T, fov, up, focus: d, aperture: near.aperture * (1 - s), maxblur: near.maxblur * (1 - s), dof: near.dof && s < 0.85, ortho: false };
     this.state.cur = cur;
     const la = an.la, lb = an.lb;
-    this._syncFloor(Math.max(0, (k - 0.7) / 0.3));
-    this._applyLights(this._lerpLights(la, lb, s));
-    // props hanging over the table fade out, and the room's dressing goes just before the painted floor is fully in
-    const fade = 1 - Math.min(1, Math.max(0, (k - 0.55) / 0.3));
-    for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * fade; });
-    this.room.dress.visible = k < 0.9;
+    this._applyLights(this._lerpLights(la, lb, p));
+    if (!rev) {
+      this._syncFloor(Math.max(0, (k - 0.7) / 0.3));
+      // props hanging over the table fade out, and the room's dressing goes just before the painted floor is fully in
+      const fade = 1 - Math.min(1, Math.max(0, (k - 0.55) / 0.3));
+      for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * fade; });
+      this.room.dress.visible = k < 0.9;
+    } else {
+      this._syncFloor(Math.max(0, 1 - k / 0.3));       // the painted floor lifts away as the camera drops
+      const fade = Math.min(1, Math.max(0, (k - 0.3) / 0.3));
+      for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * fade; });
+      this.room.dress.visible = k > 0.12;
+      // the winning ball and the cue arrive last, growing into place as the camera settles beside them
+      const g = Math.min(1, Math.max(0, (k - 0.5) / 0.3)), eb = g * g * (3 - 2 * g);
+      const ball = this.resultKind === 9 ? this.resultBalls.nine : this.resultBalls.eight, sc = (VIEWS.props.resultBallScale || 1) * (0.2 + 0.8 * eb);
+      ball.visible = g > 0; ball.scale.setScalar(sc);
+      this.resultCue.group.visible = k > 0.6;
+      this._setCeilings(k > 0.85);
+    }
     this.persp.near = d > 6 ? d - 4 : 0.02;
     this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov; this.persp.lookAt(cur.target);
+    if (rev && o.roll) this.persp.rotateZ(o.roll * p);
     this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
     this.camera = this.persp; this._syncPasses(cur);
     if (k >= 1) {
       const done = an.resolve;
       this.state = { view: this.state.view, cur: b, anim: null };
-      this._stage(this.state.view); this.room.dress.visible = false; this.persp.near = 0.02;
+      this._stage(this.state.view); this.persp.near = 0.02;
+      if (rev) { this.room.dress.visible = true; this._setCeilings(true); this._outProps = false; for (const bl of [this.resultBalls.eight, this.resultBalls.nine]) bl.scale.setScalar(VIEWS.props.resultBallScale || 1); for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity; }); }
+      else this.room.dress.visible = false;
       this._applyCamera(b); this._syncFloor();
       done();
     }

@@ -71,6 +71,10 @@ export class Scene3D {
     const a = sh.amp * (1 - k) * (1 - k);
     this.container.style.transform = `translate(${((Math.random() - 0.5) * 2 * a).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * a).toFixed(1)}px)`;
   }
+  /** Cheer in the stands, where there is a crowd. */
+  cheer(fraction, dur) { this.world.cheer(fraction, dur); }
+  get hasCrowd() { return this.world.hasCrowd; }
+  get crowdCheering() { return this.world.crowdCheering; }
   /** Flash the 3D table with a coloured light at plan position (x, y). */
   light(x, y, color, peak, dur) { this.world.pulseLight(x, y, color, peak, dur); }
 

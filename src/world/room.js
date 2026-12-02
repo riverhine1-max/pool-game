@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { FLOOR_Y } from './dims.js';
 import { woodTexture, tuftedLeather, photoTexture, clothTextures, bokehSprite, cueTexture, CUE_FINISHES } from './textures.js';
 import { Cue3D } from './balls3d.js';
-import { venueArtTexture, ART_W, ART_H } from './venueArt.js';
+import { BG, BG_META } from './venuebg.js';
+import { VenueLife } from './venuelife.js';
 
 const mat = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
 const BRASS = () => new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.26 });
@@ -181,8 +182,11 @@ export function buildRoom() {
   // a rug under the table
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.2), new THREE.MeshStandardMaterial({ map: canvasTex(512, 384, (c, w, h) => { c.fillStyle = '#120a05'; c.fillRect(0, 0, w, h); c.strokeStyle = '#4a3416'; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28); c.strokeStyle = '#33210c'; c.lineWidth = 3; c.strokeRect(30, 30, w - 60, h - 60);  }), roughness: 1 }));
   rug.rotation.x = -Math.PI / 2; rug.position.set(0, FLOOR_Y + 0.004, 0); rug.receiveShadow = true; floorBase.add(rug);
-  const art = new THREE.Mesh(new THREE.PlaneGeometry(ART_W, ART_H), new THREE.MeshBasicMaterial({ map: venueArtTexture('walnut'), transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  // the overhead background is the Walnut Room's own picture, sized to the screen and lined up with the table in world.js
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x08080a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  new THREE.TextureLoader().load(BG.walnut, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; art.material.map = t; art.material.color.set(0xffffff); art.material.needsUpdate = true; });
   art.rotation.x = -Math.PI / 2; art.position.set(0, FLOOR_Y + 0.012, 0); art.visible = false; art.renderOrder = -1; g.add(art);
+  const life = new VenueLife(art, 'walnut');
 
   // --- walls
   const panelTex = (base) => canvasTex(512, 512, (c, w, h) => {
@@ -246,7 +250,7 @@ export function buildRoom() {
   const sprite = new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 });
   for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sprite); s.position.set(6 + Math.random() * 2, -0.3 + Math.random() * 2.2, -4 + Math.random() * 6); s.scale.setScalar(0.05 + Math.random() * 0.1); dress.add(s); }
 
-  return { group: g, dress, floorBase, art, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
+  return { group: g, dress, floorBase, art, life, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
 }
 
 /** What sits behind the Choose Difficulty cards: a walnut round table (its far edge), a brass ashtray and a wall sconce. */

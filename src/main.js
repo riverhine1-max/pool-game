@@ -126,14 +126,14 @@ const on = (id, v) => $(id).classList.toggle('on', v);
 async function blackout(fn) { $('fade').classList.add('on'); await sleep(300); await fn(); await sleep(60); $('fade').classList.remove('on'); }
 const cam = {
   cut(name) { currentView = name; if (world) world.cut(name); },
-  async go(name, duration) {
+  async go(name, duration, opts = {}) {
     currentView = name;
     if (!world) { await sleep(duration * 1000); return; }
     if (reducedNow()) {                           // reduced motion: a short dip to black, no sweeping move
       $('fade').classList.add('on'); await sleep(220); world.cut(name); await sleep(60); $('fade').classList.remove('on'); await sleep(220);
       return;
     }
-    await world.goTo(name, { duration });
+    await world.goTo(name, { duration, ...opts });
   },
 };
 const venueUI = (arena) => {
@@ -153,7 +153,7 @@ function matchPowers({ practice, two, difficulty }) {
   // Two Players is a plain game of pool: neither player has any powers (Practice and Play keep theirs)
   // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
   const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
-  if (!practice && !two && !flowState.powersOn) return [[], []];             // Powers Off: classic pool for both players
+  if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
   return practice ? [all, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
 }
 
@@ -382,7 +382,7 @@ const flow = {
     flowState.mode = settings.get('mode') === '9ball' ? '9ball' : '8ball';
     on('select-screen', false);
     if (flowState.twoPlayer) { await this._toMapPicker(); return; }
-    setPowerChoice(flowState.powersOn);
+    refreshPowerCards(); setPowerChoice(flowState.powersOn);
     await cam.go('picker', 1.0);                       // the camera leaves the sign board for the walnut wall
     on('powers-screen', true);
     this.busy = false;
@@ -482,8 +482,11 @@ const flow = {
 
   async matchOver(info) {
     const winnerName = game.names[info.winner - 1];
-    await sleep(900);
-    game.stop(); hud.show(false);
+    // the last ball drops, then the crowd (World Championship Arena only) gets to its feet before the camera leaves the table
+    const crowd = !!(world && world.hasCrowd);
+    if (crowd) scene.cheer(1, 2.8);
+    await sleep(crowd ? 2900 : 900);
+    hud.show(false); game.stop();
     $('res-title').textContent = `${winnerName} WINS`;
     const [a, b] = info.winner === 1 ? [info.score[0], info.score[1]] : [info.score[1], info.score[0]];
     $('res-score').textContent = `${a} – ${b}`;
@@ -491,8 +494,12 @@ const flow = {
     $('res-ball-disc').setAttribute('fill', '#f4efe2');
     const earned = bookMatch(info);
     if (world) world.setResults({ kind: info.mode === '9ball' ? 9 : 8, pocket: info.pocket });
+    const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
+    if (reducedNow()) await move;
+    else await sleep(dur * 780);                                          // the results panel rises as the camera settles
+    showXP(earned); on('results-screen', true);
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
-    await blackout(async () => { cam.cut('results'); showXP(earned); on('results-screen', true); });
+    await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
   },
 
@@ -572,11 +579,24 @@ $('start-match').addEventListener('click', () => flow.selectToDiff());
 $('diff-back').addEventListener('click', () => flow.diffBack());
 $('powers-back').addEventListener('click', () => flow.powersBack());
 $('powers-start').addEventListener('click', () => flow.powersNext());
+// Powers On opens up with your first power (level 3); until then the card is locked and the game stays classic pool
+const POWERS_UNLOCK = Math.min(...POWER_IDS.map((id) => POWERS[id].tierLevels[0]));
+const powersUnlocked = () => progress.level >= POWERS_UNLOCK;
+function refreshPowerCards() {
+  const open = powersUnlocked(), card = $('pw-on'), cap = card.querySelector('.cap');
+  card.classList.toggle('locked', !open); card.setAttribute('aria-disabled', !open);
+  const old = cap.querySelector('.lockbadge'); if (old) old.remove();
+  if (!open) { cap.insertAdjacentHTML('afterbegin', `<span class="lockbadge">&#128274; REACH LEVEL ${POWERS_UNLOCK}</span>`); setPowerChoice(false); }
+}
 function setPowerChoice(on_) {
-  flowState.powersOn = !!on_;
+  flowState.powersOn = !!on_ && powersUnlocked();
   for (const c of document.querySelectorAll('.pcard')) { const sel = (c.dataset.powers === 'on') === flowState.powersOn; c.classList.toggle('selected', sel); c.setAttribute('aria-checked', sel); }
 }
-for (const c of document.querySelectorAll('.pcard')) c.addEventListener('click', () => { audio.unlock(); audio.play('tick'); setPowerChoice(c.dataset.powers === 'on'); });
+for (const c of document.querySelectorAll('.pcard')) c.addEventListener('click', () => {
+  audio.unlock();
+  if (c.dataset.powers === 'on' && !powersUnlocked()) { audio.play('deny'); return; }
+  audio.play('tick'); setPowerChoice(c.dataset.powers === 'on');
+});
 $('diff-start').addEventListener('click', () => flow.startPlay({ mode: flowState.mode }));
 for (const card of document.querySelectorAll('.sel-card')) card.addEventListener('click', () => {
   audio.unlock(); audio.play('tick');

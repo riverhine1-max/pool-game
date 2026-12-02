@@ -558,6 +558,7 @@ export class Game {
     else if (ev.type === 'pocket') {
       const b = this.engine.byId[ev.ball];
       this.audio.play('pocket', { speed: ev.speed });
+      if (this.scene.cheer) this.scene.cheer(0.5, 1.4);                    // World Championship crowd: a random half of the stands cheers every ball that drops
       if (this.water && this.poolMode) { const pk = TABLE.pockets[ev.pocket]; this.water.splash(Math.min(TABLE.L, Math.max(0, pk.x)), Math.min(TABLE.W, Math.max(0, pk.y)), 0.012, 0.09); this.audio.play('splash', { amp: 1 }); }
       { const sh = this._shot, u = sh && sh.used; if (u && u.id === 'pull' && sh.field && sh.field.pulled.has(ev.ball) && ev.pocket === u.target && this.scene.fx) { const pp = this._pocketPos(ev.pocket); this.scene.fx.implosion(pp.x, pp.y); if (this.scene.shake) this.scene.shake(7, 0.4); if (this.scene.light) this.scene.light(pp.x, pp.y, 0xb45cff, 5, 0.8); } }
       this.pocketAnims.push({ ball: { ...b }, x: ev.x, y: ev.y, pocket: ev.pocket, vx: ev.vx || 0, vy: ev.vy || 0, t0: this.time, dur: 0.5 });
