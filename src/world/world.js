@@ -92,12 +92,15 @@ export class World {
     const arena = arenaById(id); const v = this.ensureVenue(arena.id);
     for (const [k, venue] of Object.entries(this.venues)) venue.group.visible = k === arena.id;
     this.room = v; this.arena = arena;
-    applyTableTheme(this.table, arena);
+    applyTableTheme(this.table, arena, this.clothOverride);
     this.lightPresets.room.color = this.lightPresets.gameplay.color = arena.keyColor;
     if (this.state && !this.state.anim) this._stage(this.state.view);
     else if (this.state && this.state.anim) this.state.anim.lb = this._lightFor(this.state.view);      // swapped mid-move: the move now ends in this room's light
     this._syncFloor();
   }
+
+  /** Put an earned table cloth ([r, g, b]) on the table in every room, or null to go back to each room's own. */
+  setCloth(rgb) { this.clothOverride = rgb || null; if (this.arena) applyTableTheme(this.table, this.arena, this.clothOverride); }
 
   /** Render each arena's entrance shot once, as card art for the Choose Difficulty screen. */
   snapshotArenas({ mode = '8ball', view = 'entrance', w = window.innerWidth, h = window.innerHeight } = {}) {

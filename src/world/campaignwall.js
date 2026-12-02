@@ -106,6 +106,7 @@ export function buildCampaignWall(portraits) {
   }
 
   // ---- the trophy case at the end of the row
+  const trophies = [];
   { const cx2 = -3.95, cab = new THREE.Group(); cab.position.set(lx(cx2), 0, 0); root.add(cab);
     const W = 0.78, D = 0.3, H = 1.7, y0 = FLOOR_Y + 0.36;
     const add = (m, bw, bh, bd, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); b.position.set(x, y, z); cab.add(b); };
@@ -118,9 +119,26 @@ export function buildCampaignWall(portraits) {
     const pts = [[0, 0.075, 0.1], [0.14, 0.05, 0.1]]; void pts;
     const cupGeo = new THREE.LatheGeometry([[0, 0], [0.048, 0], [0.052, 0.012], [0.03, 0.022], [0.011, 0.045], [0.011, 0.088], [0.03, 0.108], [0.05, 0.124], [0.066, 0.17], [0.062, 0.225], [0.054, 0.236]].map(([x, y]) => new THREE.Vector2(x, y)), 26);
     const hGeo = new THREE.TorusGeometry(0.036, 0.0065, 8, 18, Math.PI);
-    [[y0 + 0.55 + 0.36, 1.2], [y0 + 0.55 + 0.82, 0.8]].forEach(([y, s], k) => {
-      add(new THREE.MeshStandardMaterial({ color: 0xcfe0dc, transparent: true, opacity: 0.55, roughness: 0.15 }), W - 0.08, 0.018, D - 0.02, 0, y - 0.009, D / 2);
-      for (const xo of k === 0 ? [0] : [-0.2, 0.2]) { const c = new THREE.Group(); c.add(new THREE.Mesh(cupGeo, gold)); for (const sx of [-1, 1]) { const h = new THREE.Mesh(hGeo, gold); h.position.set(sx * 0.06, 0.17, 0); h.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2; c.add(h); } c.scale.setScalar(s); c.position.set(xo, y, 0.13); cab.add(c); }
+    // two glass shelves; the seven rival trophies stand on the case floor and the shelves, and fill in as the chapters are won
+    for (const y of [y0 + 0.55 + 0.36, y0 + 0.55 + 0.82]) add(new THREE.MeshStandardMaterial({ color: 0xcfe0dc, transparent: true, opacity: 0.55, roughness: 0.15 }), W - 0.08, 0.018, D - 0.02, 0, y - 0.009, D / 2);
+    const slots = [[-0.22, y0 + 0.55], [0, y0 + 0.55], [0.22, y0 + 0.55], [-0.14, y0 + 0.91], [0.14, y0 + 0.91], [-0.14, y0 + 1.37], [0.14, y0 + 1.37]];
+    const mat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.9, roughness: 0.28, ...extra });
+    const pinProf = [[0, 0], [0.024, 0], [0.029, 0.03], [0.034, 0.1], [0.029, 0.17], [0.018, 0.22], [0.016, 0.26], [0.022, 0.3], [0.026, 0.34], [0.021, 0.38], [0, 0.39]].map(([x, y]) => new THREE.Vector2(x, y));
+    const makers = [
+      () => { const g = new THREE.Group(); g.add(new THREE.Mesh(cupGeo, gold)); for (const sx of [-1, 1]) { const h = new THREE.Mesh(hGeo, gold); h.position.set(sx * 0.06, 0.17, 0); h.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(h); } g.scale.setScalar(0.72); return g; },          // 1 the cup
+      () => { const g = new THREE.Group(); const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.014, 32), gold); coin.rotation.x = Math.PI / 2; coin.position.y = 0.09; g.add(coin); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.005, 8, 28), brass); ring.position.set(0, 0.09, 0.008); g.add(ring); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.02, 10), brass); st.position.y = 0.01; g.add(st); return g; },     // 2 the lucky coin
+      () => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.034, 0.075), mat(0x3a7a4a, { metalness: 0.05, roughness: 0.7 })); m.position.set(0, 0.02 + i * 0.036, 0); m.rotation.y = (i - 1) * 0.2; g.add(m); const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.037, 0.078), mat(0xd8d0b0, { metalness: 0, roughness: 0.6 })); band.position.copy(m.position); band.rotation.y = m.rotation.y; g.add(band); } return g; },       // 3 a roll of cash
+      () => { const g = new THREE.Group(); const pin = new THREE.Mesh(new THREE.LatheGeometry(pinProf, 16), gold); pin.scale.setScalar(0.46); g.add(pin); return g; },                // 4 the golden pin
+      () => { const g = new THREE.Group(); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2a7ac8, roughness: 0.2, metalness: 0.3, emissive: 0x0a2a58, emissiveIntensity: 0.9 })); ball.position.y = 0.1; g.add(ball); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.006, 8, 36), brass); ring.position.y = 0.1; ring.rotation.set(1.2, 0.3, 0); g.add(ring); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.03, 0.035, 14), brass); st.position.y = 0.018; g.add(st); return g; },   // 5 the angle globe
+      () => { const g = new THREE.Group(); const head = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); head.position.set(0.05, 0.14, 0); g.add(head); const tail = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.19, 16), new THREE.MeshBasicMaterial({ color: 0x7ad8ff, transparent: true, opacity: 0.8, toneMapped: false })); tail.rotation.z = Math.PI / 2 + 0.55; tail.position.set(-0.04, 0.09, 0); g.add(tail); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 0.06, 10), brass); st.position.set(0, 0.03, 0); g.add(st); return g; },     // 6 the comet
+      () => { const g = new THREE.Group(); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.078, 28, 20), gold); ball.position.y = 0.11; g.add(ball); const disc = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), new THREE.MeshBasicMaterial({ color: 0x14110c })); disc.position.set(0, 0.125, 0.074); g.add(disc); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.03, 18), brass); st.position.y = 0.012; g.add(st); return g; },          // 7 the golden eight
+    ];
+    const glintTex = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.3, 'rgba(255,220,140,.4)'); g.addColorStop(1, 'rgba(255,200,100,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    slots.forEach(([x, y], i) => {
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.012, 24), brass); plinth.position.set(x, y + 0.006, 0.13); cab.add(plinth);        // an empty slot is a dim brass plinth
+      const item = makers[i](); const holder = new THREE.Group(); holder.add(item); holder.position.set(x, y + 0.012, 0.13); holder.scale.setScalar(0.0001); holder.visible = false; cab.add(holder);
+      const glint = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: glintTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); glint.position.set(x, y + 0.11, 0.2); cab.add(glint);
+      trophies.push({ holder, glint, s: 0, ph: i * 1.3 });
     });
   }
 
@@ -134,7 +152,7 @@ export function buildCampaignWall(portraits) {
   const targetLight = { beaten: 0.6, current: 1, locked: 0.16 };
   let time = 0, current = 0, states = [], ready = false;
 
-  function applyInstant() { frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = 0; s.cover = st === 'beaten' ? 0 : 1; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.gray = st === 'beaten' ? 0.82 : 0; }); ready = false; }
+  function applyInstant() { trophies.forEach((t, i) => { t.s = states[i] === 'beaten' ? 1 : 0; }); frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = 0; s.cover = st === 'beaten' ? 0 : 1; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.gray = st === 'beaten' ? 0.82 : 0; }); ready = false; }
 
   const api = {
     group: root, frames, fx: { time: 0 },
@@ -154,7 +172,7 @@ export function buildCampaignWall(portraits) {
     dim() { T.length = 0; frames.forEach((s, i) => tween(s, 'light', 0, 0.8, 0.05 * i)); tween(dustState, 'op', 0, 0.5); ready = false; },
     /** Put every frame straight into its final look (used when the camera returns to a wall that has already been revealed, behind a fade). */
     settle() {
-      ready = true; T.length = 0;
+      ready = true; T.length = 0; trophies.forEach((t, i) => { t.s = states[i] === 'beaten' ? 1 : 0; });
       frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = targetLight[st]; s.cover = st === 'locked' ? 1 : 0; s.gray = st === 'beaten' ? 0.82 : 0; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.fxStamp = null; if (st === 'current') { dustState.frame = i; dustState.op = 0.9; } });
     },
     /** Move the dust and the emphasis to another frame (the camera is sliding there). */
@@ -163,6 +181,7 @@ export function buildCampaignWall(portraits) {
     stamp(i, onThud) {
       const s = frames[i]; states[i] = 'beaten'; s.seal.scale.setScalar(0.0001); s.fxStamp = { t: 0, thud: false, onThud };
       tween(s, 'gray', 0.82, 1.2, 0.5); tween(s, 'light', targetLight.beaten, 1.4, 0.7);
+      if (trophies[i]) tween(trophies[i], 's', 1, 1.1, 1.5, easeBack);          // the rival's trophy rises into the case once the seal has landed
     },
     advance(i) { const s = frames[i]; if (!s) return; states[i] = 'current'; tween(s, 'light', 1, 1.0, 0); tween(s, 'cover', 0, 1.3, 0.35); tween(dustState, 'op', 0.9, 1.2, 0.5); dustState.frame = i; },
     /** Screen-space rectangle of a frame, for the click targets. */
@@ -216,6 +235,10 @@ export function buildCampaignWall(portraits) {
         if (s.fxStamp) return;
         const want = (states[s.i] === 'beaten') ? 1 : 0, cur = s.seal.scale.x;
         const nx = cur + (want - cur) * (1 - Math.exp(-dt * 6)); s.seal.scale.setScalar(Math.max(0.0001, Math.abs(want - nx) < 0.002 ? want : nx));
+      });
+      trophies.forEach((t) => {
+        const k = Math.max(0, t.s); t.holder.visible = k > 0.002; t.holder.scale.setScalar(Math.max(0.0001, k)); t.holder.rotation.y = Math.sin(time * 0.5 + t.ph) * 0.25;
+        t.glint.material.opacity = Math.min(1, k) * (0.18 + 0.16 * Math.sin(time * 1.6 + t.ph)) * Math.min(1, states.length ? 1 : 0); t.glint.visible = k > 0.002;
       });
       // ropes sway a touch
       ropes.forEach((r) => { r.mesh.rotation.z = Math.sin(time * 0.7 + r.phase) * 0.012; r.mesh.position.y = Math.sin(time * 0.9 + r.phase) * 0.004; });

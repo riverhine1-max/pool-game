@@ -52,6 +52,14 @@ export const CUES = [
   { id: 'frostbite', name: 'Frostbite', level: 15, builtIn: 'shield' },
   { id: 'gravity', name: 'Gravity', level: 18, builtIn: 'pull' },
   { id: 'royal', name: 'Royal', level: 25, builtIn: 'swap' },
+  // campaign cues: earned by beating a rival for the first time, not by level (reward = the chapter), and they come with a free power slot
+  { id: 'petes', name: "Pete's Old Maple", level: Infinity, reward: 1, builtIn: null },
+  { id: 'lucky', name: 'Lucky Charm', level: Infinity, reward: 2, builtIn: null },
+  { id: 'twofingers', name: 'Two-Finger Pinstripe', level: Infinity, reward: 3, builtIn: null },
+  { id: 'strikezone', name: 'Strike Zone', level: Infinity, reward: 4, builtIn: null },
+  { id: 'angle', name: 'Angle of Attack', level: Infinity, reward: 5, builtIn: null },
+  { id: 'comet', name: 'Comet Tail', level: Infinity, reward: 6, builtIn: null },
+  { id: 'blast', name: 'The Blast', level: Infinity, reward: 7, builtIn: null },
 ];
 export const cueById = (id) => CUES.find((c) => c.id === id) || CUES[0];
 
@@ -91,7 +99,8 @@ export const powerUnlocked = (id, level) => level >= POWERS[id].tierLevels[0];
 export const tierFor = (id, level) => POWERS[id].tierLevels.filter((l) => level >= l).length;
 /** The level at which the next tier of a power arrives, or null at tier III. */
 export function nextTierLevel(id, level) { return POWERS[id].tierLevels.find((l) => l > level) || null; }
-export const cueUnlocked = (id, level) => level >= cueById(id).level;
+/** `owned` is the list of campaign cue ids the player has earned. */
+export const cueUnlocked = (id, level, owned = []) => level >= cueById(id).level || owned.includes(id);
 export const arenaUnlocked = (id, level) => level >= (ARENA_LEVELS[id] || 1);
 
 /** Per-power numbers for a tier (1..3), clamped. */

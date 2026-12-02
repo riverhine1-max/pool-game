@@ -1,6 +1,7 @@
 // Local saves: XP, level, stats, equipped cue, per-cue power loadouts. Every storage access is
 // guarded (private windows, embedded previews) and old saves are migrated, never discarded.
 
+import { CHAPTER_REWARDS, CLOTHS, TITLES } from '../campaign/rewards.js';
 import { MAX_LEVEL, levelForXp, xpToReach, needFor, cueById, CUES, POWERS, POWER_IDS, tierFor, powerUnlocked, cueUnlocked, arenaUnlocked, unlocksBetween, nextUnlock, WOOD_FINISHES } from './data.js';
 
 const KEY = 'explodingpool.progress.v1';
@@ -8,7 +9,7 @@ const OLD_KEYS = ['railclub.progress.v1'];
 const REMOVED_POWERS = { shockwave: 'explosion', explosive: 'explosion', ghostball: 'ghost', magnetic: 'pull', magneticpocket: 'pull', deadeye: null, 'deadeye+': null, deadeyeplus: null, overdrive: null, freeze: null, ricochet: null };
 
 const fresh = () => ({
-  v: 1, xp: 0, cue: 'maple', finish: 'maple', loadouts: {}, tiers: {},
+  v: 1, xp: 0, cue: 'maple', finish: 'maple', cloth: 'house', owned: { cues: [], cloths: [], titles: [], trophies: [] }, loadouts: {}, tiers: {},
   stats: { matches: 0, wins: 0, losses: 0, balls: 0, trick: 0, streak: 0, bestStreak: 0, flawless: 0 },
 });
 
@@ -31,6 +32,8 @@ export class Progress {
     if (typeof saved.xp === 'number' && isFinite(saved.xp)) d.xp = Math.max(0, Math.floor(saved.xp));
     if (typeof saved.cue === 'string') d.cue = saved.cue;
     if (typeof saved.finish === 'string') d.finish = saved.finish;
+    if (typeof saved.cloth === 'string') d.cloth = saved.cloth;
+    if (saved.owned && typeof saved.owned === 'object') for (const k of Object.keys(d.owned)) if (Array.isArray(saved.owned[k])) d.owned[k] = saved.owned[k].filter((x) => typeof x === 'string' || typeof x === 'number');
     if (saved.loadouts && typeof saved.loadouts === 'object') d.loadouts = { ...saved.loadouts };
     if (saved.stats && typeof saved.stats === 'object') for (const k of Object.keys(d.stats)) if (typeof saved.stats[k] === 'number') d.stats[k] = saved.stats[k];
   }
@@ -49,7 +52,10 @@ export class Progress {
       clean[cue] = id;
     }
     d.loadouts = clean;
-    if (!CUES.some((c) => c.id === d.cue) || !cueUnlocked(d.cue, lvl)) d.cue = 'maple';
+    const valid = { cues: CUES.filter((c) => c.reward).map((c) => c.id), cloths: CLOTHS.map((c) => c.id), titles: TITLES.map((t) => t.id), trophies: CHAPTER_REWARDS.map((_, i) => i + 1) };
+    for (const k of Object.keys(d.owned)) d.owned[k] = [...new Set(d.owned[k])].filter((x) => valid[k].includes(x));
+    if (!CUES.some((c) => c.id === d.cue) || !cueUnlocked(d.cue, lvl, d.owned.cues)) d.cue = 'maple';
+    if (d.cloth !== 'house' && !d.owned.cloths.includes(d.cloth)) d.cloth = 'house';
     if (!WOOD_FINISHES.includes(d.finish)) d.finish = 'maple';
     d.tiers = {}; for (const id of POWER_IDS) d.tiers[id] = tierFor(id, lvl);
   }
@@ -89,7 +95,7 @@ export class Progress {
   // ---- cues and loadouts
   get cue() { return this.data.cue; }
   get finish() { return this.data.finish; }
-  equipCue(id) { if (!cueUnlocked(id, this.level)) return false; this.data.cue = id; this.save(); return true; }
+  equipCue(id) { if (!cueUnlocked(id, this.level, this.data.owned.cues)) return false; this.data.cue = id; this.save(); return true; }
   setFinish(f) { if (WOOD_FINISHES.includes(f)) { this.data.finish = f; this.save(); } }
   /** The look to draw for a cue id (the maple takes the chosen wood finish). */
   lookFor(id) { return id === 'maple' ? this.data.finish : id; }
@@ -117,7 +123,22 @@ export class Progress {
   }
   tier(id) { return tierFor(id, this.level); }
   powerUnlocked(id) { return powerUnlocked(id, this.level); }
-  cueUnlocked(id) { return cueUnlocked(id, this.level); }
+  cueUnlocked(id) { return cueUnlocked(id, this.level, this.data.owned.cues); }
+
+  // ---- campaign rewards (cosmetic only)
+  /** Hand over a chapter's rewards. Returns only what was new, so beating a chapter again pays nothing. */
+  grantChapter(index) {
+    const list = CHAPTER_REWARDS[index] || [], bucket = { cue: 'cues', cloth: 'cloths', title: 'titles', trophy: 'trophies' }, fresh = [];
+    for (const r of list) { const arr = this.data.owned[bucket[r.kind]]; if (!arr.includes(r.id)) { arr.push(r.id); fresh.push(r); } }
+    if (fresh.length) this.save();
+    return fresh;
+  }
+  owns(kind, id) { const arr = this.data.owned[{ cue: 'cues', cloth: 'cloths', title: 'titles', trophy: 'trophies' }[kind]]; return !!arr && arr.includes(id); }
+  get cloth() { return this.data.cloth; }
+  /** The equipped table cloth, or null for the room's own. */
+  equipCloth(id) { if (id !== 'house' && !this.data.owned.cloths.includes(id)) return false; this.data.cloth = id; this.save(); return true; }
+  /** The best campaign title earned (the latest chapter's), or null. */
+  get campaignTitle() { const best = TITLES.filter((t) => this.data.owned.titles.includes(t.id)).pop(); return best ? best.name : null; }
   arenaUnlocked(id) { return arenaUnlocked(id, this.level); }
 
   // ---- stats
@@ -131,6 +152,6 @@ export class Progress {
   get winRate() { const s = this.data.stats; return s.matches ? Math.round((s.wins / s.matches) * 100) : 0; }
   counts() {
     const l = this.level;
-    return { cues: CUES.filter((c) => cueUnlocked(c.id, l)).length, cuesTotal: CUES.length, powers: POWER_IDS.filter((p) => powerUnlocked(p, l)).length, powersTotal: POWER_IDS.length };
+    return { cues: CUES.filter((c) => cueUnlocked(c.id, l, this.data.owned.cues)).length, cuesTotal: CUES.length, powers: POWER_IDS.filter((p) => powerUnlocked(p, l)).length, powersTotal: POWER_IDS.length };
   }
 }

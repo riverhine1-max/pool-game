@@ -247,3 +247,17 @@ Every chapter now plays in its own room (`CAMPAIGN_ARENAS` in `src/world/arenas.
 Chapter rooms keep their chapter's difficulty (Corner Bar easy, Back Room and Bowling Lounge medium, Rooftop hard), their own cloth, rails and hardware (`applyTableTheme`), scoreboard skin and music track. Caveats: the rooms were built from the GPT reference images by eye and verified only on a software renderer here, so pacing and brightness on a real GPU are unconfirmed; the Back Room is the Break Room's geometry with a new palette and props, not a new shell.
 
 **Transition polish.** The room's dressing now dissolves into (and out of) the painted overhead floor as one (`World._dressFade`: every dressing material's opacity is scaled together, gone before the group is hidden, restored on any cut or landing), and the match balls and cue melt away during the swing into the results shot (`Balls3D.setFade`) instead of switching off. Venue ticks that drive their own opacity multiply by `venue.dfa` so they dissolve with the rest. The rooftop's canopy and curtains clear the table earlier on the climb (`userData.fadeEarly`).
+
+## Campaign rewards
+Beating a rival for the first time pays out (`src/campaign/rewards.js`, granted by `Progress.grantChapter`, saved under `owned` in the progress save; beating a chapter again pays nothing). Everything is cosmetic and none of it touches the cue ball:
+- **Seven campaign cues**, one per chapter, with their own procedural art in `cueStyles.js`: Pete's Old Maple, Lucky Charm (denim and gold coins), Two-Finger Pinstripe (with a banknote wrap), Strike Zone (retro bowling neon), Angle of Attack (blueprint), Comet Tail and The Blast (obsidian and ember). They sit in the Cue Collection carousel (now two rows), are locked until the chapter is won (the lock reads "CHAPTER n"), and have a free power slot like the Classic Maple.
+- **Four table cloths** (Burgundy Felt, Midnight Violet, Rooftop Slate, Champion Ember) from chapters 2, 4, 6 and 7. The TABLE CLOTH row in the Cue Collection puts one on the table in every room (`World.setCloth`, `applyTableTheme`); the first swatch is each room's own cloth.
+- **Seven titles** (Regular ... World Champion); the best one earned shows on the Career board.
+- **A trophy case that fills as you win:** the glass case on the campaign wall holds seven rival trophies (cup, lucky coin, roll of cash, golden pin, angle globe, comet, the golden eight). Each one rises into its slot with a little overshoot after the wax seal lands.
+- **Where you see them:** the chapter card lists a chapter's rewards (ticked once owned), and the results screen shows the new ones as chips flying in under the score (the match stats tile is hidden then to keep the panel on screen).
+
+## Cue follow-through
+After the strike the stick no longer rides along with the cue ball. It is anchored at the point of contact, pushes on a short way along its own line (further on a hard hit, never into a ball standing just ahead of it), holds a moment, then backs off and fades, so it looks right however the ball curves away.
+
+## Career board layout
+The Career board's content was taller than the board and ran into the BACK button. Its type and tiles are now sized in the board's own container units so the content fits the body at every window size (checked from 800x600 to 1920x1080 and wide and tall windows).

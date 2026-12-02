@@ -11,6 +11,7 @@ import { HUD } from './ui/hud.js';
 import { AudioEngine } from './audio/audio.js';
 import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
+import { CHAPTER_REWARDS, CLOTHS, clothById, rewardLabel } from './campaign/rewards.js';
 import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
@@ -386,6 +387,21 @@ function showStats(info, earned) {
   set('rs-streak', counted ? st.streak : '—'); set('rs-streak-best', counted ? `BEST: ${st.bestStreak}` : '');
   $('rs-streak-best').style.visibility = counted ? '' : 'hidden';
 }
+/** The first win over a rival pays out: chips fly in one after another under the score. */
+function showRewards(list) {
+  const box = $('res-rewards'), panel = document.querySelector('#results-screen .main-panel');
+  box.classList.toggle('hidden', !list || !list.length); panel.classList.toggle('has-rewards', !!(list && list.length));
+  if (!list || !list.length) { box.innerHTML = ''; return; }
+  const cueName = (id) => cueById(id).name;
+  const chip = (r, i) => {
+    const d = `style="--d:${(0.5 + i * 0.28).toFixed(2)}s"`;
+    if (r.kind === 'cue') return `<div class="rw-chip" ${d}><div class="rw-ic" style="background-image:url(${cueThumb(r.id)})"></div><div>${cueName(r.id).toUpperCase()}<small>NEW CUE</small></div></div>`;
+    if (r.kind === 'cloth') { const c = clothById(r.id); return `<div class="rw-chip" ${d}><div class="rw-ic" style="background:linear-gradient(135deg,${c.swatch[0]},${c.swatch[1]})"></div><div>${c.name.toUpperCase()}<small>TABLE CLOTH</small></div></div>`; }
+    if (r.kind === 'title') return `<div class="rw-chip" ${d}><div class="rw-ic round">&#9733;</div><div>${rewardLabel(r).replace('Title: ', '').toUpperCase()}<small>NEW TITLE</small></div></div>`;
+    return `<div class="rw-chip" ${d}><div class="rw-ic round">&#9830;</div><div>${rewardLabel(r).replace('Trophy: ', '').toUpperCase()}<small>TROPHY CASE</small></div></div>`;
+  };
+  box.innerHTML = `<div class="rw-head"><i></i>REWARDS UNLOCKED<i></i></div><div class="rw-list">${list.map(chip).join('')}</div>`;
+}
 function showXP(e) {
   const box = $('res-xp'), none = $('res-noxp');
   if (!e) {
@@ -638,13 +654,13 @@ const flow = {
     $('res-score').textContent = `${a} – ${b}`;
     $('res-ball-num').textContent = info.mode === '9ball' ? '9' : '8';
     $('res-ball-disc').setAttribute('fill', '#f4efe2');
-    if (campRun) { campRun.won = info.winner === 1; if (campRun.won && !campRun.replay) campaign.win(campRun.i); $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else $('rematch-button').textContent = 'REMATCH';
+    if (campRun) { campRun.won = info.winner === 1; campRun.rewards = []; if (campRun.won && !campRun.replay) { campaign.win(campRun.i); campRun.rewards = progress.grantChapter(campRun.i); } $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else $('rematch-button').textContent = 'REMATCH';
     const earned = bookMatch(info);
     if (world) world.setResults({ kind: info.mode === '9ball' ? 9 : 8, pocket: info.pocket });
     const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
     if (reducedNow()) await move;
     else await sleep(dur * 780);                                          // the results panel rises as the camera settles
-    showStats(info, earned); showXP(earned); on('results-screen', true);
+    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : []); on('results-screen', true);
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
@@ -1096,6 +1112,21 @@ let cueSel = progress.cue, cueFocus = null;
 const lookOf = (id) => (id === 'maple' ? progress.finish : id);
 const powerLevelText = (id) => `LEVEL ${POWERS[id].tierLevels[0]}`;
 
+/** Table cloths: the ones you have earned can be put on the table in every room; the rest show which chapter pays them out. */
+function renderCloths() {
+  const row = $('cue-cloth');
+  if (!row.children.length) for (const c of CLOTHS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.id = c.id; b.setAttribute('role', 'radio');
+    b.style.backgroundImage = `linear-gradient(135deg, ${c.swatch[0]}, ${c.swatch[1]})`;
+    b.addEventListener('click', () => { if (!progress.equipCloth(c.id)) { audio.play('deny'); return; } if (world) world.setCloth(clothById(c.id).cloth); audio.play('place'); renderCloths(); });
+    row.appendChild(b);
+  }
+  row.querySelectorAll('.swatch').forEach((b) => {
+    const c = clothById(b.dataset.id), own = c.id === 'house' || progress.owns('cloth', c.id);
+    b.classList.toggle('locked', !own); b.classList.toggle('selected', progress.cloth === c.id); b.setAttribute('aria-checked', progress.cloth === c.id);
+    b.title = own ? c.name : `${c.name} · beat chapter ${c.chapter}`; b.setAttribute('aria-label', b.title);
+  });
+}
 function renderCues() {
   const lvl = progress.level, c = cueById(cueSel), unlocked = progress.cueUnlocked(c.id);
   $('cue-name').textContent = c.name.toUpperCase();
@@ -1108,6 +1139,7 @@ function renderCues() {
     fin.appendChild(b);
   }
   fin.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('selected', b.dataset.id === progress.finish));
+  renderCloths();
   if (world) world.displayCue.setFinish(lookOf(c.id));
 
   // carousel
@@ -1116,7 +1148,7 @@ function renderCues() {
     const ok = progress.cueUnlocked(cu.id), eq = progress.cue === cu.id;
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', cu.id === cueSel); b.dataset.id = cu.id;
     b.className = 'cue-card' + (cu.id === cueSel ? ' selected' : '') + (ok ? '' : ' locked') + (eq ? ' equipped' : '');
-    b.innerHTML = `<div class="thumb" style="background-image:url(${cueThumb(lookOf(cu.id))})"></div><div class="nm">${cu.name.toUpperCase().replace('CLASSIC ', '')}</div>${ok ? '' : `<div class="lock">&#128274; LVL ${cu.level}</div>`}`;
+    b.innerHTML = `<div class="thumb" style="background-image:url(${cueThumb(lookOf(cu.id))})"></div><div class="nm">${cu.name.toUpperCase().replace('CLASSIC ', '')}</div>${ok ? '' : `<div class="lock">&#128274; ${cu.reward ? 'CHAPTER ' + cu.reward : 'LVL ' + cu.level}</div>`}`;
     b.addEventListener('click', () => { cueSel = cu.id; cueFocus = null; audio.play('tick'); renderCues(); });
     car.appendChild(b);
   }
@@ -1146,7 +1178,7 @@ function renderCues() {
   } else $('cue-next').textContent = unlocked ? 'THIS CUE HAS A FREE SLOT: PICK A POWER FROM THE LOCKER' : '';
   const eq = $('cue-equip');
   eq.className = 'equip-btn' + (progress.cue === c.id ? ' equipped' : !unlocked ? ' locked' : '');
-  eq.textContent = progress.cue === c.id ? 'EQUIPPED' : unlocked ? 'EQUIP' : `LOCKED · LEVEL ${c.level}`;
+  eq.textContent = progress.cue === c.id ? 'EQUIPPED' : unlocked ? 'EQUIP' : c.reward ? `LOCKED · BEAT CHAPTER ${c.reward}` : `LOCKED · LEVEL ${c.level}`;
 }
 $('cue-builtin').addEventListener('click', () => { if (cueById(cueSel).builtIn) { cueFocus = 'builtin'; audio.play('tick'); renderCues(); } });
 $('cue-slot').addEventListener('click', () => { if (!progress.cueUnlocked(cueSel)) { audio.play('deny'); return; } if (progress.loadout(cueSel) && cueFocus !== 'slot') { cueFocus = 'slot'; audio.play('tick'); renderCues(); } else openLocker(); });
@@ -1183,7 +1215,7 @@ function renderCareer() {
   $('car-level').textContent = lvl;
   $('car-xptext').textContent = progress.atMax ? `${progress.xp.toLocaleString()} XP · MAX LEVEL` : `${p.into.toLocaleString()} / ${p.of.toLocaleString()} XP`;
   $('car-xpfill').style.width = '0%'; requestAnimationFrame(() => requestAnimationFrame(() => { $('car-xpfill').style.width = Math.round((p.into / p.of) * 100) + '%'; }));
-  $('car-title').textContent = progress.title ? 'TITLE: CHAMPION' : '';
+  $('car-title').textContent = progress.campaignTitle ? 'TITLE: ' + progress.campaignTitle.toUpperCase() : progress.title ? 'TITLE: CHAMPION' : '';
   for (const [id, v] of [['wins', st.wins], ['losses', st.losses], ['trick', st.trick], ['matches', st.matches], ['balls', st.balls], ['streak', st.bestStreak]]) $('car-' + id).textContent = v;
   $('car-rate').textContent = progress.winRate + '%';
   const n = progress.counts();
@@ -1240,6 +1272,11 @@ async function showCampCard(mode, i = campSel) {
     $('cc-begin').textContent = s === 'locked' ? 'LOCKED' : s === 'beaten' ? 'PLAY AGAIN' : 'BEGIN CHAPTER'; $('cc-begin').disabled = s === 'locked'; $('cc-begin').dataset.i = i;
     $('cc-prev').disabled = i === 0; $('cc-next').disabled = i === CHAPTERS.length - 1;
   }
+  { const rw = $('cc-reward'); const j = mode === 'overview' ? -1 : i;
+    if (j < 0) rw.innerHTML = ''; else {
+      const names = CHAPTER_REWARDS[j].filter((r) => r.kind !== 'trophy').map((r) => { const own = progress.owns(r.kind, r.id); return `<span class="${own ? 'got' : ''}">${own ? '&#10003; ' : ''}${rewardLabel(r, (id) => cueById(id).name).toUpperCase()}</span>`; });
+      rw.innerHTML = `<b>REWARDS</b> &nbsp;·&nbsp; ${names.join(' &nbsp;·&nbsp; ')}`;
+    } }
   card.classList.add('show');
 }
 /** The powers for a campaign match: the player's own loadout, and the rival's signature powers, only when Power Rules are on. */
@@ -1315,6 +1352,7 @@ addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
 // ------------------------------------------------------------------ boot: build everything while the loading screen shows
 document.querySelectorAll('.sel-card').forEach((c) => { const sel = c.dataset.mode === settings.get('mode'); c.classList.toggle('selected', sel); });
 if (world) world.setCueFinish(progress.lookFor(progress.cue));
+if (world) world.setCloth(clothById(progress.cloth).cloth);
 try { const t = renderCardThumbs(); $('thumb-8').src = t.eight; $('thumb-9').src = t.nine; } catch (err) { console.warn('card art unavailable', err); }
 try { const t = renderPowerThumbs(); $('pthumb-off').src = t.off; $('pthumb-on').src = t.on; } catch (err) { console.warn('power card art unavailable', err); }
 await tick();

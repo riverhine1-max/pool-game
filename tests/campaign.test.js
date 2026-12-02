@@ -41,3 +41,41 @@ test('every chapter plays in its own room; the campaign rooms are separate from 
   for (const c of CHAPTERS) { const a = arenaById(c.arena); assert.equal(a.id, c.arena, c.arena); assert.equal(a.difficulty, c.difficulty, c.arena + ' keeps the chapter difficulty'); }
   for (const a of CAMPAIGN_ARENAS) { assert.equal(a.cloth.length, 3); assert.ok(a.caption && a.tier && a.keyColor != null); assert.ok(!ARENAS.some((x) => x.id === a.id)); }
 });
+
+import { Progress } from '../src/progress/progress.js';
+import { CHAPTER_REWARDS, CLOTHS, TITLES, TROPHIES, clothById } from '../src/campaign/rewards.js';
+import { CUES, cueById } from '../src/progress/data.js';
+
+test('rewards: every chapter pays a cue, a title and a trophy; four chapters also pay a cloth; nothing touches the cue ball', () => {
+  assert.equal(CHAPTER_REWARDS.length, 7);
+  CHAPTER_REWARDS.forEach((list, i) => {
+    assert.equal(list.filter((r) => r.kind === 'cue').length, 1); assert.equal(list.filter((r) => r.kind === 'title').length, 1); assert.equal(list.filter((r) => r.kind === 'trophy').length, 1);
+    for (const r of list) { assert.ok(['cue', 'cloth', 'title', 'trophy'].includes(r.kind), r.kind); }
+    const cue = cueById(list.find((r) => r.kind === 'cue').id); assert.equal(cue.reward, i + 1, 'the cue knows which chapter pays it');
+  });
+  assert.deepEqual(CHAPTER_REWARDS.map((l) => l.some((r) => r.kind === 'cloth')), [false, true, false, true, false, true, true]);
+  assert.equal(CUES.filter((c) => c.reward).length, 7); assert.equal(TITLES.length, 7); assert.equal(TROPHIES.length, 7);
+  for (const c of CLOTHS.filter((c) => c.id !== 'house')) { assert.equal(c.cloth.length, 3); assert.ok(CHAPTER_REWARDS[c.chapter - 1].some((r) => r.kind === 'cloth' && r.id === c.id), c.id); }
+  assert.equal(clothById('nope').id, 'house');
+});
+
+test('rewards: a first win pays out once, shows up as owned, survives a reload, and a campaign cue can be equipped', () => {
+  const st = memory(), p = new Progress(st);
+  assert.equal(p.cueUnlocked('lucky'), false); assert.equal(p.equipCue('lucky'), false); assert.equal(p.equipCloth('burgundy'), false);
+  const first = p.grantChapter(1);
+  assert.deepEqual(first.map((r) => r.kind).sort(), ['cloth', 'cue', 'title', 'trophy']);
+  assert.deepEqual(p.grantChapter(1), [], 'beating it again pays nothing');
+  assert.ok(p.cueUnlocked('lucky') && p.owns('cloth', 'burgundy') && p.owns('title', 'lucky') && p.owns('trophy', 2));
+  assert.equal(p.equipCue('lucky'), true); assert.equal(p.equipCloth('burgundy'), true); assert.equal(p.campaignTitle, 'Lucky');
+  const again = new Progress(st);                                  // reloaded from storage
+  assert.equal(again.cue, 'lucky'); assert.equal(again.cloth, 'burgundy'); assert.ok(again.cueUnlocked('lucky')); assert.equal(again.campaignTitle, 'Lucky');
+  p.grantChapter(0); assert.equal(p.campaignTitle, 'Lucky', 'the best (latest chapter) title shows');
+  p.grantChapter(6); assert.equal(p.campaignTitle, 'World Champion');
+});
+
+test('rewards: a save that names a cue or cloth it does not own is repaired, and an unknown reward is dropped', () => {
+  const st = memory(); st.setItem('explodingpool.progress.v1', JSON.stringify({ v: 1, xp: 0, cue: 'comet', cloth: 'ember', owned: { cues: ['nope', 'petes'], cloths: ['violet', 'x'], titles: ['regular'], trophies: [1, 99] } }));
+  const p = new Progress(st);
+  assert.equal(p.cue, 'maple'); assert.equal(p.cloth, 'house');
+  assert.deepEqual(p.data.owned.cues, ['petes']); assert.deepEqual(p.data.owned.cloths, ['violet']); assert.deepEqual(p.data.owned.trophies, [1]);
+});
