@@ -64,8 +64,8 @@ export const VIEWS = {
   },
   // the Daily Challenge wall: the camera glides right of the menu to the south wall, the board 70% of the frame wide (as on the Settings board)
   daily: {
-    pos: [-0.2, 0.66, 1.65], target: [-0.2, 0.93, 4.47], fov: 34,
-    focus: 2.82, aperture: 0.0004, maxblur: 0.004,
+    pos: [-0.2, 0.66, 1.17], target: [-0.2, 0.93, 4.47], fov: 34,
+    focus: 3.3, aperture: 0.0004, maxblur: 0.004,
     light: { key: 2.8, fill: 0.55, kp: [-1.1, 1.4, 2.5], kt: [-0.2, 0.9, 4.5] },
   },
   select: {
