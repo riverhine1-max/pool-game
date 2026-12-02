@@ -225,6 +225,11 @@ export class AudioEngine {
   }
   _armed() { this._tone(480, 0.14, 0.05, { type: 'sine', slideTo: 720 }); }
   _celebrate() { [659.25, 830.6, 987.8, 1318.5].forEach((f, i) => { this._tone(f, 0.6, 0.12, { delay: i * 0.1, attack: 0.004 }); this._tone(f * 2.005, 0.35, 0.03, { delay: i * 0.1 }); }); }
+  // the three newer powers (generated, so they match the tone-based armed / pull sounds)
+  _curve() { this._burst(0.35, 0.09, { type: 'bandpass', freq: 1800, q: 4, sweepTo: 5200 }); this._tone(520, 0.38, 0.06, { type: 'sawtooth', slideTo: 1500 }); this._tone(523, 0.38, 0.04, { type: 'triangle', slideTo: 1020, delay: 0.03 }); }
+  _shieldup() { this._tone(880, 0.7, 0.07, { type: 'sine', attack: 0.004 }); this._tone(1318.5, 0.6, 0.05, { type: 'sine', delay: 0.06 }); this._tone(1760, 0.5, 0.025, { type: 'triangle', delay: 0.1 }); }
+  _shieldhit() { this._burst(0.12, 0.2, { type: 'bandpass', freq: 3200, q: 2, sweepTo: 900 }); this._tone(1200, 0.35, 0.09, { type: 'triangle', slideTo: 500 }); this._tone(1810, 0.25, 0.04, { type: 'sine', slideTo: 900, delay: 0.01 }); }
+  _swap() { this._burst(0.3, 0.12, { type: 'bandpass', freq: 900, q: 1.5, sweepTo: 3000 }); this._tone(400, 0.3, 0.06, { type: 'sine', slideTo: 1100 }); this._tone(1100, 0.3, 0.05, { type: 'sine', slideTo: 400, delay: 0.04 }); }
   _pull() { this._tone(210, 1.0, 0.06, { type: 'sine', slideTo: 420 }); this._tone(212, 0.9, 0.025, { type: 'triangle', slideTo: 424, delay: 0.04 }); }
 
   // -- building blocks -------------------------------------------------------------------

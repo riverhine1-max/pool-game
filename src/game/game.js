@@ -3,7 +3,7 @@
 // phases:  place -> aim -> striking -> rolling -> (resolve) -> place | aim -> ... -> over
 // The human is player 1, the opponent is player 2 (AI).
 
-import { Engine, powerToSpeed } from '../physics/engine.js';
+import { Engine, powerToSpeed, speedToPower } from '../physics/engine.js';
 import { evaluateChallenge } from '../progress/daily.js';
 import { TABLE } from '../physics/table.js';
 import { R, CUE } from '../physics/constants.js';
@@ -200,7 +200,7 @@ export class Game {
     this.practice = false; this.xpMatch = !!d.xp;
     this.ledger = Object.assign(new Ledger(), { items: d.ledger.items || [], shot: d.ledger.shot || 0, oppPots: d.ledger.oppPots || 0, myPots: d.ledger.myPots || 0 });
     this.matchStats = { ...freshStats(), ...(d.stats || {}) };
-    this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this.shield = null; this._rp = null; this._rec = null;
+    this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this.shield = d.shield && Array.isArray(d.shield.ids) ? { ids: [...d.shield.ids], owner: d.shield.owner, tier: d.shield.tier || 1, t0: 0 } : null; this._rp = null; this._rec = null;
     this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear();
     this.mode = d.mode; this.difficulty = d.difficulty; this.raceTo = d.raceTo; this.score = [...d.score]; this.lastBreaker = d.lastBreaker || 1;
     this.names = [...d.names];
@@ -557,7 +557,7 @@ export class Game {
     const snap = this._takeSnapshot();
     if (human && ps.armed && ps.needsTarget() && !ps.armedReady()) this.hud.toast(POWERS[ps.armed].name.toUpperCase(), 'warn', ps.armed === 'swap' ? 'PICK TWO BALLS FIRST: POWER KEPT' : ps.armed === 'shield' ? 'PICK A BALL FIRST: POWER KEPT' : 'NO BALL IN YOUR LINE: POWER KEPT');
     const used = ps.commit();
-    if (used && used.id === 'shield') { this.shield = { ids: used.targets.slice(), owner: this.owner, tier: used.tier, t0: this.time }; this.audio.play('armed'); if (this.scene.fx) for (const id of this.shield.ids) { const b = this.engine.byId[id]; if (b) this.scene.fx.shieldUp(b.x, b.y); } }
+    if (used && used.id === 'shield') { this.shield = { ids: used.targets.slice(), owner: this.owner, tier: used.tier, t0: this.time }; this.audio.play('shieldup'); if (this.scene.fx) for (const id of this.shield.ids) { const b = this.engine.byId[id]; if (b) this.scene.fx.shieldUp(b.x, b.y); } }
     this._shot = {
       player: this.owner, used, idx: this.ledger.beginShot(), snap, paths: Object.fromEntries(this.engine.balls.filter((x) => !x.pocketed).map((x) => [x.id, [{ x: x.x, y: x.y }]])),
       targets: this.rules.targets(this.owner).slice(), openTable: this.rules.phase === 'open' || this.rules.phase === 'break', brk: this.rules.phase === 'break',
@@ -709,7 +709,7 @@ export class Game {
       if (this.scene.fx) this.scene.fx.shieldHit(ev.x, ev.y);
       if (this.scene.light) this.scene.light(ev.x, ev.y, 0x3ce6aa, 3.5, 0.6);
       if (this.scene.shake) this.scene.shake(4, 0.25);
-      this.audio.play('jaw', { speed: Math.max(1.5, ev.speed) });
+      this.audio.play('shieldhit');
     } else if (ev.type === 'rail') this.audio.play('rail', { speed: ev.speed });
     else if (ev.type === 'jaw') this.audio.play('jaw', { speed: ev.speed });
     else if (ev.type === 'pocket') {
@@ -792,8 +792,77 @@ export class Game {
     if (ps.ready('explosion') && obj != null && legalHere(obj) && (meta.kind !== 'pot' || (meta.phat != null && meta.phat < 0.35))) {
       const o = this.engine.byId[obj]; if (!o) return;
       const crowd = this.engine.balls.filter((b) => !b.pocketed && b.id !== 0 && b.id !== obj && Math.hypot(b.x - o.x, b.y - o.y) < 0.32).length;
-      if (crowd >= 2) ps.armed = 'explosion';
+      if (crowd >= 2) { ps.armed = 'explosion'; return; }
     }
+    if (this._aiShield(ps)) return;
+    if (this._aiSwap(ps, plan, obj)) return;
+    this._aiCurve(ps, plan);
+  }
+
+  /** Shield: guard the ball that would lose the game if the human pocketed it next (the 8 once their group is gone, or the 9 near a pocket). */
+  _aiShield(ps) {
+    if (!ps.ready('shield') || this.rules.phase === 'break') return false;
+    const eng = this.engine, mine = this.rules.targets(1);                          // what the human is shooting at next
+    let id = null;
+    if (this.mode === '9ball') { const nine = eng.byId[9]; if (nine && !nine.pocketed && mine.includes(9) && Math.min(...TABLE.pockets.map((p) => Math.hypot(p.x - nine.x, p.y - nine.y))) < 0.45) id = 9; }
+    else if (mine.length === 1 && mine[0] === 8 && eng.byId[8] && !eng.byId[8].pocketed) id = 8;
+    if (id == null) return false;
+    ps.arm('shield'); ps.targets = [id]; return true;
+  }
+
+  /** Swap: trade one of its own balls that sits far from every pocket for one of the human's balls that sits right at a pocket, if the planned shot is not disturbed. */
+  _aiSwap(ps, plan, obj) {
+    if (!ps.ready('swap') || this.rules.phase === 'break' || this.rules.phase === 'open') return false;
+    const eng = this.engine, mine = this.rules.targets(2), reach = powerStats('swap', ps.get('swap').tier).reach;
+    const pd = (b) => Math.min(...TABLE.pockets.map((p) => Math.hypot(p.x - b.x, p.y - b.y)));
+    let best = null;
+    for (const a of eng.balls) {
+      if (a.id === 0 || a.pocketed || !mine.includes(a.id) || a.id === obj || a.id === 8) continue;
+      for (const b of eng.balls) {
+        if (b.id === 0 || b.pocketed || mine.includes(b.id) || b.id === 8 || b.id === 9) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > reach) continue;
+        const gain = pd(a) - pd(b);
+        if (gain > 0.45 && pd(b) < 0.3 && (!best || gain > best.gain)) best = { a, b, gain };
+      }
+    }
+    if (!best) return false;
+    const before = computeGuide(eng, plan.angle), first = before && before.type === 'ball' ? before.ballId : null;
+    const swapPos = () => { const x = best.a.x, y = best.a.y; best.a.x = best.b.x; best.a.y = best.b.y; best.b.x = x; best.b.y = y; };
+    swapPos();
+    const after = computeGuide(eng, plan.angle);
+    swapPos();                                                                       // put them back for a moment: _doSwap does the real thing
+    if ((after && after.type === 'ball' ? after.ballId : null) !== first) return false;      // it would change the shot that was planned
+    ps.arm('swap'); ps.targets = [best.a.id, best.b.id]; this._doSwap(ps); return true;
+  }
+
+  /** Curve Shot: when a pot is blocked by another ball, bend the cue ball around it. Looks for a curved line that arrives at a ghost ball with the right heading. */
+  _aiCurve(ps, plan) {
+    if (!ps.ready('curve') || this.rules.phase === 'break') return false;
+    if (plan.meta && plan.meta.kind === 'pot' && plan.meta.phat != null && plan.meta.phat > 0.35) return false;       // a good straight pot is already planned
+    const eng = this.engine, c = eng.cue, st = powerStats('curve', ps.get('curve').tier), legal = this.rules.targets(2);
+    const cands = [];
+    for (const b of eng.balls) {
+      if (b.id === 0 || b.pocketed || !legal.includes(b.id)) continue;
+      for (const p of TABLE.pockets) {
+        const dx = p.x - b.x, dy = p.y - b.y, dn = Math.hypot(dx, dy); if (dn < 0.05 || dn > 1.3) continue;
+        cands.push({ b, p, gx: b.x - (dx / dn) * 2 * R, gy: b.y - (dy / dn) * 2 * R, hx: dx / dn, hy: dy / dn, dn });
+      }
+    }
+    let best = null;
+    for (const dir of [-1, 1]) for (let off = -0.8; off <= 0.8; off += 0.012) {
+      const cp = curvePath(eng.balls, c.x, c.y, plan.angle + off, { bendDeg: st.bendDeg, dir }, TABLE.L, TABLE.W);
+      if (!cp.hit) continue;
+      const e = cp.pts[cp.pts.length - 1], hx = Math.cos(cp.heading), hy = Math.sin(cp.heading);
+      for (const k of cands) {
+        if (k.b.id !== cp.hit.id) continue;
+        const miss = Math.hypot(e.x - k.gx, e.y - k.gy), al = hx * k.hx + hy * k.hy;
+        if (miss < 0.03 && al > 0.985) { const sc = al * 2 - miss * 10 - k.dn * 0.2; if (!best || sc > best.sc) best = { sc, dir, ang: plan.angle + off, len: cp.pts.length * 0.012 }; }
+      }
+    }
+    if (!best) return false;
+    ps.arm('curve'); ps.dir = best.dir; plan.angle = best.ang;
+    plan.power = Math.max(plan.power, Math.min(0.9, speedToPower(Math.sqrt(2 * 3.6 * (best.len + 0.5)))));
+    return true;
   }
 
   /** What the cue ball should look like this frame (white unless a power says otherwise). */
@@ -999,7 +1068,7 @@ export class Game {
     }
     if (u.id === 'curve' && cue && !cue.pocketed && sh.curve) {
       const bending = sh.curve.active && !sh.curve.ended && Math.hypot(cue.vx, cue.vy) > 0.15;
-      if (bending && !sh.kicked) { sh.kicked = true; fx.curveKick(cue.x, cue.y); if (this.scene.light) this.scene.light(cue.x, cue.y, 0xbfff50, 3, 0.6); this.audio.play('whoosh'); }
+      if (bending && !sh.kicked) { sh.kicked = true; fx.curveKick(cue.x, cue.y); if (this.scene.light) this.scene.light(cue.x, cue.y, 0xbfff50, 3, 0.6); this.audio.play('curve'); }
       if (!sh.curve.ended && Math.hypot(cue.vx, cue.vy) > 0.12) fx.curveTrail(cue.x, cue.y, cue.vx, cue.vy, dt, bending);
     }
     if (u.id === 'pull' && sh.field && sh.field.active) {
@@ -1065,7 +1134,7 @@ export class Game {
     if (Math.hypot(a.x - b.x, a.y - b.y) > reach) { ps.targets = []; this.audio.play('deny'); this.hud.toast('SWAP', 'warn', 'TOO FAR APART FOR YOUR TIER'); this.hud.powers(this); return; }
     const ax = a.x, ay = a.y;
     a.x = b.x; a.y = b.y; b.x = ax; b.y = ay; a.vx = a.vy = b.vx = b.vy = 0;
-    ps.spendNow('swap'); this.audio.play('whoosh');
+    ps.spendNow('swap'); this.audio.play('swap');
     if (this.scene.fx) this.scene.fx.swapBurst(ax, ay, a.x, a.y);
     if (this.scene.light) { this.scene.light(ax, ay, 0xff5ac8, 3, 0.6); this.scene.light(a.x, a.y, 0xff5ac8, 3, 0.6); }
     this.hud.toast('SWAP', 'good', 'THEY TRADED PLACES'); this.hud.powers(this);

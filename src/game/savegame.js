@@ -33,6 +33,7 @@ export function captureMatch(g) {
     powers: g.powers.map((ps) => ({ list: ps.slots.map((s) => ({ id: s.id, tier: s.tier, builtIn: s.builtIn })), snap: ps.snapshot() })),
     ledger: { items: g.ledger.items, shot: g.ledger.shot, oppPots: g.ledger.oppPots, myPots: g.ledger.myPots },
     stats: { ...g.matchStats }, aim: g.aim,
+    shield: g.shield ? { ids: [...g.shield.ids], owner: g.shield.owner, tier: g.shield.tier } : null,       // a Shield that is still up when the opponent is about to shoot
   };
 }
 

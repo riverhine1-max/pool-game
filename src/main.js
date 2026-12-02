@@ -153,7 +153,9 @@ const venueUI = (arena) => {
 const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ' };
 const flowState = { twoPlayer: false, mode: '8ball', arena: 'walnut', powersOn: settings.get('powersOn') === true };       // Power Rules: Powers Off unless the player chose otherwise
 // what each opponent brings: the stronger the arena, the more situational tools they carry
-const AI_POWERS = { easy: [], medium: [], hard: [{ id: 'explosion', tier: 1 }], impossible: [{ id: 'explosion', tier: 2 }, { id: 'pull', tier: 2 }] };
+// Elite brings one power (a different one each match), World Champ two; Rookie and Hustler none
+const AI_POOL = { hard: [['explosion'], ['shield'], ['curve'], ['swap']], impossible: [['explosion', 'pull'], ['pull', 'shield'], ['explosion', 'swap'], ['curve', 'pull'], ['shield', 'curve']] };
+const aiPowers = (difficulty) => { const pool = AI_POOL[difficulty]; if (!pool) return []; const pick = pool[Math.floor(Math.random() * pool.length)]; return pick.map((id) => ({ id, tier: difficulty === 'hard' ? 1 : 2 })); };
 const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.tier, builtIn: p.builtIn }));
 /** The powers for each player of a match about to start. Loadouts are read here, so they are locked for the match. */
 function matchPowers({ practice, two, difficulty }) {
@@ -162,7 +164,7 @@ function matchPowers({ practice, two, difficulty }) {
   // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
   const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
   if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
-  return practice ? [all, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
+  return practice ? [all, []] : two ? [[], []] : [mine, aiPowers(difficulty)];
 }
 
 // ------------------------------------------------------------------ Save & Resume

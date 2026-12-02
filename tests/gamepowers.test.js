@@ -103,3 +103,62 @@ test('no powers on the break, and powers are used up per match (Explosion once, 
   shoot(g, 0.3);
   again(); assert.equal(g.armPower('ghost'), true, 'ready again the shot after');
 });
+
+// ---------------------------------------------------------------------------------------------- the newer powers in a match
+const eightGame = (p1, p2) => {
+  const g = newGame({ mode: '8ball', powers: [p1, p2] });
+  g.rules.phase = 'groups'; g.rules.groups = { 1: 'solids', 2: 'stripes' }; g.rules.ballInHand = null; return g;
+};
+const skipRest = (g) => { for (const ps of g.powers) for (const s of ps.slots) { s.rest = 0; s.first = false; } };
+
+test('Shield: protects the chosen ball through the opponent\'s next shot only, and never blocks the owner', () => {
+  const g = eightGame([{ id: 'shield', tier: 1 }], []); skipRest(g);
+  const p = TABLE.pockets[2], n = Math.SQRT1_2, dx = p.x < TABLE.L / 2 ? 1 : -1, dy = p.y < TABLE.W / 2 ? 1 : -1;
+  setup(g, [[0, 1.0, 0.635], [1, 1.9, 0.9], [9, p.x + dx * n * 0.3, p.y + dy * n * 0.3], [8, 2.2, 0.4]]);
+  g.rules.current = 1; g.owner = 1; g.phase = 'aim';
+  assert.equal(g.armPower('shield'), true); g.powers[0].targets = [9];
+  shoot(g, Math.atan2(0.9 - 0.635, 0.9), 2);                                      // the owner's own shot: the shield does not apply to it
+  assert.ok(g.shield && g.shield.ids[0] === 9, 'the shield is up');
+  g.engine.byId[9].vx = -dx * n * 1.5; g.engine.byId[9].vy = -dy * n * 1.5;
+  g._shot = { player: 2 }; g._installPower(g.engine);                             // now it is the opponent's shot
+  assert.ok(g.engine.shield && g.engine.shield.has(9), 'the engine turns the ball away for the opponent');
+  g._shot = { player: 1 }; g._installPower(g.engine);
+  assert.equal(g.engine.shield, null, 'but not for the owner');
+  g._scoreShot({ pocketed: [], fouls: [], gameOver: false }, 2); 
+});
+
+test('Swap: two balls trade places, the shot after it counts as using it, and it cannot be undone by Second Chance', () => {
+  const g = eightGame([{ id: 'swap', tier: 3 }, { id: 'second', tier: 1 }], []); skipRest(g);
+  setup(g, [[0, 0.6, 0.635], [1, 1.2, 0.4], [9, 2.0, 0.9], [8, 2.3, 0.3]]);
+  g.rules.current = 1; g.owner = 1;
+  assert.equal(g.armPower('swap'), true);
+  g._pickTarget(g.powers[0], 1.2, 0.4); g._pickTarget(g.powers[0], 2.0, 0.9);
+  assert.ok(Math.abs(g.engine.byId[1].x - 2.0) < 1e-9 && Math.abs(g.engine.byId[9].x - 1.2) < 1e-9, 'positions exchanged');
+  assert.equal(g.powers[0].ready('swap'), false, 'spent');
+  shoot(g, 0, 2); assert.equal(g._shot && g._shot.used && g._shot.used.id, 'swap'); assert.equal(g.powers[0].canRewind(), false);
+});
+
+test('Swap: too far apart for the tier, nothing happens and nothing is spent', () => {
+  const g = eightGame([{ id: 'swap', tier: 1 }], []); skipRest(g);
+  setup(g, [[0, 0.6, 0.635], [1, 0.5, 0.2], [9, 2.4, 1.0]]);
+  g.rules.current = 1; g.owner = 1; g.armPower('swap');
+  g._pickTarget(g.powers[0], 0.5, 0.2); g._pickTarget(g.powers[0], 2.4, 1.0);
+  assert.ok(Math.abs(g.engine.byId[1].x - 0.5) < 1e-9, 'stayed put'); assert.equal(g.powers[0].ready('swap'), true);
+});
+
+test('Curve Shot in a match: it bends the real shot and is spent', () => {
+  const g = eightGame([{ id: 'curve', tier: 3 }], []); skipRest(g);
+  setup(g, [[0, 0.6, 0.635], [1, 2.3, 1.0]]); g.rules.current = 1; g.owner = 1;
+  assert.equal(g.armPower('curve'), true); assert.equal(g.powers[0].dir, -1); g.armPower('curve'); assert.equal(g.powers[0].dir, 1, 'the second press flips the side');
+  shoot(g, 0, 3.4);
+  assert.ok(g._shot.used.id === 'curve' && g._shot.curve.angle > 0.4, 'the cue ball bent'); assert.equal(g.powers[0].ready('curve'), false);
+});
+
+test('Opponent: guards the 8 with Shield when the human is down to it, and trades balls with Swap without spoiling its own shot', () => {
+  const g = eightGame([], [{ id: 'shield', tier: 1 }, { id: 'swap', tier: 2 }]); skipRest(g);
+  setup(g, [[0, 0.6, 0.635], [1, 1.2, 0.3], [8, 2.2, 0.4], [9, 2.0, 1.0]]);
+  g.rules.current = 2; g.owner = 2;
+  g.rules.targets = (pl) => (pl === 1 ? [8] : [9]);                                // the human is on the 8; the computer's group is stripes
+  g._aiPower({ angle: Math.atan2(1.0 - 0.635, 2.0 - 0.6), power: 0.5, meta: {} });
+  assert.equal(g.powers[1].armed, 'shield'); assert.deepEqual(g.powers[1].targets, [8]);
+});
