@@ -1089,6 +1089,43 @@ export class Game {
     this.beginTurn({});
   }
 
+  // ------------------------------------------------------------------ spin preview
+
+  /**
+   * The cue ball's path after its first contact, simulated with the dialled-in spin (a copy of the table, a few hundred small steps).
+   * Only worked out when the spin is off-centre and only again when the aim, spin, charge or table changes, and never more than ~15 times a second.
+   */
+  _spinPath() {
+    const ex = this.english.x, ey = this.english.y;
+    if (Math.hypot(ex, ey) < 0.12) { this._spin = null; return null; }
+    const eng = this.engine, c = eng.cue;
+    let h = 0; for (const b of eng.balls) if (!b.pocketed) h += b.x * 1000 + b.y * 777 + b.id;
+    const pw = this.charging ? Math.max(0.15, this.power) : 0.5;
+    const key = `${this.aim.toFixed(4)}|${ex.toFixed(2)}|${ey.toFixed(2)}|${pw.toFixed(2)}|${c.x.toFixed(3)},${c.y.toFixed(3)}|${Math.round(h)}`;
+    const s = this._spin;
+    if (s && (s.key === key || this.time - s.t < 0.066)) return s.pts;
+    const sim = eng.clone({ trackOrientation: false });
+    sim.events = [];
+    sim.strike({ angle: this.aim, speed: powerToSpeed(pw), offsetX: ex * CUE.maxOffset, offsetY: -ey * CUE.maxOffset, squirt: false });
+    const pts = []; let contact = false, last = null, dist = 0, rails = 0, t = 0;
+    while (t < 4 && !sim.settled) {
+      sim.step(1 / 200); t += 1 / 200;
+      const q = sim.cue; if (q.pocketed) break;
+      for (const ev of sim.events) {
+        if (ev.type === 'ball' && (ev.a === 0 || ev.b === 0) && !contact) { contact = true; pts.push({ x: q.x, y: q.y }); last = { x: q.x, y: q.y }; }
+        else if (contact && ev.type === 'rail' && ev.ball === 0) rails++;
+      }
+      sim.events.length = 0;
+      if (!contact) { if (sim.events.length === 0 && Math.hypot(q.vx, q.vy) < 0.02) break; continue; }
+      const d = Math.hypot(q.x - last.x, q.y - last.y);
+      if (d > 0.02) { pts.push({ x: q.x, y: q.y }); dist += d; last = { x: q.x, y: q.y }; }
+      if (dist > 1.1 || rails > 1) break;
+    }
+    const out = contact && pts.length > 2 ? pts : null;
+    this._spin = { key, t: this.time, pts: out };
+    return out;
+  }
+
   // ------------------------------------------------------------------ drawing
 
   _draw() {
@@ -1110,6 +1147,8 @@ export class Game {
       { const gp = this.powers[this.owner - 1]; if (gp && gp.armed === 'ghost' && gp.target != null) guide = null; }       // Ghost Shot draws its own dashed line through the ball
       if (guide && style === 'short') { const c = eng.cue, L = 0.55; guide = { ...guide, type: 'none', end: { x: c.x + Math.cos(this.aim) * L, y: c.y + Math.sin(this.aim) * L }, bounce: null, deflect: null }; }
     }
+    // Spin preview: with english / follow / draw dialled in, show where the cue ball goes after it hits the first ball
+    const spinPath = guide && style === 'pro' && humanAim && this.phase === 'aim' ? this._spinPath() : null;
     const legal = this.rules.targets(this.owner);
     const placing = this.phase === 'place' && this.humanTurn();
     const needsCall = this.rules.needsCall(this.rules.current) && this.phase === 'aim';
@@ -1120,7 +1159,7 @@ export class Game {
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
-      guide, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
+      guide, spinPath, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,

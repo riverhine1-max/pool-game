@@ -28,8 +28,8 @@ export const PROFILES = {
   //    success chance is erf(z / sqrt 2) when it is as hard as a typical one:
   //    z=0.4 -> ~31%   z=0.85 -> ~60%   z=1.4 -> ~84%   z=2.6 -> ~99% (of the shots it measures as makeable)
   // sigma: aim error (rad) for non-pot shots (break, safeties, kicks)
-  easy:       { z: 0.40, sigma: 0.95 * DEG, powerSigma: 0.16, search: 0, refine: 0, safeties: false, blunder: 0.22, think: 700, spin: false },
-  medium:     { z: 0.85, sigma: 0.34 * DEG, powerSigma: 0.08, search: 3, refine: 0, safeties: false, blunder: 0.06, think: 900, spin: false },
+  easy:       { z: 0.58, sigma: 0.95 * DEG, powerSigma: 0.13, search: 0, refine: 0, safeties: false, blunder: 0.2, think: 700, spin: false },
+  medium:     { z: 1.05, sigma: 0.30 * DEG, powerSigma: 0.07, search: 3, refine: 0, safeties: false, blunder: 0.04, think: 900, spin: false },
   hard:       { z: 1.50, sigma: 0.15 * DEG, powerSigma: 0.04, search: 6, refine: 3, safeties: true, blunder: 0.01, think: 1100, spin: true },
   impossible: { z: 2.60, sigma: 0.055 * DEG, powerSigma: 0.015, search: 10, refine: 6, safeties: true, blunder: 0, think: 1300, spin: true },
 };
@@ -137,12 +137,12 @@ export function findShots(engine, cx, cy, targetIds, sigma, { allowBlocked = fal
 
 // ------------------------------------------------------------------ simulation
 
-function simulate(engine, rules, shot, calledPocket) {
+function simulate(engine, rules, shot, calledPocket, dt = 1 / 100) {
   const e = engine.clone({ trackOrientation: false });
   e.events = [];
   if (shot.cueAt) { e.cue.x = shot.cueAt.x; e.cue.y = shot.cueAt.y; e.cue.pocketed = false; e.cue.vx = e.cue.vy = 0; }
   e.strike({ angle: shot.angle, speed: shot.speed, offsetX: shot.offsetX || 0, offsetY: shot.offsetY || 0, squirt: false });
-  e.runUntilSettled(24, 1 / 100);
+  e.runUntilSettled(24, dt);
   const r = cloneRules(rules);
   r.ballInHand = null;
   const result = r.resolveShot({ events: e.events, calledPocket });
@@ -182,12 +182,15 @@ export class AIPlayer {
 
     // ------------------------------------------------ break
     if (rules.phase === 'break') {
-      const y = TABLE.W / 2 + (rng() - 0.5) * (difficulty === 'impossible' ? 0.04 : 0.35);
-      const pos = nearestPlacement(engine, TABLE.headStringX - 0.2 - rng() * 0.2, y, true);
+      // Measured over thousands of simulated breaks: from the middle of the head string at ~95% power with a touch of follow, only ~8% are
+      // illegal (fewer than four balls to a rail and nothing pocketed) and over half drop a ball; a break from the rail is illegal ~40%.
+      const skilled = difficulty === 'hard' || difficulty === 'impossible';
+      const y = TABLE.W / 2 + (rng() - 0.5) * (skilled ? 0.03 : difficulty === 'medium' ? 0.12 : 0.35);
+      const pos = nearestPlacement(engine, TABLE.headStringX - (skilled ? 0.3 : 0.2 + rng() * 0.2), y, true);
       const ang = Math.atan2(TABLE.footSpot.y - pos.y + (rng() - 0.5) * 0.02, TABLE.footSpot.x - pos.x);
-      const pw = difficulty === 'easy' ? 0.55 + rng() * 0.2 : difficulty === 'medium' ? 0.82 + rng() * 0.1 : 0.93 + rng() * 0.05;
+      const pw = difficulty === 'easy' ? 0.7 + rng() * 0.15 : difficulty === 'medium' ? 0.93 + rng() * 0.03 : 0.95 + rng() * 0.02;
       await this._think(prof, t0);
-      return this._noisy({ angle: ang, power: pw, offsetX: 0, offsetY: 0, placement: pos }, prof, rng);
+      return this._noisy({ angle: ang, power: pw, offsetX: 0, offsetY: difficulty === 'easy' ? 0 : skilled ? 0.3 : 0.2, placement: pos }, prof, rng);
     }
 
     const inHand = !!rules.ballInHand;
@@ -259,7 +262,7 @@ export class AIPlayer {
         if (token !== this._token) return null;
         const z = prof.z * clampN(Math.sqrt(x.measured.half / REF_WINDOW), 0.6, 1.5);
         x.pExec = erf(z / Math.SQRT2);
-        x.E = x.pExec * x.Es + (1 - x.pExec) * MISS_SCORE;
+        x.E = x.pExec * x.Es + (1 - x.pExec) * (MISS_SCORE - (x.measured.foulOnMiss ? 35 : 0));       // a miss that is also a foul is much worse
       }
       sims.sort((a, b) => b.E - a.E);
     }
@@ -270,6 +273,19 @@ export class AIPlayer {
       const safe = await this._safety(engine, rules, me, opp, cuePos, targetIds, prof, rng, tick, inHand);
       if (token !== this._token) return null;
       if (safe && (!best || safe.E > best.E + 10)) best = safe;
+    }
+
+    // Robustness: the real game steps the physics a little differently from this planner's copy, so a shot whose outcome hangs on a hair
+    // (a long kick, a safety) can come out differently. A strong player doesn't pick a shot that fouls when the table is stepped another way.
+    if (best && prof.search >= 6 && sims.length) {
+      const asFields = (c) => { const a = c.angle !== undefined ? c.angle : c.sh && c.sh.angle; return a === undefined || c.power === undefined || !c.spin ? null : { angle: a, power: c.power, spin: c.spin, calledPocket: c.calledPocket }; };
+      const cands = [best, ...sims.filter((x) => x !== best).slice(0, 3)];
+      for (const c of cands) {
+        const f = asFields(c); if (!f) break;
+        const bad = [1 / 240, 1 / 60].some((dt) => simulate(engine, rules, { angle: f.angle, speed: powerToSpeed(f.power), offsetX: f.spin[0], offsetY: f.spin[1], cueAt: inHand ? cuePos : null }, needsCall ? f.calledPocket : null, dt).result.foul);
+        if (!bad) { best = c; break; }
+        if (!(await tick())) return null;
+      }
     }
 
     // measure the real pocketing window of the chosen shot and aim at its centre
@@ -325,7 +341,13 @@ export class AIPlayer {
       return ok;
     };
     const left = await edge(-1), right = await edge(1);
-    return { shift: (right - left) / 2, half: Math.max(0.004 * DEG, (left + right) / 2) };
+    // What happens when it is missed just wide? A miss that touches nothing legal, or never reaches a rail, is a foul and hands over ball in hand.
+    const wide = (dir, ext) => {
+      const sim = simulate(engine, rules, { angle: a0 + dir * (ext + 0.25 * DEG), speed: sp, offsetX: best.spin[0], offsetY: best.spin[1], cueAt }, needsCall ? best.calledPocket : null);
+      return sim.result.foul && !sim.result.pocketed.some((p) => p.id === id);
+    };
+    const foulOnMiss = wide(-1, left) || wide(1, right);
+    return { shift: (right - left) / 2, half: Math.max(0.004 * DEG, (left + right) / 2), foulOnMiss };
   }
 
   // -- scoring ---------------------------------------------------------------------

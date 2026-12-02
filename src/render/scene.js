@@ -92,7 +92,7 @@ export class Scene {
     }
     if (f.ghostCue && !this.overlayOnly) this._shadow(g, v.X(f.ghostCue.x), v.Y(f.ghostCue.y), rr, 0.6);
 
-    if (f.guide && f.guideStyle !== 'off') { this._hi = !!f.hiGuides; this._guide(g, v, f.guide, f.guideStyle, f.legalFirst); }
+    if (f.guide && f.guideStyle !== 'off') { this._hi = !!f.hiGuides; this._guide(g, v, f.guide, f.guideStyle, f.legalFirst); if (f.spinPath) this._spinLine(g, v, f.spinPath); }
     if (f.calledPocket != null) this._calledPocket(g, v, TABLE.pockets[f.calledPocket], f.time || 0);
     if (f.pocketHints) for (const i of f.pocketHints) this._pocketHint(g, v, TABLE.pockets[i], f.time || 0, i === f.calledPocket);
 
@@ -204,6 +204,20 @@ export class Scene {
         g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + bx * blen, ey + by * blen); g.stroke();
       }
     }
+    g.restore();
+  }
+
+  /** The cue ball's path after contact with the dialled-in spin: a dotted cyan line with a small arrow. */
+  _spinLine(g, v, pts) {
+    const W = this._hi ? 2.2 : 1;
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = Math.max(3, 4.4 * v.dpr) * W; g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke();
+    g.strokeStyle = 'rgba(122,232,255,0.95)'; g.lineWidth = Math.max(1.8, 2.4 * v.dpr) * W; g.setLineDash([7 * v.dpr, 6 * v.dpr]); g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke(); g.setLineDash([]);
+    const a = pts[pts.length - 2], b = pts[pts.length - 1], ang = Math.atan2(v.Y(b.y) - v.Y(a.y), v.X(b.x) - v.X(a.x)), ah = 9 * v.dpr * W, bx = v.X(b.x), by = v.Y(b.y);
+    g.fillStyle = 'rgba(122,232,255,0.95)'; g.beginPath(); g.moveTo(bx + Math.cos(ang) * ah * 0.6, by + Math.sin(ang) * ah * 0.6);
+    g.lineTo(bx + Math.cos(ang + 2.5) * ah, by + Math.sin(ang + 2.5) * ah); g.lineTo(bx + Math.cos(ang - 2.5) * ah, by + Math.sin(ang - 2.5) * ah); g.closePath(); g.fill();
     g.restore();
   }
 
