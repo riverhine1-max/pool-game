@@ -95,6 +95,16 @@ export function tuftedLeather({ base = '#3b160c', w = 1024, h = 512 } = {}) {
 
 import { paintPattern, HC_COLORS } from './ballstyle.js';
 const BALL_BASE = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#0b0b0d' };
+/** Ball sets (cosmetic palettes for the object balls; the cue ball is never recoloured). Solid/stripe and numbers are unchanged. */
+const BALL_SETS = {
+  classic: BALL_BASE,
+  neon: { 1: '#fff200', 2: '#1e5bff', 3: '#ff2a4d', 4: '#a43cff', 5: '#ff8a00', 6: '#00e08a', 7: '#ff3aa8', 8: '#0b0b0d' },
+  jewel: { 1: '#e8b923', 2: '#1c3f9a', 3: '#b0122e', 4: '#6a2a9a', 5: '#d86a14', 6: '#0c7a4a', 7: '#7a1040', 8: '#0b0b0d' },
+  pastel: { 1: '#f6e27a', 2: '#7aa6e8', 3: '#f08a8a', 4: '#b79ae0', 5: '#f5b27a', 6: '#7fd1a0', 7: '#d58aa0', 8: '#2a2a30' },
+};
+let ballSet = 'classic';
+/** Choose the ball set; returns true when it changed (callers then re-apply the textures). */
+export function setBallSet(name) { const n = BALL_SETS[name] ? name : 'classic'; if (n === ballSet) return false; ballSet = n; return true; }
 const ivory = '#f4efe0';
 const ballCache = new Map();
 
@@ -103,13 +113,13 @@ const ballCache = new Map();
  * around the equator, and the two number discs sit on the equator at opposite sides.
  */
 export function ballTexture(id, style = 'off') {
-  const key = style === 'off' ? id : id + ':' + style;
+  const key = (ballSet === 'classic' ? '' : ballSet + '|') + (style === 'off' ? id : id + ':' + style);
   if (ballCache.has(key)) return ballCache.get(key);
   const big = id === 1 || id === 8 || id === 9;          // the menu / board / results close-ups
   const W = big ? 2048 : 1024, H = W / 2;
   const c = canvas(W, H), g = c.getContext('2d');
   const n = id > 8 ? id - 8 : id, hc = style === 'contrast' && id !== 0;
-  const color = id === 0 ? ivory : hc ? HC_COLORS[n] : BALL_BASE[n];
+  const color = id === 0 ? ivory : hc ? HC_COLORS[n] : BALL_SETS[ballSet][n];
   const stripe = id > 8;
   g.fillStyle = stripe ? ivory : color; g.fillRect(0, 0, W, H);
   if (stripe) { g.fillStyle = color; g.fillRect(0, H * 0.5 - H * 0.2, W, H * 0.4); }

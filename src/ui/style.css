@@ -1061,3 +1061,44 @@ body:has(#hud.show) #vignette { opacity: 1; }
 .cloth-swatches .swatch { position: relative; width: 52px; height: 34px; }
 .cloth-swatches .swatch.locked { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
 .cloth-swatches .swatch.locked::after { content: '\1F512'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; }
+
+.looks { margin-top: 2.2vh; max-width: 36vw; }
+.looks-tabs { display: flex; flex-wrap: wrap; gap: .5vw; margin-bottom: 1.1vh; }
+.looks-tab { padding: .55vh .9vw; border: 1px solid rgba(217,177,92,.35); border-radius: 999px; background: rgba(0,0,0,.35); font-size: clamp(9px, 1.45vh, 13px); letter-spacing: .2em; color: #cdbf9a; cursor: pointer; transition: border-color .2s, color .2s, background .2s; font-family: inherit; }
+.looks-tab:hover { border-color: var(--brass); color: #f3e7c4; }
+.looks-tab.on { border-color: #f6d27a; color: #1a1204; background: linear-gradient(180deg, #f3d484, #c9953a); }
+.looks-note { margin-top: .9vh; min-height: 1.3em; font-size: clamp(9px, 1.4vh, 13px); letter-spacing: .14em; color: #c9a85c; }
+
+/* ---- challenges, hard mode, story scenes */
+.rw-challenge { text-align: center; margin: 0 0 1vh; font-size: clamp(10px, 1.55vh, 15px); letter-spacing: .14em; }
+.rw-challenge.ok { color: #9fe0a8; } .rw-challenge.no { color: #c9a85c; }
+.cc-challenge { margin: 0 auto 1.2vh; font-size: clamp(10px, 1.55vh, 14px); letter-spacing: .1em; color: #cdbf9a; min-height: 1.2em; }
+.cc-challenge b { color: #f6dc94; font-weight: 600; } .cc-challenge .got { color: #9fe0a8; }
+.camp-card:not(.overview) .cc-hard { display: none; }
+.cc-hard { display: block; margin: 1.2vh auto 0; padding: .7vh 1.6vw; border: 1px solid rgba(255,140,70,.7); border-radius: 999px; background: rgba(60,22,8,.55); color: #ffb078; font: inherit; font-size: clamp(10px, 1.6vh, 15px); letter-spacing: .22em; cursor: pointer; transition: background .25s, box-shadow .25s; }
+.cc-hard:hover { background: rgba(110,40,12,.7); box-shadow: 0 0 1.6vw rgba(255,120,50,.4); }
+.camp-card.hard { border-color: rgba(255,140,70,.75); box-shadow: 0 0 2.4vw rgba(255,110,40,.25), inset 0 0 0 1px rgba(0,0,0,.5); }
+.camp-card.hard #cc-state { color: #ff9a5a; }
+#story-screen { z-index: 40; }
+#story-screen .story-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 40%, #1a1208, #040302 70%); }
+.story-body { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4vw; padding: 0 6vw; }
+.story-portrait { flex: none; width: min(26vw, 36vh * .75); aspect-ratio: 3 / 4; background-size: cover; background-position: center; border: 3px solid #d9b15c; border-radius: 6px; box-shadow: 0 0 5vw rgba(240,190,80,.25), 0 2vh 5vh rgba(0,0,0,.7); transform: translateX(-6vw) scale(.96); opacity: 0; transition: transform 1.3s cubic-bezier(.2,.8,.2,1), opacity 1s ease; }
+.story-portrait.emblem { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #fbe9a6, #d9a53c 55%, #7a5416); display: grid; place-items: center; }
+.story-portrait.emblem::after { content: '8'; font-size: 9vw; color: #1a1204; font-weight: 700; }
+.story-screen-in .story-portrait { transform: none; opacity: 1; }
+.story-text { max-width: 36em; min-width: 0; }
+.story-kicker { font-size: clamp(11px, 1.9vh, 18px); letter-spacing: .34em; color: #c9a85c; opacity: 0; transition: opacity .8s ease .4s; }
+#story-name { margin: .8vh 0 2.2vh; font-size: clamp(26px, 6.2vh, 62px); letter-spacing: .08em; color: #f3ead2; font-weight: 600; opacity: 0; transform: translateY(1.4vh); transition: opacity .8s ease .6s, transform .8s ease .6s; }
+.story-screen-in .story-kicker, .story-screen-in #story-name { opacity: 1; transform: none; }
+.story-lines { min-height: 14vh; }
+.story-line { margin: 0 0 1.6vh; font-size: clamp(14px, 2.7vh, 26px); line-height: 1.5; color: #e4d9bc; }
+.story-line b { display: block; font-size: .62em; letter-spacing: .3em; color: #d9b15c; font-weight: 500; margin-bottom: .3vh; }
+.story-line .caret { display: inline-block; width: .5em; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: #d9b15c; animation: dpulse 0.9s steps(2) infinite; }
+.story-race { margin-top: 2.2vh; font-size: clamp(11px, 1.9vh, 18px); letter-spacing: .3em; color: #f0cf7a; opacity: 0; transition: opacity 1s ease; }
+.story-race.show { opacity: 1; }
+.story-hint { position: absolute; bottom: 3vh; left: 0; right: 0; text-align: center; font-size: clamp(9px, 1.4vh, 13px); letter-spacing: .3em; color: rgba(217,177,92,.5); }
+.looks { margin-top: 1.4vh; }
+.looks-tabs { margin-bottom: .8vh; }
+.cloth-swatches .swatch { height: 28px; width: 46px; }
+.looks-note { margin-top: .5vh; min-height: 0; }
+.cue-finish { margin-top: 2vh; }

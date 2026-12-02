@@ -154,8 +154,11 @@ export function buildCampaignWall(portraits) {
 
   function applyInstant() { trophies.forEach((t, i) => { t.s = states[i] === 'beaten' ? 1 : 0; }); frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = 0; s.cover = st === 'beaten' ? 0 : 1; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.gray = st === 'beaten' ? 0.82 : 0; }); ready = false; }
 
+  const hardState = { k: 0, want: 0 }, brassBase = brass.color.clone(), brassEmBase = brass.emissive.clone(), hardCol = new THREE.Color(0xff7a3a), hardEm = new THREE.Color(0x5a1a06);
   const api = {
     group: root, frames, fx: { time: 0 },
+    /** Hard Mode: the brass along the wall warms to ember, easing there (and back). */
+    setHard(on) { tween(hardState, 'k', on ? 1 : 0, 1.4, 0); },
     /** Set what each chapter looks like. Before the first reveal the lights are off and the current chapter is still covered. */
     setStates(list, cur) { states = list.slice(); current = cur; if (!ready) applyInstant(); },
     /** The lights come up one after another, left to right, then the current chapter's cover is pulled away. */
@@ -240,6 +243,7 @@ export function buildCampaignWall(portraits) {
         const k = Math.max(0, t.s); t.holder.visible = k > 0.002; t.holder.scale.setScalar(Math.max(0.0001, k)); t.holder.rotation.y = Math.sin(time * 0.5 + t.ph) * 0.25;
         t.glint.material.opacity = Math.min(1, k) * (0.18 + 0.16 * Math.sin(time * 1.6 + t.ph)) * Math.min(1, states.length ? 1 : 0); t.glint.visible = k > 0.002;
       });
+      if (hardState.k !== hardState.applied) { hardState.applied = hardState.k; brass.color.copy(brassBase).lerp(hardCol, hardState.k); brass.emissive.copy(brassEmBase).lerp(hardEm, hardState.k); gold.color.setHex(0xe6b84c).lerp(hardCol, hardState.k * 0.6); }
       // ropes sway a touch
       ropes.forEach((r) => { r.mesh.rotation.z = Math.sin(time * 0.7 + r.phase) * 0.012; r.mesh.position.y = Math.sin(time * 0.9 + r.phase) * 0.004; });
       // dust

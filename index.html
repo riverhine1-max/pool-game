@@ -94,7 +94,7 @@
     <h2 id="cue-name">CLASSIC MAPLE</h2>
     <div class="cue-rule"></div>
     <div class="cue-finish hidden" id="cue-finish" role="radiogroup" aria-label="Wood finish"></div>
-    <div class="cloth-row" id="cloth-row"><span class="cloth-label">TABLE CLOTH</span><div class="cue-finish cloth-swatches" id="cue-cloth" role="radiogroup" aria-label="Table cloth"></div></div>
+    <div class="looks" id="looks"><div class="looks-tabs" id="looks-tabs" role="tablist" aria-label="Table and ball looks"></div><div class="cue-finish cloth-swatches" id="cue-cloth" role="radiogroup" aria-label="Looks"></div><div class="looks-note" id="looks-note"></div></div>
   </div>
   <aside class="cue-side" id="cue-side">
     <div class="side-label">BUILT-IN:</div>
@@ -157,10 +157,27 @@
     <div id="cc-vs" class="cc-vs"></div>
     <p id="cc-intro" class="cc-intro"></p>
     <div id="cc-reward" class="cc-reward"></div>
+    <div id="cc-challenge" class="cc-challenge"></div>
     <div id="cc-pips" class="cc-pips" aria-hidden="true"></div>
     <div class="cc-row"><button id="cc-prev" class="cc-arrow" type="button" aria-label="Previous chapter">◄</button><button id="cc-begin" class="cc-begin" type="button">BEGIN CHAPTER</button><button id="cc-next" class="cc-arrow" type="button" aria-label="Next chapter">►</button></div>
     <button id="cc-overview" class="cc-link" type="button">VIEW ALL CHAPTERS</button>
+    <button id="cc-hard" class="cc-hard hidden" type="button">ENTER HARD MODE</button>
   </div>
+</section>
+
+<!-- ============================== story scenes (a rival's intro before a chapter, the epilogue after the last one) ============================== -->
+<section id="story-screen" class="screen">
+  <div class="story-bg"></div>
+  <div class="story-body">
+    <div class="story-portrait" id="story-portrait"></div>
+    <div class="story-text">
+      <div class="story-kicker" id="story-kicker"></div>
+      <h2 id="story-name"></h2>
+      <div class="story-lines" id="story-lines"></div>
+      <div class="story-race" id="story-race"></div>
+    </div>
+  </div>
+  <div class="story-hint">CLICK OR PRESS SPACE TO SKIP</div>
 </section>
 
 <!-- ============================== daily challenge (a board on the south wall) ============================== -->

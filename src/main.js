@@ -11,7 +11,8 @@ import { HUD } from './ui/hud.js';
 import { AudioEngine } from './audio/audio.js';
 import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
-import { CHAPTER_REWARDS, CLOTHS, clothById, rewardLabel } from './campaign/rewards.js';
+import { PORTRAITS } from './campaign/portraits.js';
+import { CHAPTER_REWARDS, CHALLENGES, HARD_REWARDS, LOOKS, lookOption, clothById, rewardLabel } from './campaign/rewards.js';
 import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
@@ -23,7 +24,7 @@ import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.j
 import { powerIcon } from './ui/icons.js';
 import { loadTitleArt, playTitleCinematic } from './ui/titlecine.js';
 import { CampaignProgress } from './progress/campaign.js';
-import { CHAPTERS } from './campaign/chapters.js';
+import { CHAPTERS, chapterFor, SCENES, EPILOGUE, HARD_SCENE_TAG } from './campaign/chapters.js';
 import { VIEWS } from './world/views.js';
 
 const $ = (id) => document.getElementById(id);
@@ -141,6 +142,9 @@ let currentView = 'menu';
 let renderOn = true;                         // the 3D view stops drawing while a fully opaque screen covers it
 const on = (id, v) => { $(id).classList.toggle('on', v); if (id === 'menu-screen') document.body.classList.toggle('menu-on', v); };
 async function blackout(fn) { $('fade').classList.add('on'); await sleep(300); await fn(); await sleep(60); $('fade').classList.remove('on'); }
+/** Move the 3D room to an arena and give the campaign rooms their ambience (every other room has none of its own). */
+const CAMPAIGN_ROOMS = CAMPAIGN_ARENAS.map((a) => a.id);
+function setRoom(id) { if (world) world.setArena(id); audio.setVenue(CAMPAIGN_ROOMS.includes(id) ? id : null); }
 const cam = {
   cut(name) { currentView = name; if (world) world.cut(name); },
   async go(name, duration, opts = {}) {
@@ -182,14 +186,14 @@ function refreshContinue() {
   const btn = $('menu-continue'); if (!btn) return;
   saved = saved && Array.isArray(saved.balls) ? saved : null;
   btn.classList.toggle('hidden', !saved); document.querySelector('.menu-list').classList.toggle('has-save', !!saved);
-  if (saved) { const a = arenaById(saved.arena || 'walnut'); $('menu-continue-sub').textContent = describeSave(saved, a && a.tier); }
+  if (saved) { const a = arenaById(saved.arena || 'walnut'); $('menu-continue-sub').textContent = saved.campaign ? `CAMPAIGN · CHAPTER ${saved.campaign.i + 1}${saved.campaign.hard ? ' · HARD' : ''} · ${saved.score[0]} – ${saved.score[1]}` : describeSave(saved, a && a.tier); }
   requestAnimationFrame(() => moveUnderline(hotItem && !hotItem.classList.contains('hidden') ? hotItem : firstItem()));
 }
 /** Store the match at the start of a turn (the game only offers a snapshot when everything is at rest). */
 function saveNow() {
-  if (campRun) return;                                  // a campaign match is not resumable: it would lose its place on the wall
   const snap = game.snapshotMatch(); if (!snap) return;
-  snap.arena = flowState.arena; snap.powersOn = flowState.powersOn;
+  snap.arena = campRun ? chap(campRun.i).arena : flowState.arena; snap.powersOn = flowState.powersOn;
+  snap.campaign = campRun ? { i: campRun.i, replay: !!campRun.replay, hard: !!campaign.hardMode } : null;          // a campaign match resumes into its chapter, so it keeps its place on the wall
   if (writeSave(snap)) { saved = readSave(); refreshContinue(); }
 }
 function discardSave() { clearSave(); saved = null; refreshContinue(); }
@@ -387,20 +391,21 @@ function showStats(info, earned) {
   set('rs-streak', counted ? st.streak : '—'); set('rs-streak-best', counted ? `BEST: ${st.bestStreak}` : '');
   $('rs-streak-best').style.visibility = counted ? '' : 'hidden';
 }
-/** The first win over a rival pays out: chips fly in one after another under the score. */
-function showRewards(list) {
+/** The first win over a rival (and a passed challenge) pays out: chips fly in one after another under the score. */
+function showRewards(list, challenge = null) {
   const box = $('res-rewards'), panel = document.querySelector('#results-screen .main-panel');
-  box.classList.toggle('hidden', !list || !list.length); panel.classList.toggle('has-rewards', !!(list && list.length));
-  if (!list || !list.length) { box.innerHTML = ''; return; }
-  const cueName = (id) => cueById(id).name;
+  const any = (list && list.length) || challenge;
+  box.classList.toggle('hidden', !any); panel.classList.toggle('has-rewards', !!any);
+  if (!any) { box.innerHTML = ''; return; }
   const chip = (r, i) => {
     const d = `style="--d:${(0.5 + i * 0.28).toFixed(2)}s"`;
-    if (r.kind === 'cue') return `<div class="rw-chip" ${d}><div class="rw-ic" style="background-image:url(${cueThumb(r.id)})"></div><div>${cueName(r.id).toUpperCase()}<small>NEW CUE</small></div></div>`;
-    if (r.kind === 'cloth') { const c = clothById(r.id); return `<div class="rw-chip" ${d}><div class="rw-ic" style="background:linear-gradient(135deg,${c.swatch[0]},${c.swatch[1]})"></div><div>${c.name.toUpperCase()}<small>TABLE CLOTH</small></div></div>`; }
+    if (r.kind === 'cue') return `<div class="rw-chip" ${d}><div class="rw-ic" style="background-image:url(${cueThumb(r.id)})"></div><div>${cueById(r.id).name.toUpperCase()}<small>NEW CUE</small></div></div>`;
+    if (LOOKS[r.kind]) { const o = lookOption(r.kind, r.id); return `<div class="rw-chip" ${d}><div class="rw-ic" style="background:linear-gradient(135deg,${o.swatch[0]},${o.swatch[1]})"></div><div>${o.name.toUpperCase()}<small>${LOOKS[r.kind].label}</small></div></div>`; }
     if (r.kind === 'title') return `<div class="rw-chip" ${d}><div class="rw-ic round">&#9733;</div><div>${rewardLabel(r).replace('Title: ', '').toUpperCase()}<small>NEW TITLE</small></div></div>`;
     return `<div class="rw-chip" ${d}><div class="rw-ic round">&#9830;</div><div>${rewardLabel(r).replace('Trophy: ', '').toUpperCase()}<small>TROPHY CASE</small></div></div>`;
   };
-  box.innerHTML = `<div class="rw-head"><i></i>REWARDS UNLOCKED<i></i></div><div class="rw-list">${list.map(chip).join('')}</div>`;
+  const ch = challenge ? `<div class="rw-challenge ${challenge.passed ? 'ok' : 'no'}">${challenge.passed ? '&#10003;' : '&#10007;'} CHALLENGE · ${challenge.name.toUpperCase()} · ${challenge.passed ? 'COMPLETE' : challenge.text.toUpperCase()}</div>` : '';
+  box.innerHTML = `<div class="rw-head"><i></i>${list && list.length ? 'REWARDS UNLOCKED' : 'CHALLENGE'}<i></i></div>${ch}${list && list.length ? `<div class="rw-list">${list.map(chip).join('')}</div>` : ''}`;
 }
 function showXP(e) {
   const box = $('res-xp'), none = $('res-noxp');
@@ -593,7 +598,7 @@ const flow = {
     audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');   // this arena's track crossfades in as the camera moves into the match
     if (practice) {
       on('menu-screen', false); on('select-screen', false);
-      if (world) world.setArena(arena.id);
+      setRoom(arena.id);
       game.startMatch({ mode, difficulty: settings.get('difficulty'), raceTo: 99, hold: true, twoPlayer: false, powers: matchPowers({ practice: true }) });
       applyPlayModes();
       await cam.go('gameplay', 1.1);               // lands exactly on the overhead camera: no jump
@@ -601,7 +606,7 @@ const flow = {
       game.startMatch({ mode, difficulty: arena.difficulty, raceTo: settings.get('raceTo'), hold: true, twoPlayer: two, seed: true, powers: matchPowers({ two, difficulty: arena.difficulty }), xp: !two });
       applyPlayModes();
       await expandCard(arena.id);                   // the card grows to fill the screen
-      if (world) world.setArena(arena.id);
+      setRoom(arena.id);
       cam.cut('entrance');                          // exactly the shot the card showed, now live
       await nextFrames(4);
       fadeOutZoom(); on('diff-screen', false);
@@ -627,7 +632,7 @@ const flow = {
     leaveChallenge();
     game.stop(); game.paused = false; hud.show(false);
     audio.setTrack('menu');                           // back to the menu track
-    const fromPlay = currentView === 'gameplay' || currentView === 'aim3d', swap = () => { if (world) world.setArena('walnut'); document.body.dataset.arena = 'walnut'; };
+    const fromPlay = currentView === 'gameplay' || currentView === 'aim3d', swap = () => { setRoom('walnut'); document.body.dataset.arena = 'walnut'; };
     if (!fromPlay || reducedNow()) swap();
     flowState.twoPlayer = false;
     const menu = $('menu-screen');
@@ -654,13 +659,25 @@ const flow = {
     $('res-score').textContent = `${a} – ${b}`;
     $('res-ball-num').textContent = info.mode === '9ball' ? '9' : '8';
     $('res-ball-disc').setAttribute('fill', '#f4efe2');
-    if (campRun) { campRun.won = info.winner === 1; campRun.rewards = []; if (campRun.won && !campRun.replay) { campaign.win(campRun.i); campRun.rewards = progress.grantChapter(campRun.i); } $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else $('rematch-button').textContent = 'REMATCH';
+    let challengeInfo = null;
+    if (campRun) {
+      campRun.won = info.winner === 1; campRun.rewards = []; const hard = campaign.hardMode;
+      if (campRun.won) {
+        if (!campRun.replay) { campaign.win(campRun.i); campRun.rewards = hard ? progress.grantHard(campRun.i) : progress.grantChapter(campRun.i); campRun.finale = campRun.i === CHAPTERS.length - 1 && !hard && !campaign.epilogueSeen; }
+        if (!hard) {                                          // the chapter's optional challenge can be passed on any win, once
+          const c = CHALLENGES[campRun.i], got = progress.grantChallenge(campRun.i, game.matchStats || {}, info.score);
+          if (got.passed) { campaign.markBonus(campRun.i); campRun.rewards = campRun.rewards.concat(got.rewards); }
+          if (!campaign.bonus[campRun.i] || got.passed) challengeInfo = { name: c.name, text: c.text, passed: got.passed };
+        }
+      }
+    }
+    if (campRun) { $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else $('rematch-button').textContent = 'REMATCH';
     const earned = bookMatch(info);
     if (world) world.setResults({ kind: info.mode === '9ball' ? 9 : 8, pocket: info.pocket });
     const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
     if (reducedNow()) await move;
     else await sleep(dur * 780);                                          // the results panel rises as the camera settles
-    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : []); on('results-screen', true);
+    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : [], challengeInfo); on('results-screen', true);
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
@@ -692,7 +709,7 @@ const flow = {
     on('daily-screen', false);
     const def = challengeFor();
     flowState.twoPlayer = false; flowState.arena = 'walnut';
-    if (world) world.setArena('walnut'); venueUI(arenaById('walnut'));
+    setRoom('walnut'); venueUI(arenaById('walnut'));
     audio.setTrack(ARENA_TRACK.walnut);
     game.names = [settings.get('name1') || 'PLAYER 1', 'OPPONENT'];
     game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], challenge: def });
@@ -732,9 +749,10 @@ const flow = {
     this.busy = true; audio.unlock(); audio.play('tick');
     flowState.twoPlayer = !!d.twoPlayer; flowState.arena = d.arena || 'walnut'; flowState.powersOn = !!d.powersOn; flowState.mode = d.mode;
     const arena = arenaById(flowState.arena);
+    if (d.campaign && CHAPTERS[d.campaign.i]) { campaign.setHardMode(!!d.campaign.hard); campRun = { i: d.campaign.i, replay: !!d.campaign.replay, won: false, hard: !!d.campaign.hard }; }       // back into the chapter it was saved in
     on('menu-screen', false);
     $('fade').classList.add('on'); await sleep(reducedNow() ? 200 : 350);
-    if (world) world.setArena(arena.id);
+    setRoom(arena.id);
     venueUI(arena); audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');
     try { game.restoreMatch(d); } catch (e) { console.error(e); discardSave(); $('fade').classList.remove('on'); on('menu-screen', true); this.busy = false; return; }
     applyPlayModes();
@@ -785,7 +803,7 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.unlock(); audio.play('tick');
     buildCampHits(); campMode = 'overview'; campSel = -1;
-    if (world) world.campaign.setStates(campStates(), campaign.current);
+    if (world) { world.campaign.setStates(campStates(), campaign.current); world.campaign.setHard(campaign.hardMode); }
     on('menu-screen', false);
     const dur = 3.1, move = cam.go('campaign', dur, { via: CAMPAIGN_ENTER_VIA });
     await sleep(reducedNow() ? 0 : dur * 520);
@@ -814,6 +832,17 @@ const flow = {
     await showCampCard('focus', i);
     this.busy = false;
   },
+  /** The normal run <-> Hard Mode (opens when the first run is finished): the wall resets to the mode's chapters behind a brief fade, and its brass warms to ember. */
+  async toggleHard() {
+    if (this.busy || !campaign.hardAvailable) return; this.busy = true;
+    audio.play('tick'); $('camp-card').classList.remove('show');
+    $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 380);
+    campaign.setHardMode(!campaign.hardMode);
+    if (world) { world.campaign.setStates(campStates(), campaign.current); world.campaign.settle(); world.campaign.setHard(campaign.hardMode); }
+    campMode = 'overview'; campSel = -1; cam.cut('campaign'); await nextFrames(2);
+    $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 500);
+    refreshMenuCampaign(); await showCampCard('overview', -1); this.busy = false;
+  },
   async campaignOverview() {
     if (this.busy) return; this.busy = true;
     audio.play('tick'); $('camp-card').classList.remove('show'); campMode = 'overview'; campSel = -1;
@@ -824,20 +853,21 @@ const flow = {
   /** BEGIN: the camera pushes in on the rival's frame, the screen dips through black, and the match opens on the venue's low entrance shot. */
   async beginChapter(i) {
     if (this.busy) return; this.busy = true;
-    const ch = CHAPTERS[i], replay = campaign.state(i) === 'beaten';
+    const ch = chap(i), replay = campaign.state(i) === 'beaten';
     audio.unlock(); audio.play('tick');
     if (!replay) campaign.attempt(i);
-    campRun = { i, replay, won: false };
+    campRun = { i, replay, won: false, hard: campaign.hardMode };
     $('camp-card').classList.remove('show'); on('campaign-screen', false); cancelAnimationFrame(campHitsRaf); campHitsRaf = 0;
     const push = cam.go('campaignIn' + (i + 1), 1.2);
     await sleep(reducedNow() ? 0 : 820); $('fade').classList.add('on'); await push; await sleep(340);
+    await playStory(i, ch);                                  // the rival's short typed intro on black, then up from black onto the entrance shot
     if (world) world.campaign.dim();
     const arena = arenaById(ch.arena), p1 = settings.get('name1') || 'PLAYER 1';
     game.names = [p1, ch.short]; flowState.twoPlayer = false; settings.set('mode', '8ball'); settings.set('difficulty', ch.difficulty);
     venueUI(arena); audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');
     game.startMatch({ mode: '8ball', difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
     applyPlayModes();
-    if (world) world.setArena(arena.id);
+    setRoom(arena.id);
     cam.cut('entrance'); await nextFrames(4);
     $('fade').classList.remove('on');                                      // up out of black onto the entrance shot
     await sleep(1250);
@@ -847,7 +877,7 @@ const flow = {
   },
   async retryChapter() {
     if (this.busy) return; this.busy = true;
-    const ch = CHAPTERS[campRun.i]; audio.play('tick'); on('results-screen', false);
+    const ch = chap(campRun.i); audio.play('tick'); on('results-screen', false);
     campaign.attempt(campRun.i); campRun.won = false;
     $('fade').classList.add('on'); await sleep(320);
     game.names = [settings.get('name1') || 'PLAYER 1', ch.short];
@@ -860,11 +890,11 @@ const flow = {
   /** After a campaign match: back through black to the wall, the chapter's seal is stamped down, and the camera slides on to the next frame. */
   async resultsToCampaign() {
     if (this.busy) return; this.busy = true;
-    const i = campRun.i, replay = campRun.replay;
+    const i = campRun.i, replay = campRun.replay, finale = !!campRun.finale;
     audio.play('tick'); on('results-screen', false);
     $('fade').classList.add('on'); await sleep(440);
     game.stop(); game.paused = false; hud.show(false); audio.setTrack('menu'); flowState.twoPlayer = false;
-    if (world) { world.setArena('walnut'); document.body.dataset.arena = 'walnut'; }
+    if (world) { setRoom('walnut'); document.body.dataset.arena = 'walnut'; }
     const pre = campStates(); if (!replay) pre[i] = 'current';                    // the wall as it was before the win: this chapter lit and uncovered, not yet sealed
     buildCampHits(); campMode = 'focus'; campSel = i; campRun = null;
     if (world) { world.campaign.setStates(pre, i); world.campaign.settle(); }
@@ -878,7 +908,10 @@ const flow = {
       if (world) world.campaign.advance(i + 1);
       await sleep(1000); campSel = i + 1; if (world) world.campaign.focus(i + 1);
       const name = 'campaign' + (i + 2); await cam.go(name, 2.0, world ? { via: wallVia(name) } : {});
-    } else if (!replay) { campMode = 'overview'; campSel = -1; await cam.go('campaign', 2.6, world ? { via: wallVia('campaign') } : {}); }
+    } else if (!replay) {
+      campMode = 'overview'; campSel = -1; await cam.go('campaign', 2.6, world ? { via: wallVia('campaign') } : {});
+      if (finale) { await sleep(reducedNow() ? 0 : 600); $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 420); await playEpilogue(); campaign.markEpilogue(); $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 500); }
+    }
     on('campaign-screen', true); if (!campHitsRaf) campHitsRaf = requestAnimationFrame(placeCampHits);
     await showCampCard(campMode, campSel);
     this.busy = false;
@@ -919,6 +952,7 @@ $('menu-play').addEventListener('click', () => flow.menuToSelect());
 $('menu-campaign').addEventListener('click', () => flow.menuToCampaign());
 $('camp-back').addEventListener('click', () => (campMode === 'focus' ? flow.campaignOverview() : flow.campaignToMenu()));
 $('cc-begin').addEventListener('click', () => { const i = Number($('cc-begin').dataset.i); if (campMode === 'overview') flow.focusChapter(i); else flow.beginChapter(i); });
+$('cc-hard').addEventListener('click', () => flow.toggleHard());
 $('cc-prev').addEventListener('click', () => flow.focusChapter(campSel - 1));
 $('cc-next').addEventListener('click', () => flow.focusChapter(campSel + 1));
 $('cc-overview').addEventListener('click', () => flow.campaignOverview());
@@ -1112,20 +1146,33 @@ let cueSel = progress.cue, cueFocus = null;
 const lookOf = (id) => (id === 'maple' ? progress.finish : id);
 const powerLevelText = (id) => `LEVEL ${POWERS[id].tierLevels[0]}`;
 
-/** Table cloths: the ones you have earned can be put on the table in every room; the rest show which chapter pays them out. */
-function renderCloths() {
-  const row = $('cue-cloth');
-  if (!row.children.length) for (const c of CLOTHS) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.id = c.id; b.setAttribute('role', 'radio');
-    b.style.backgroundImage = `linear-gradient(135deg, ${c.swatch[0]}, ${c.swatch[1]})`;
-    b.addEventListener('click', () => { if (!progress.equipCloth(c.id)) { audio.play('deny'); return; } if (world) world.setCloth(clothById(c.id).cloth); audio.play('place'); renderCloths(); });
+/** Put every equipped look on the world: cloth, rails, hardware, ball set and chalk. */
+function applyLooks() {
+  if (!world) return; const v = (c) => lookOption(c, progress.look(c)).value;
+  world.setCloth(v('cloth')); world.setTableLook({ rail: v('rail'), hardware: v('hardware') });
+  world.setBallSet(v('ballset') || 'classic', settings.get('ballStyle') || 'off'); world.setChalk(v('chalk'));
+}
+let looksTab = 'cloth';
+const earnText = (o) => !o.earn ? '' : o.earn.chapter ? `BEAT CHAPTER ${o.earn.chapter}` : o.earn.challenge ? `CHAPTER ${o.earn.challenge} CHALLENGE` : `HARD MODE · CHAPTER ${o.earn.hard}`;
+/** The earned looks: tabs for each kind and a row of swatches. Locked ones show where they come from. */
+function renderLooks() {
+  const tabs = $('looks-tabs'), row = $('cue-cloth');
+  if (!tabs.children.length) for (const cat of Object.keys(LOOKS)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'looks-tab'; b.dataset.cat = cat; b.textContent = LOOKS[cat].label; b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => { looksTab = cat; audio.play('tick'); renderLooks(); }); tabs.appendChild(b);
+  }
+  tabs.querySelectorAll('.looks-tab').forEach((b) => { const on = b.dataset.cat === looksTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  row.innerHTML = '';
+  for (const o of LOOKS[looksTab].options) {
+    const own = o.id === 'house' || progress.owns(looksTab, o.id);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch' + (own ? '' : ' locked') + (progress.look(looksTab) === o.id ? ' selected' : ''); b.dataset.id = o.id; b.setAttribute('role', 'radio');
+    b.style.backgroundImage = `linear-gradient(135deg, ${o.swatch[0]}, ${o.swatch[1]})`; b.setAttribute('aria-checked', progress.look(looksTab) === o.id);
+    b.title = own ? o.name : `${o.name} · ${earnText(o)}`; b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', () => { if (!progress.equipLook(looksTab, o.id)) { audio.play('deny'); $('looks-note').textContent = `${o.name.toUpperCase()} · ${earnText(o)}`; return; } applyLooks(); audio.play('place'); renderLooks(); });
+    b.addEventListener('mouseenter', () => { $('looks-note').textContent = own ? o.name.toUpperCase() : `${o.name.toUpperCase()} · ${earnText(o)}`; });
     row.appendChild(b);
   }
-  row.querySelectorAll('.swatch').forEach((b) => {
-    const c = clothById(b.dataset.id), own = c.id === 'house' || progress.owns('cloth', c.id);
-    b.classList.toggle('locked', !own); b.classList.toggle('selected', progress.cloth === c.id); b.setAttribute('aria-checked', progress.cloth === c.id);
-    b.title = own ? c.name : `${c.name} · beat chapter ${c.chapter}`; b.setAttribute('aria-label', b.title);
-  });
+  $('looks-note').textContent = lookOption(looksTab, progress.look(looksTab)).name.toUpperCase();
 }
 function renderCues() {
   const lvl = progress.level, c = cueById(cueSel), unlocked = progress.cueUnlocked(c.id);
@@ -1139,7 +1186,7 @@ function renderCues() {
     fin.appendChild(b);
   }
   fin.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('selected', b.dataset.id === progress.finish));
-  renderCloths();
+  renderLooks();
   if (world) world.displayCue.setFinish(lookOf(c.id));
 
   // carousel
@@ -1229,10 +1276,36 @@ function renderCareer() {
 
 // ------------------------------------------------------------------ campaign: the wall, its card, and the chapter flow
 const campStates = () => CHAPTERS.map((_, i) => campaign.state(i));
-const campBeaten = () => campaign.beaten.filter(Boolean).length;
+const campBeaten = () => campaign.list.filter(Boolean).length;
+/** The chapter as it is played in the current mode (Hard Mode raises the rival's tier, the race and their powers). */
+const chap = (i) => chapterFor(i, campaign.hardMode);
+
+/** A typed scene on a black screen: the rival's portrait slides in, the lines type out, click or Space skips. `lines` is [[who, text], ...]. */
+async function playScene({ portrait, kicker, name, lines, race, emblem = false }) {
+  const scr = $('story-screen'), pt = $('story-portrait'), box = $('story-lines'), fast = reducedNow();
+  pt.className = 'story-portrait' + (emblem ? ' emblem' : ''); pt.style.backgroundImage = portrait ? `url(${portrait})` : '';
+  $('story-kicker').textContent = kicker; $('story-name').textContent = name; box.innerHTML = ''; $('story-race').textContent = race || ''; $('story-race').classList.remove('show');
+  scr.classList.remove('story-screen-in'); on('story-screen', true); $('fade').classList.remove('on');
+  let skip = false; const onSkip = (e) => { if (e.type === 'keydown' && !['Space', 'Enter', 'Escape'].includes(e.code)) return; skip = true; e.preventDefault && e.preventDefault(); };
+  addEventListener('pointerdown', onSkip); addEventListener('keydown', onSkip);
+  const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); const iv = setInterval(() => { if (skip) { clearTimeout(t); clearInterval(iv); r(); } }, 40); setTimeout(() => clearInterval(iv), ms + 60); });
+  try {
+    await nextFrames(2); scr.classList.add('story-screen-in'); await wait(fast ? 0 : 1100);
+    for (const [who, text] of lines) {
+      const el = document.createElement('div'); el.className = 'story-line'; el.innerHTML = (who ? `<b>${who}</b>` : '') + '<span></span><i class="caret"></i>'; box.appendChild(el);
+      const span = el.querySelector('span');
+      for (let k = 1; k <= text.length; k++) { span.textContent = text.slice(0, k); if (skip || fast) { span.textContent = text; break; } if (k % 3 === 0) audio.play('tick'); await wait(26); }
+      el.querySelector('.caret').remove(); skip = false; await wait(fast ? 0 : 900);
+    }
+    if (race) { $('story-race').classList.add('show'); skip = false; await wait(fast ? 0 : 1400); }
+  } finally { removeEventListener('pointerdown', onSkip); removeEventListener('keydown', onSkip); }
+  $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 420); on('story-screen', false); scr.classList.remove('story-screen-in');
+}
+const playStory = (i, ch) => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${ch.hard ? ' · HARD MODE' : ''}`, name: ch.rival.toUpperCase(), lines: SCENES[i].concat(ch.hard ? [['', HARD_SCENE_TAG]] : []), race: `${ch.venue.toUpperCase()} · FIRST TO ${ch.raceTo}` });
+const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t) => ['', t]), race: '' });
 function refreshMenuCampaign() {
   const el = $('menu-campaign-sub'); if (!el) return;
-  el.textContent = campaign.done ? 'COMPLETE' : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW';
+  el.textContent = (campaign.hardMode ? 'HARD · ' : '') + (campaign.done ? 'COMPLETE' : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW');
 }
 /** A camera path for a sideways slide along the wall: out from the wall and a touch up in the middle, so it arcs instead of sliding flat. */
 const wallVia = (name) => { const a = world.persp.position, b = VIEWS[name].pos; return [(a.x + b[0]) / 2, Math.max(a.y, b[1]) + 0.12, (a.z + b[2]) / 2 - 0.6]; };
@@ -1253,36 +1326,39 @@ function placeCampHits() {
 /** Fade the card out, change its words while it is hidden, and bring it back. */
 async function showCampCard(mode, i = campSel) {
   const card = $('camp-card'); card.classList.remove('show'); await sleep(card.dataset.ready ? 420 : 0); card.dataset.ready = '1';
-  const st = campStates(), ch = CHAPTERS[i] || CHAPTERS[0];
-  card.classList.toggle('overview', mode === 'overview');
+  const st = campStates(), hard = campaign.hardMode, ch = chap(Math.max(0, Math.min(CHAPTERS.length - 1, i < 0 ? 0 : i)));
+  card.classList.toggle('overview', mode === 'overview'); card.classList.toggle('hard', hard);
+  const hb = $('cc-hard'); hb.classList.toggle('hidden', !(mode === 'overview' && campaign.hardAvailable)); hb.textContent = hard ? 'BACK TO THE STANDARD RUN' : 'ENTER HARD MODE';
   if (mode === 'overview') {
-    const cur = Math.min(campaign.current, CHAPTERS.length - 1), c = CHAPTERS[cur];
-    $('cc-chap').textContent = 'THE CAMPAIGN'; $('cc-state').textContent = `${campBeaten()} OF ${CHAPTERS.length} BEATEN`;
-    $('cc-title').textContent = campaign.done ? 'THE LEAGUE IS YOURS' : 'CLIMB THE WALL';
+    const cur = Math.min(campaign.current, CHAPTERS.length - 1), c = chap(cur);
+    $('cc-chap').textContent = hard ? 'THE CAMPAIGN · HARD MODE' : 'THE CAMPAIGN'; $('cc-state').textContent = `${campBeaten()} OF ${CHAPTERS.length} BEATEN`;
+    $('cc-title').textContent = campaign.done ? (hard ? 'LEGEND OF THE LEAGUE' : 'THE LEAGUE IS YOURS') : 'CLIMB THE WALL';
     $('cc-vs').textContent = campaign.done ? 'ALL SEVEN RIVALS BEATEN' : `NEXT · CHAPTER ${cur + 1} · ${c.title.toUpperCase()}`;
-    $('cc-intro').textContent = campaign.done ? 'Every frame is sealed. Pick any chapter to play it again.' : 'A hidden league where exploding trick shots are legal. Seven rivals, seven rooms, one champion. Choose a frame, or carry on where you left off.';
+    $('cc-intro').textContent = campaign.done ? 'Every frame is sealed. Pick any chapter to play it again.' : hard ? 'The rivals have been practising: a tier tougher, a rack longer, and every one of them armed. Harder rivals pay rewards you have not seen.' : 'A hidden league where exploding trick shots are legal. Seven rivals, seven rooms, one champion. Choose a frame, or carry on where you left off.';
     $('cc-pips').innerHTML = st.map((s) => `<u class="${s}"></u>`).join('');
-    $('cc-begin').textContent = campaign.done ? 'REVISIT THE FINAL' : campaign.started ? `CONTINUE · CHAPTER ${cur + 1}` : 'BEGIN THE CAMPAIGN'; $('cc-begin').disabled = false; $('cc-begin').dataset.i = cur;
+    $('cc-reward').innerHTML = ''; $('cc-challenge').innerHTML = campaign.hardAvailable && !hard ? `<b>HARD MODE</b> IS OPEN · ${campaign.bonus.filter(Boolean).length} OF ${CHAPTERS.length} CHALLENGES COMPLETE` : `<b>CHALLENGES</b> · ${campaign.bonus.filter(Boolean).length} OF ${CHAPTERS.length} COMPLETE`;
+    $('cc-begin').textContent = campaign.done ? 'REVISIT THE FINAL' : campaign.started || hard ? `CONTINUE · CHAPTER ${cur + 1}` : 'BEGIN THE CAMPAIGN'; $('cc-begin').disabled = false; $('cc-begin').dataset.i = cur;
   } else {
     const s = st[i];
-    $('cc-chap').textContent = `CHAPTER ${i + 1} OF ${CHAPTERS.length}`; $('cc-state').textContent = s === 'beaten' ? 'COMPLETED' : s === 'current' ? 'NEXT UP' : 'LOCKED';
+    $('cc-chap').textContent = `CHAPTER ${i + 1} OF ${CHAPTERS.length}${hard ? ' · HARD' : ''}`; $('cc-state').textContent = s === 'beaten' ? 'COMPLETED' : s === 'current' ? 'NEXT UP' : 'LOCKED';
     $('cc-title').textContent = ch.title.toUpperCase();
     $('cc-vs').textContent = `VS ${ch.rival.toUpperCase()} · ${ch.venue.toUpperCase()} · RACE TO ${ch.raceTo}`;
     $('cc-intro').textContent = s === 'locked' ? 'The curtain stays drawn. Beat the rival before this one to open the door.' : s === 'beaten' ? ch.win : ch.intro;
     $('cc-begin').textContent = s === 'locked' ? 'LOCKED' : s === 'beaten' ? 'PLAY AGAIN' : 'BEGIN CHAPTER'; $('cc-begin').disabled = s === 'locked'; $('cc-begin').dataset.i = i;
     $('cc-prev').disabled = i === 0; $('cc-next').disabled = i === CHAPTERS.length - 1;
+    const list = (hard ? HARD_REWARDS : CHAPTER_REWARDS)[i].filter((r) => r.kind !== 'trophy');
+    $('cc-reward').innerHTML = `<b>${hard ? 'HARD REWARDS' : 'REWARDS'}</b> &nbsp;·&nbsp; ${list.map((r) => { const own = progress.owns(r.kind, r.id); return `<span class="${own ? 'got' : ''}">${own ? '&#10003; ' : ''}${rewardLabel(r, (id) => cueById(id).name).toUpperCase()}</span>`; }).join(' &nbsp;·&nbsp; ')}`;
+    const c = CHALLENGES[i], done = campaign.bonus[i];
+    $('cc-challenge').innerHTML = hard ? '' : `<span class="${done ? 'got' : ''}">${done ? '&#10003; ' : ''}<b>CHALLENGE</b> ${c.name.toUpperCase()}: ${c.text.toUpperCase()} &nbsp;·&nbsp; ${c.reward.map((r) => rewardLabel(r).toUpperCase()).join(' + ')}</span>`;
   }
-  { const rw = $('cc-reward'); const j = mode === 'overview' ? -1 : i;
-    if (j < 0) rw.innerHTML = ''; else {
-      const names = CHAPTER_REWARDS[j].filter((r) => r.kind !== 'trophy').map((r) => { const own = progress.owns(r.kind, r.id); return `<span class="${own ? 'got' : ''}">${own ? '&#10003; ' : ''}${rewardLabel(r, (id) => cueById(id).name).toUpperCase()}</span>`; });
-      rw.innerHTML = `<b>REWARDS</b> &nbsp;·&nbsp; ${names.join(' &nbsp;·&nbsp; ')}`;
-    } }
   card.classList.add('show');
 }
-/** The powers for a campaign match: the player's own loadout, and the rival's signature powers, only when Power Rules are on. */
+/** The powers for a campaign match: the player's own loadout, and the rival's signature powers. */
 function campaignPowers(ch) {
-  if (!(flowState.powersOn && powersUnlocked())) return [[], []];
-  return [myPowers(), ch.powers.map((p) => ({ ...p }))];
+  // The campaign always plays with powers (the Power Rules toggle is for Play): you bring your equipped cue's, and the rival brings
+  // their signature ones, but only once you have powers of your own, so an early player is never out-gunned
+  const mine = myPowers();
+  return [mine, mine.length ? ch.powers.map((p) => ({ ...p })) : []];
 }
 
 // ------------------------------------------------------------------ canvas input (gameplay)
@@ -1352,7 +1428,8 @@ addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
 // ------------------------------------------------------------------ boot: build everything while the loading screen shows
 document.querySelectorAll('.sel-card').forEach((c) => { const sel = c.dataset.mode === settings.get('mode'); c.classList.toggle('selected', sel); });
 if (world) world.setCueFinish(progress.lookFor(progress.cue));
-if (world) world.setCloth(clothById(progress.cloth).cloth);
+applyLooks();
+if (world) world.onVenueEvent = (k) => audio.venueEvent(k);
 try { const t = renderCardThumbs(); $('thumb-8').src = t.eight; $('thumb-9').src = t.nine; } catch (err) { console.warn('card art unavailable', err); }
 try { const t = renderPowerThumbs(); $('pthumb-off').src = t.off; $('pthumb-on').src = t.on; } catch (err) { console.warn('power card art unavailable', err); }
 await tick();
@@ -1374,7 +1451,7 @@ if (world) {
 venueUI(arenaById('walnut'));
 requestAnimationFrame(idle);
 $('rw-ico').innerHTML = powerIcon('second', 38);
-window.__app = { flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
+window.__app = { audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
 
 /** The menu reveal used on first open and on every return from a match: menu controls fade in as the camera settles into the menu framing. */
 async function menuIntro() {

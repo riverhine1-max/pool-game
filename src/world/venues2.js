@@ -367,22 +367,22 @@ function buildBowling() {
   v.debug = { ball, roll, pinState };
   v.ticks.push((dt, t, calm) => {
     if (calm.ck > 0.5 && roll.t < 0) return;       // Calm Mode: no new roll starts, one already under way finishes
-    if (roll.t < 0) { roll.wait -= dt; if (roll.wait <= 0) { roll.lane = [0, 1, 0, 1, 2, 3][(Math.random() * 6) | 0]; roll.t = 0; roll.hitDone = false; ball.scale.setScalar(0.0001); ball.position.set(laneX[roll.lane], LY + 0.108, LZ0); ball.visible = true; } }
+    if (roll.t < 0) { roll.wait -= dt; if (roll.wait <= 0) { roll.lane = [0, 1, 0, 1, 2, 3][(Math.random() * 6) | 0]; roll.t = 0; roll.hitDone = false; if (v.emit) v.emit('roll'); ball.scale.setScalar(0.0001); ball.position.set(laneX[roll.lane], LY + 0.108, LZ0); ball.visible = true; } }
     else {
       roll.t += dt; const dur = 2.1, k = Math.min(1, roll.t / dur), z = LZ0 - 0.1 + (LZ1 + 0.45 - (LZ0 - 0.1)) * k, x = laneX[roll.lane] + Math.sin(k * 3.0) * 0.06 * (1 - k);
       ball.position.set(x, LY + 0.108, z); if (!roll.hitDone) { ball.rotation.x -= dt * 9; ball.scale.setScalar(Math.min(1, roll.t / 0.3)); }
-      if (!roll.hitDone && k >= 1) { roll.hitDone = true; roll.drop = 0; for (const p of pinState) if (p.lane === roll.lane) { p.vx = (Math.random() - 0.5) * 0.9; p.vz = -0.2 - Math.random() * 0.5; p.spin = Math.random() * 2; p.fall = 0.001; p.up = 1; p.state = 'fall'; p.t = 0; } roll.sweep = 0; }
+      if (!roll.hitDone && k >= 1) { roll.hitDone = true; roll.drop = 0; if (v.emit) v.emit('crash'); for (const p of pinState) if (p.lane === roll.lane) { p.vx = (Math.random() - 0.5) * 0.9; p.vz = -0.2 - Math.random() * 0.5; p.spin = Math.random() * 2; p.fall = 0.001; p.up = 1; p.state = 'fall'; p.t = 0; } roll.sweep = 0; }
       if (roll.hitDone) {
         if (ball.visible) { roll.drop += dt; ball.position.z -= dt * 2.2; ball.position.y -= dt * 1.1; ball.rotation.x -= dt * 9; ball.scale.setScalar(Math.max(0.0001, 1 - roll.drop / 0.45)); if (roll.drop >= 0.45) { ball.visible = false; ball.scale.setScalar(1); } }
         roll.sweep += dt; let alive = false;
         for (const p of pinState) if (p.lane === roll.lane) {
           if (p.state === 'fall') { p.t += dt; p.fall = Math.min(1, p.t / 0.7); if (p.t > 0.7) { p.state = 'wait'; p.t = 0; } alive = true; }
-          else if (p.state === 'wait') { p.t += dt; if (p.t > 1.2) { p.state = 'sink'; p.t = 0; } alive = true; }
+          else if (p.state === 'wait') { p.t += dt; if (p.t > 1.2) { p.state = 'sink'; p.t = 0; if (!roll.reset) { roll.reset = true; if (v.emit) v.emit('reset'); } } alive = true; }
           else if (p.state === 'sink') { p.t += dt; p.up = Math.max(0.0001, 1 - p.t / 0.5); if (p.t > 0.5) { p.state = 'rise'; p.t = -0.4; p.fall = 0; p.vx = p.vz = 0; } alive = true; }
           else if (p.state === 'rise') { p.t += dt; p.up = Math.max(0.0001, Math.min(1, p.t / 0.6)); if (p.t >= 0.6) { p.state = null; p.up = 1; } alive = true; }
         }
         writePins();
-        if (!alive) { roll.t = -1; roll.wait = 3.5 + Math.random() * 3; }
+        if (!alive) { roll.t = -1; roll.reset = false; roll.wait = 3.5 + Math.random() * 3; }
       }
     }
   });

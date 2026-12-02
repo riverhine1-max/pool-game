@@ -10,6 +10,8 @@ const MUSIC_FILES = { menu: 'music_menu', rookie: 'music_rookie', hustler: 'musi
 const MUSIC_TRIM = { menu: 1.0, rookie: 0.78, hustler: 0.78, elite: 0.78, champ: 0.78 };
 const MAX_VOICES = 14;
 
+import { buildVenueBed } from './venuesound.js';
+
 export class AudioEngine {
   constructor(settings) {
     this.settings = settings;
@@ -44,7 +46,7 @@ export class AudioEngine {
     this.master.gain.setTargetAtTime(this.sfxOn ? this.sfxVol : 0, t, 0.03);
     this.musicBus.gain.setTargetAtTime(this.musicOn ? this.musicVol : 0, t, 0.05);
     if (this.roomGain) this.roomGain.gain.setTargetAtTime(this.sfxOn && this.ambienceOn ? 0.05 : 0, t, 0.4);
-    this._musicSync();
+    this._musicSync(); this._venueSync();
   }
   setVolume() { this.applyVolumes(); }          // older name
   get ambienceOn() { return this.settings.get('ambience') !== false; }
@@ -73,7 +75,7 @@ export class AudioEngine {
     const buf = c.createBuffer(1, c.sampleRate, c.sampleRate);          // one second of white noise, reused for the fallbacks
     const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
-    this._startBeds();
+    this._startBeds(); this._venueSync();
     this.applyVolumes();
     document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend(); else this.ctx.resume(); });
 
@@ -123,6 +125,17 @@ export class AudioEngine {
     v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value, t); v.gain.gain.linearRampToValueAtTime(0, t + dur);
     try { v.src.stop(t + dur + 0.05); } catch { /* already stopped */ }
   }
+  /** The campaign room's own ambience (null for any other room). It fades across when the room changes, and follows the SFX volume, mute and the Ambience switch. */
+  setVenue(id) { this.venueWant = id || null; this._venueSync(); }
+  _venueSync() {
+    const c = this.ctx; if (!c || !this.noise) return;
+    const want = this.venueWant || null, on = this.sfxOn && this.ambienceOn, t = c.currentTime;
+    const drop = () => { const v = this.venue; this.venue = null; if (!v) return; v.out.gain.setTargetAtTime(0, t, 0.45); setTimeout(() => v.stop(), 2800); };
+    if (this.venue && (this.venue.id !== want || !on)) drop();
+    if (want && on && !this.venue) { const b = buildVenueBed(c, this.noise, this.master, want); this.venue = { id: want, ...b }; b.out.gain.setTargetAtTime(0.85, t, 0.9); }
+  }
+  /** One-off sounds a room's animation asks for (the bowling ball rolling, the pins crashing). */
+  venueEvent(kind) { if (this.venue && this.sfxOn && !this.quiet) this.venue.event(kind); }
   /** Which track is audible right now (for tests and the credits line). */
   get playing() { return this.cur ? this.cur.id : null; }
 

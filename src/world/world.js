@@ -16,7 +16,7 @@ import { buildVenue, applyTableTheme } from './venues.js';
 import { arenaById, ARENAS } from './arenas.js';
 import { newRack, newRack9, mulberry32, RACK_SEED_8, RACK_SEED_9 } from '../rules/rack.js';
 import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
-import { ballTexture } from './textures.js';
+import { ballTexture, setBallSet } from './textures.js';
 import { VIEWS } from './views.js';
 import { buildCampaignWall } from './campaignwall.js';
 import { PORTRAITS } from '../campaign/portraits.js';
@@ -83,7 +83,7 @@ export class World {
 
   /** Build a venue the first time it is needed (they are all built while the loading screen shows). */
   ensureVenue(id) {
-    if (!this.venues[id]) { const v = buildVenue(id); v.group.visible = false; this.venues[id] = v; this.scene.add(v.group); this._fitArt(v); }
+    if (!this.venues[id]) { const v = buildVenue(id); v.emit = (k) => { if (this.room === v && this.onVenueEvent) this.onVenueEvent(k); }; v.group.visible = false; this.venues[id] = v; this.scene.add(v.group); this._fitArt(v); }
     return this.venues[id];
   }
 
@@ -92,7 +92,7 @@ export class World {
     const arena = arenaById(id); const v = this.ensureVenue(arena.id);
     for (const [k, venue] of Object.entries(this.venues)) venue.group.visible = k === arena.id;
     this.room = v; this.arena = arena;
-    applyTableTheme(this.table, arena, this.clothOverride);
+    applyTableTheme(this.table, arena, this.clothOverride, this.tableLook);
     this.lightPresets.room.color = this.lightPresets.gameplay.color = arena.keyColor;
     if (this.state && !this.state.anim) this._stage(this.state.view);
     else if (this.state && this.state.anim) this.state.anim.lb = this._lightFor(this.state.view);      // swapped mid-move: the move now ends in this room's light
@@ -100,7 +100,17 @@ export class World {
   }
 
   /** Put an earned table cloth ([r, g, b]) on the table in every room, or null to go back to each room's own. */
-  setCloth(rgb) { this.clothOverride = rgb || null; if (this.arena) applyTableTheme(this.table, this.arena, this.clothOverride); }
+  setCloth(rgb) { this.clothOverride = rgb || null; if (this.arena) applyTableTheme(this.table, this.arena, this.clothOverride, this.tableLook); }
+  /** Earned rail and hardware looks ({ rail, hardware } as the arena fields, either may be null for the room's own). */
+  setTableLook(look) { this.tableLook = look || null; if (this.arena) applyTableTheme(this.table, this.arena, this.clothOverride, this.tableLook); }
+  /** An earned object-ball set ('classic' | 'neon' | 'jewel' | 'pastel'), applied to the match balls and the menu and results balls. */
+  setBallSet(name, style = 'off') {
+    if (!setBallSet(name)) return;
+    this.balls.setStyle(style);
+    for (const [m, id] of [[this.menuBalls.one, 1], [this.menuBalls.nine, 9], [this.resultBalls.eight, 8], [this.resultBalls.nine, 9], [this.loadBall, 8]]) { m.material.map = ballTexture(id, style); m.material.needsUpdate = true; }
+  }
+  /** The chalk colour (a hex) shows on the cue tip. */
+  setChalk(hex) { for (const c of [this.cue, this.displayCue, this.resultCue]) c.setTipColor(hex); }
 
   /** Render each arena's entrance shot once, as card art for the Choose Difficulty screen. */
   snapshotArenas({ mode = '8ball', view = 'entrance', w = window.innerWidth, h = window.innerHeight } = {}) {

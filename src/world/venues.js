@@ -258,7 +258,8 @@ let brushedTex = null;
 const darkWoods = {};
 
 /** Re-skin the one table for a venue: cloth colour, rail material, hardware metal, sights. */
-export function applyTableTheme(table, arena, clothOverride = null) {
+export function applyTableTheme(table, arena, clothOverride = null, look = null) {
+  if (look && (look.rail || look.hardware)) arena = { ...arena, rail: look.rail || arena.rail, hardware: look.hardware || arena.hardware };       // earned rails and hardware replace the room's own
   const m = table.userData.mats;
   const color = clothOverride || arena.cloth;                      // a cloth earned in the campaign replaces the room's own
   const key = color.join(',');

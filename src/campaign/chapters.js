@@ -17,3 +17,33 @@ export const CHAPTERS = [
     intro: 'Voss invented the exploding break and has not lost in years. One rack decides who the League remembers.', win: 'The crowd rises. The Blast bows his head. The League has a new champion.' },
 ];
 export const CHAPTER_COUNT = CHAPTERS.length;
+
+// ---- Hard Mode: the same seven rivals, a tier tougher, a rack longer, and every one of them armed ----
+const UP = { easy: 'medium', medium: 'hard', hard: 'impossible', impossible: 'impossible' };
+const HARD_POWERS = [
+  [{ id: 'curve', tier: 1 }], [{ id: 'shield', tier: 1 }], [{ id: 'swap', tier: 1 }], [{ id: 'explosion', tier: 1 }],
+  [{ id: 'shield', tier: 2 }, { id: 'curve', tier: 1 }], [{ id: 'curve', tier: 2 }, { id: 'shield', tier: 1 }], [{ id: 'explosion', tier: 3 }, { id: 'pull', tier: 3 }],
+];
+/** The chapter as it is played: the Hard Mode version raises the AI a tier, adds a rack to the race and arms the rival. */
+export function chapterFor(i, hard = false) {
+  const c = CHAPTERS[i]; if (!hard) return c;
+  return { ...c, hard: true, difficulty: UP[c.difficulty] || c.difficulty, raceTo: c.raceTo + 1, powers: HARD_POWERS[i] };
+}
+
+// ---- the words around each match, played as a short typed scene before the first rack ----
+export const SCENES = [
+  [['', 'The Walnut Room. Rain on the windows, and a rack waiting.'], ['DUSTY PETE', '"Sit down, kid. I\'ll go easy on you. Once."']],
+  [['', 'The Corner Bar. The jukebox thumps through the wall.'], ['LUCKY MORENO', '"Call it in the air. I never need to."']],
+  [['', 'The Back Room. Smoke, green lamps and a roll of cash on the rail.'], ['TWO-FINGERS', '"Money talks, friend. Let\'s hear what yours says."']],
+  [['', 'The Bowling Lounge. Pins crash next door; neon hums overhead.'], ['MINA OKAFOR', '"Strikes are boring. I prefer a clean sweep."']],
+  [['', 'The Pro Hall. Silence, tiers of seats and a scoreboard.'], ['DR. HART', '"Every shot is a theorem. Let me show you the proof."']],
+  [['', 'The Rooftop. The city glitters below; the wind is rising.'], ['THE COMET', '"Straight shots are for people with no imagination."']],
+  [['', 'The World Championship Arena. The crowd is on its feet.'], ['THE BLAST', '"Seven years undefeated. Make it count."']],
+];
+export const HARD_SCENE_TAG = 'HARD MODE · A TIER TOUGHER · ONE RACK LONGER';
+export const EPILOGUE = [
+  'The last frame is sealed. The wall is full.',
+  'Seven rivals, seven rooms, and a case of trophies that was empty this morning.',
+  'The League has a new champion.',
+  'But the rivals have been practising. The wall is open again: harder rivals, longer races, and rewards you have not seen.',
+];

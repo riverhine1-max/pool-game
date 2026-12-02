@@ -189,13 +189,16 @@ export class Cue3D {
     this.group.add(this.body);
 
     const tipMat = new THREE.MeshStandardMaterial({ color: 0x6f93b6, roughness: 0.95 });
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0059, 0.007, 24), tipMat); tip.position.y = -0.0035; tip.castShadow = true;
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0059, 0.007, 24), tipMat); tip.position.y = -0.0035; tip.castShadow = true; this.tipMat = tipMat;
     const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0063, 0.026, 24), new THREE.MeshPhysicalMaterial({ color: 0xf2ede0, roughness: 0.35, clearcoat: 0.6 })); ferrule.position.y = 0.013;
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0152, 0.0152, 0.012, 40), new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.22 })); cap.position.y = CUE_LEN + 0.004;
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.012, 32), new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.25 })); collar.position.y = 1.095;
     this.group.add(tip, ferrule, cap, collar);
     this.setFinish(finishId);
   }
+
+  /** The chalked tip's colour (an earned chalk look). */
+  setTipColor(hex) { if (!this.tipMat) return; if (hex == null) { this.tipMat.color.setHex(0x6f93b6); this.tipMat.emissiveIntensity = 0; } else { this.tipMat.color.setHex(hex); this.tipMat.emissive.setHex(hex); this.tipMat.emissiveIntensity = 0.12; } }
 
   /** Fade the whole cue (used as it follows through after a shot). */
   setOpacity(a) {
