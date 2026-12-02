@@ -189,7 +189,7 @@ function stringLights(v, d, a, b, { n = 22, sag = 0.22, size = 0.032, colors = [
   m.instanceColor.setUsage(THREE.DynamicDrawUsage); d.add(fadeProp(v, m));
   const tmp = new THREE.Color();
   (v.ticks || (v.ticks = [])).push((dt, t, calm) => {
-    const k = calm.lights ? 0.25 : 1;
+    const k = (1 - 0.75 * calm.ck);
     for (let i = 0; i < n; i++) { const s = 0.78 + 0.22 * Math.sin(t * (1.2 + (i % 5) * 0.31) + ph[i]); const tw = 1 - twinkle * k * 0.18 * (0.5 + 0.5 * Math.sin(t * 3.1 + ph[i] * 3)); tmp.copy(base[i]).multiplyScalar(s * tw); m.setColorAt(i, tmp); }
     m.instanceColor.needsUpdate = true;
   });
@@ -224,11 +224,11 @@ function neonSign(v, d, w, h, draw, pos, { breathe = 0.22, speed = 1.1, phase = 
   const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); s.position.set(...pos); d.add(s);
   const halo = glowPlane(w * 1.9, h * 2.2, [255, 70, 140], 0.28); halo.position.set(pos[0], pos[1], pos[2] + 0.004); d.add(halo);
-  (v.ticks || (v.ticks = [])).push((dt, t, calm) => { const k = 1 - (calm && calm.lights ? 0.6 : 1) * breathe * (0.5 + 0.5 * Math.sin(t * speed + phase)); m.color.setScalar(k * 1.1); halo.material.opacity = 0.28 * k; });
+  (v.ticks || (v.ticks = [])).push((dt, t, calm) => { const k = 1 - (1 - 0.4 * calm.ck) * breathe * (0.5 + 0.5 * Math.sin(t * speed + phase)); m.color.setScalar(k * 1.1); halo.material.opacity = 0.28 * k; });
   return s;
 }
 
-const finish = (v) => { v.tick = (dt, calm) => { v.t = (v.t || 0) + dt; for (const f of v.ticks || []) f(dt, v.t, calm || { lights: false }); }; return v; };
+const finish = (v) => { v.ck = 0; v.tick = (dt, calmIn) => { v.t = (v.t || 0) + dt; v.ck += ((calmIn && calmIn.lights ? 1 : 0) - v.ck) * (1 - Math.exp(-dt * 3)); const calm = { lights: v.ck > 0.5, ck: v.ck }; for (const f of v.ticks || []) f(dt, v.t, calm); }; return v; };
 
 // ------------------------------------------------------------------------------------------------
 // CORNER BAR
@@ -278,7 +278,7 @@ function buildCornerBar() {
   { const gp = glowPlane(2.4, 2.0, [255, 150, 80], 0.38); gp.position.set(-2.55, 0.1, -2.65); d.add(gp); }
   const jtmp = new THREE.Color();
   v.ticks = v.ticks || [];
-  v.ticks.push((dt, t, calm) => { for (let i = 0; i < 11; i++) { const k = (calm.lights ? 0.4 : 1) * (0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * 3.0 - i * 0.7), 2)); jtmp.copy(jcols[i % 4]).multiplyScalar(k * 1.4); arcBulbs.setColorAt(i, jtmp); } arcBulbs.instanceColor.needsUpdate = true; jglow.material.color.setScalar(0.85 + 0.15 * Math.sin(t * 2.3)); });
+  v.ticks.push((dt, t, calm) => { for (let i = 0; i < 11; i++) { const k = (1 - 0.6 * calm.ck) * (0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * 3.0 - i * 0.7), 2)); jtmp.copy(jcols[i % 4]).multiplyScalar(k * 1.4); arcBulbs.setColorAt(i, jtmp); } arcBulbs.instanceColor.needsUpdate = true; jglow.material.color.setScalar(0.85 + 0.15 * Math.sin(t * 2.3)); });
   // round tables with candles and a leather booth on the east side
   const candles = [];
   for (const [x, z] of [[6.4, 0.6], [6.9, 2.4], [5.2, 3.3]]) { const t = barTable(0.42, 0.95); t.position.set(x, FLOOR_Y, z); d.add(t); const cm = candleOf(t); if (cm) candles.push(cm); for (const a of [0.6, 2.7, 4.4]) { const s = stool(); s.position.set(x + Math.cos(a) * 0.62, FLOOR_Y, z + Math.sin(a) * 0.62); d.add(s); } }
@@ -356,7 +356,7 @@ function buildBowling() {
   tubes.instanceColor.setUsage(THREE.DynamicDrawUsage); d.add(fadeProp(v, tubes));
   const ttmp = new THREE.Color();
   v.ticks = v.ticks || [];
-  v.ticks.push((dt, t, calm) => { const lo = calm.lights ? 0.55 : 0.18; for (let k = 0; k < 2; k++) for (let i = 0; i < tubeSegs; i++) { const wave = 0.5 + 0.5 * Math.sin(t * (k ? 2.4 : -2.0) - i * 0.5); ttmp.copy(tcols[k]).multiplyScalar(lo + (1 - lo) * wave); tubes.setColorAt(k * tubeSegs + i, ttmp); } tubes.instanceColor.needsUpdate = true; });
+  v.ticks.push((dt, t, calm) => { const lo = (0.18 + 0.37 * calm.ck); for (let k = 0; k < 2; k++) for (let i = 0; i < tubeSegs; i++) { const wave = 0.5 + 0.5 * Math.sin(t * (k ? 2.4 : -2.0) - i * 0.5); ttmp.copy(tcols[k]).multiplyScalar(lo + (1 - lo) * wave); tubes.setColorAt(k * tubeSegs + i, ttmp); } tubes.instanceColor.needsUpdate = true; });
   for (const [x, c] of [[-1.5, [230, 60, 160]], [3.6, [40, 216, 230]]]) { const g = glowPlane(4.4, 1.2, c, 0.35); g.position.set(x, 2.45, -2.6); d.add(g); }
   // rolling ball + pin action on a random lane every few seconds
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.108, 20, 16), new THREE.MeshStandardMaterial({ color: 0x3a1a7a, roughness: 0.15, metalness: 0.2, emissive: 0x1a0a40, emissiveIntensity: 0.5 })); ball.visible = false; d.add(ball);
@@ -366,7 +366,7 @@ function buildBowling() {
   writePins();
   v.debug = { ball, roll, pinState };
   v.ticks.push((dt, t, calm) => {
-    if (calm.lights) return;
+    if (calm.ck > 0.5 && roll.t < 0) return;       // Calm Mode: no new roll starts, one already under way finishes
     if (roll.t < 0) { roll.wait -= dt; if (roll.wait <= 0) { roll.lane = [0, 1, 0, 1, 2, 3][(Math.random() * 6) | 0]; roll.t = 0; roll.hitDone = false; ball.scale.setScalar(0.0001); ball.position.set(laneX[roll.lane], LY + 0.108, LZ0); ball.visible = true; } }
     else {
       roll.t += dt; const dur = 2.1, k = Math.min(1, roll.t / dur), z = LZ0 - 0.1 + (LZ1 + 0.45 - (LZ0 - 0.1)) * k, x = laneX[roll.lane] + Math.sin(k * 3.0) * 0.06 * (1 - k);
@@ -426,7 +426,7 @@ function buildRooftop() {
   const l1 = makeLayer(-34, 26, 4, 11, 0x0a0b20, 420, 3), l2 = makeLayer(-24, 24, 2.5, 7, 0x04050e, 300, 5);
   v.ticks = v.ticks || [];
   const wtmp = new THREE.Color();
-  v.ticks.push((dt, t, calm) => { for (const L of [l1, l2]) { for (let i = 0; i < L.n; i++) { const on = 0.5 + 0.5 * Math.sin(t * 0.25 + L.ph[i] * 9); const k = on > 0.12 ? 0.72 + 0.28 * Math.sin(t * 1.4 + L.ph[i]) : 0.05; wtmp.copy(L.wb[i]).multiplyScalar(calm.lights ? 0.9 : k); L.wm.setColorAt(i, wtmp); } L.wm.instanceColor.needsUpdate = true; } });
+  v.ticks.push((dt, t, calm) => { for (const L of [l1, l2]) { for (let i = 0; i < L.n; i++) { const on = 0.5 + 0.5 * Math.sin(t * 0.25 + L.ph[i] * 9); const k = on > 0.12 ? 0.72 + 0.28 * Math.sin(t * 1.4 + L.ph[i]) : 0.05; wtmp.copy(L.wb[i]).multiplyScalar(k + (0.9 - k) * calm.ck); L.wm.setColorAt(i, wtmp); } L.wm.instanceColor.needsUpdate = true; } });
   // red beacon on the tallest tower
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2e4a, toneMapped: false })); d.add(box(3.4, 13, 3, new THREE.MeshBasicMaterial({ color: 0x080a1c, toneMapped: false }), 4.2, FLOOR_Y + 2.5, -34)); beacon.position.set(4.2, FLOOR_Y + 9.2, -32.4); d.add(beacon);
   const bh = glowPlane(1.2, 1.2, [255, 40, 70], 0.7); bh.scale.setScalar(3); bh.position.copy(beacon.position); bh.position.z += 0.3; d.add(bh);
@@ -444,7 +444,7 @@ function buildRooftop() {
     hg.position.set(x, FLOOR_Y, z); d.add(hg);
     const halo = glowPlane(2.6, 2.6, [255, 140, 50], 0.34); halo.position.set(x, FLOOR_Y + 2.0, z); halo.userData.heater = true; d.add(halo); heaterMats.push(halo.material);
   }
-  v.ticks.push((dt, t, calm) => { heaterMats.forEach((m, i) => { const f = 0.88 + 0.12 * (0.6 * Math.sin(t * 8 + i * 3) + 0.4 * Math.sin(t * 13.7 + i)); if (m.isMeshBasicMaterial && m.map) m.opacity = 0.34 * f * (calm.lights ? 0.6 : 1); else m.color.setRGB(1.6 * f, 0.7 * f, 0.25 * f); }); });
+  v.ticks.push((dt, t, calm) => { heaterMats.forEach((m, i) => { const f = 0.88 + 0.12 * (0.6 * Math.sin(t * 8 + i * 3) + 0.4 * Math.sin(t * 13.7 + i)); if (m.isMeshBasicMaterial && m.map) m.opacity = 0.34 * f * (1 - 0.4 * calm.ck); else m.color.setRGB(1.6 * f, 0.7 * f, 0.25 * f); }); });
   // glass canopy over the table: dark steel beams and a rain-streaked pane that fades with the other overhead things
   const canopy = new THREE.Group();
   canopy.add(box(5.6, 0.09, 0.09, std(0x14161c, 0.4, 0.8), 0.2, 2.75, -1.35)); canopy.add(box(5.6, 0.09, 0.09, std(0x14161c, 0.4, 0.8), 0.2, 2.75, 1.25));
@@ -467,7 +467,7 @@ function buildRooftop() {
     const geo = new THREE.PlaneGeometry(0.9, 2.4, 6, 12), cm = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd8d0e0, roughness: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide, emissive: 0x181420, emissiveIntensity: 0.6 }));
     cm.position.set(x, 1.55, z); cm.userData.fadeEarly = true; fadeProp(v, cm); d.add(cm); curtains.push({ geo, base: geo.attributes.position.array.slice(), ph: Math.random() * 6 });
   }
-  v.ticks.push((dt, t, calm) => { for (const c of curtains) { const a = c.geo.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = c.base[i + 1], k = (1.2 - y) / 2.4; a[i + 2] = Math.sin(t * 1.1 + c.ph + y * 1.6) * 0.1 * k * (calm.lights ? 0.4 : 1) + Math.sin(t * 2.3 + c.ph) * 0.03 * k; a[i] = c.base[i] + Math.sin(t * 0.8 + y + c.ph) * 0.04 * k; } c.geo.attributes.position.needsUpdate = true; } });
+  v.ticks.push((dt, t, calm) => { for (const c of curtains) { const a = c.geo.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = c.base[i + 1], k = (1.2 - y) / 2.4; a[i + 2] = Math.sin(t * 1.1 + c.ph + y * 1.6) * 0.1 * k * (1 - 0.6 * calm.ck) + Math.sin(t * 2.3 + c.ph) * 0.03 * k; a[i] = c.base[i] + Math.sin(t * 0.8 + y + c.ph) * 0.04 * k; } c.geo.attributes.position.needsUpdate = true; } });
   stringLights(v, d, [-4.6, 2.55, -2.5], [8.4, 2.55, -2.5], { n: 34, sag: 0.35, seed: 8, colors: [[1, 0.8, 0.5], [1, 0.6, 0.35]] });
   stringLights(v, d, [-4.6, 2.55, 4.3], [8.4, 2.55, 4.3], { n: 34, sag: 0.35, seed: 10 });
   // planters and a couple of lounge cushions
@@ -508,7 +508,7 @@ export function redressBackRoom(v) {
   const hazes = [];
   for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, opacity: 0.12, depthWrite: false, toneMapped: false })); const bx = -2.5 + i * 1.5; m.position.set(bx, 1.0 + rd() * 1.2, -2.3 + rd() * 0.2); m.userData = { bx, ph: rd() * TAU, sp: 0.04 + rd() * 0.05 }; d.add(fadeProp(v, m)); hazes.push(m); }
   v.ticks = v.ticks || [];
-  v.ticks.push((dt, t, calm) => { for (const m of hazes) { const u = m.userData; m.position.x = u.bx + Math.sin(t * u.sp + u.ph) * 0.9; m.position.y += Math.sin(t * 0.3 + u.ph) * 0.0006; m.material.opacity = (0.1 + 0.05 * Math.sin(t * 0.4 + u.ph)) * (calm.lights ? 0.5 : 1); } });
+  v.ticks.push((dt, t, calm) => { for (const m of hazes) { const u = m.userData; m.position.x = u.bx + Math.sin(t * u.sp + u.ph) * 0.9; m.position.y += Math.sin(t * 0.3 + u.ph) * 0.0006; m.material.opacity = (0.1 + 0.05 * Math.sin(t * 0.4 + u.ph)) * (1 - 0.5 * calm.ck); } });
   motes(v, d, { box: [-3, 6, -0.4, 2.4, -2.4, -0.3], n: 40, color: 0xc8f0d0, op: 0.16, size: 0.008 });
   return finish(v);
 }

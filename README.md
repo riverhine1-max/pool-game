@@ -235,7 +235,7 @@ Career is now a place in the room, not a panel. Choosing it swings the camera ro
 Every chapter now plays in its own room (`CAMPAIGN_ARENAS` in `src/world/arenas.js`; they never appear in the four-card difficulty picker, only chapters send you there, and `arenaById` finds both lists). The builders live in `src/world/venues2.js`; each venue has three parts and costs no extra real lights:
 - **3D dressing for the cinematic views** (entrance, results, intros), built while the loading screen shows like the other rooms.
 - **A painted overhead background** for the match, drawn on a canvas in code (no image files, so the bundle does not grow), with its own light list in `venuelife.js` so the lamps, neon, candles and string lights animate over it exactly like the existing rooms.
-- **An idle-life `tick(dt, calm)`** called from `world.update` while the room is on screen. Everything loops or eases (nothing pops): bulbs twinkle and candles flicker through instanced colours, rain streaks scroll down glass, and Calm Mode dims the lights and stills the big motion.
+- **An idle-life `tick(dt, calm)`** called from `world.update` while the room is on screen. Everything loops or eases (nothing pops): bulbs twinkle and candles flicker through instanced colours, rain streaks scroll down glass, and Calm Mode eases the lights down (and eases them back up) and stops new bowling rolls, with no snap.
 
 | Chapter | Room | What lives in it |
 |---|---|---|
