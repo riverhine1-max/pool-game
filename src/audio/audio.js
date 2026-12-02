@@ -141,13 +141,17 @@ export class AudioEngine {
   voiceLength(id) { return VOICE[id] ? VOICE[id].d : 0; }
   async _voiceBuffer(id) {
     this.voiceBufs = this.voiceBufs || {}; const v = VOICE[id]; if (!v || !this.ctx) return null;
-    if (!this.voiceBufs[id]) { const arr = await (await fetch(v.src)).arrayBuffer(); this.voiceBufs[id] = await this.ctx.decodeAudioData(arr); }
+    if (!this.voiceBufs[id]) {                                            // decoded from the embedded base64 directly: a fetch of a data: URL is blocked where the game is hosted
+      const bin = atob(v.src.slice(v.src.indexOf(',') + 1)), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      this.voiceBufs[id] = await new Promise((res, rej) => { const p = this.ctx.decodeAudioData(bytes.buffer, res, rej); if (p && p.catch) p.catch(rej); });
+    }
     return this.voiceBufs[id];
   }
   /** Speak a clip. Resolves when it has finished (or was stopped, or voices are off or missing); `stopVoice()` cuts it. */
   async playVoice(id) {
     this.stopVoice();
-    if (!this.voiceOn || !this.ctx || this.ctx.state !== 'running') return false;
+    if (!this.voiceOn || !this.ctx) return false;
+    if (this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch { /* still blocked */ } if (this.ctx.state !== 'running') return false; }
     let buf; try { buf = await this._voiceBuffer(id); } catch { return false; }
     if (!buf) return false;
     const c = this.ctx, src = c.createBufferSource(); src.buffer = buf; const g = c.createGain(); g.gain.value = 1.15; src.connect(g); g.connect(this.master);
