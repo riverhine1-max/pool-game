@@ -355,9 +355,9 @@ export class World {
     this.pickerProps.visible = has('picker');
     this.displayCue.group.visible = has('cues', 'menu', 'menuStart', 'players', 'career');
     // the ball that ended the match stays on the table in the main menu (and the other menu views) until the next match starts
-    const keep = this._resultsShown && has('menu', 'menuStart', 'players', 'career', 'cues');
-    this.resultBalls.eight.visible = (has('results') || keep) && this.resultKind !== 9;
-    this.resultBalls.nine.visible = (has('results') || keep) && this.resultKind === 9;
+    const keep = !!this._resultsShown && has('menu', 'menuStart', 'players', 'career', 'cues');
+    this.resultBalls.eight.visible = !!((has('results') || keep) && this.resultKind !== 9);
+    this.resultBalls.nine.visible = !!((has('results') || keep) && this.resultKind === 9);
     this.resultCue.group.visible = has('results');
     this.board.visible = has('select');
   }

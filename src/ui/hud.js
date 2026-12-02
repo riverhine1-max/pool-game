@@ -134,7 +134,7 @@ export class HUD {
     const tip = $('power-tip');
     if (ps.armed) {
       const need = ps.needsTarget(), got = ps.target != null;
-      tip.innerHTML = `<b>${POWERS[ps.armed].name.toUpperCase()}</b><span>${need && !got ? (ps.armed === 'ghost' ? 'Click the ball to pass through' : 'Click a pocket') : POWERS[ps.armed].short}</span>`;
+      tip.innerHTML = `<b>${POWERS[ps.armed].name.toUpperCase()}</b><span>${need && !got ? (ps.armed === 'ghost' ? 'Aim at the first ball: it will pass through' : 'Aim at a ball: the best pocket is picked for you') : POWERS[ps.armed].short}</span>`;
       tip.classList.remove('hidden');
     } else tip.classList.add('hidden');
   }

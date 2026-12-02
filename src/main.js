@@ -151,7 +151,9 @@ const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.t
 function matchPowers({ practice, two, difficulty }) {
   const mine = myPowers();
   // Two Players is a plain game of pool: neither player has any powers (Practice and Play keep theirs)
-  return practice ? [mine, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
+  // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
+  const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
+  return practice ? [all, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
 }
 
 // ------------------------------------------------------------------ main menu: dust under the lamp, gliding underline
@@ -784,7 +786,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === ' ' || e.key === 'Enter') && game.phase === 'place') { game.acceptPlacement(); e.preventDefault(); }
   else if (e.key === ' ' && !e.repeat) { game.chargeStart('key'); e.preventDefault(); }
   else if (e.key === 'c' || e.key === 'C') game.chalkUp();
-  else if (e.key === '1' || e.key === '2') { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
+  else if (['1', '2', '3', '4'].includes(e.key)) { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
   else if (e.key === 'r' || e.key === 'R') game.useRewind();
 });
 addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.chargeSource === 'key') game.chargeEnd(); });
