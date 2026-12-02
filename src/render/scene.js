@@ -336,7 +336,8 @@ export class Scene {
     const sx = dy, sy = -dx;                                  // "right" of the aim direction
     const off = (c.offsetX || 0) * R;
     const tipDist = R + (c.gap != null ? c.gap : 0.012) + (c.pull || 0);
-    const tx = cueBall.x - dx * tipDist + sx * off, ty = cueBall.y - dy * tipDist + sy * off;
+    const at = c.at || cueBall;                                // after the hit the stick stays where it struck
+    const tx = at.x - dx * tipDist + sx * off, ty = at.y - dy * tipDist + sy * off;
     const px = v.X(tx), py = v.Y(ty);
     const ang = Math.atan2(-dy, dx);                          // screen angle of the aim direction
     const s = v.s * 1.28;                                     // a touch oversized so it reads at table scale

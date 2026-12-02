@@ -593,6 +593,13 @@ export class Game {
   }
 
   _executeStrike() {
+    this._cueAt = { x: this.engine.cue.x, y: this.engine.cue.y };            // where the stick met the ball
+    { // how far the stick may follow through: further on a hard hit, but never into a ball standing just ahead of it
+      const c = this.engine.cue, ang = this._pending.angle, dx = Math.cos(ang), dy = Math.sin(ang), hard = Math.min(1, this._pending.speed / 6);
+      let F = 0.04 + 0.09 * hard;
+      for (const b of this.engine.balls) { if (b === c || b.pocketed) continue; const rx = b.x - c.x, ry = b.y - c.y, along = rx * dx + ry * dy, side = Math.abs(rx * dy - ry * dx); if (along > 0 && side < 2 * R) F = Math.min(F, Math.max(0.012, along - 0.008)); }
+      this._cueFollow = F;
+    }
     const s = this._pending;
     const eng = this.engine;
     eng.events.length = 0;
@@ -652,7 +659,11 @@ export class Game {
       this.cueGap = 0.012 * (1 - k);
       if (k >= 1) { this._strikeFrom = 0; this.cueGap = 0.012; this._executeStrike(); this.cueFade = this.time; }
     } else if (ph === 'rolling') {
-      this.cueAlpha = Math.max(0, 1 - (this.time - this.cueFade) / 0.35);
+      // follow-through: the stick pushes on a short way along its own line (further on a hard hit), holds, then backs off and fades.
+      // It is anchored where it struck, so it never trails the ball, however the ball curves away.
+      { const t = this.time - this.cueFade, F = this._cueFollow || 0.05, u = Math.min(1, t / 0.13), fwd = F * (1 - (1 - u) * (1 - u));
+        const r = Math.min(1, Math.max(0, (t - 0.3) / 0.35)), back = 0.09 * r * r * (3 - 2 * r);
+        this.cuePull = back - fwd; this.cueGap = 0; this.cueAlpha = t < 0.34 ? 1 : Math.max(0, 1 - (t - 0.34) / 0.3); }
       this._simulate(dt);
     } else if (ph === 'resolve') {
       this.resolveT -= dt;
@@ -1331,7 +1342,7 @@ export class Game {
       time: this.time,
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
-      cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
+      cue: showCue ? { visible: true, angle: this.aim, at: this.phase === 'rolling' ? this._cueAt : null, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
       canZoom: this.phase === 'aim' && humanAim && !this.view3d, guide, spinPath, aimPose, guide3d: this.view3d ? guide : null, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,

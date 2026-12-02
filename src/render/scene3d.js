@@ -144,7 +144,7 @@ export class Scene3D {
   _cue(f) {
     const w = this.world, c = f.cue, eng = f.engine;
     if (!c || !c.visible || !eng || !eng.cue || eng.cue.pocketed || (w.state.view !== 'gameplay' && w.state.view !== 'aim3d')) { w.cue.group.visible = false; return; }
-    const ball = eng.cue;
+    const ball = c.at || eng.cue;
     const dx = Math.cos(c.angle), dy = Math.sin(c.angle);
     const sx = dy, sy = -dx;
     const tipDist = R + (c.gap != null ? c.gap : 0.012) + (c.pull || 0);
