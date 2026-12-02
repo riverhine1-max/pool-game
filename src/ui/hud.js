@@ -75,7 +75,8 @@ export class HUD {
     const cx = (L + Rr) / 2, cy = (T + B) / 2, tw = Rr - L;
     const rs = document.documentElement.style;
     const put = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
-    this._tc = { x: cx, y: cy };                                // the turn card grows out of the middle of the table
+    this._tc = { x: cx, y: cy };
+    if (this.game) requestAnimationFrame(() => this.english(this.game));       // the pad has just been resized: put the dot back in proportion                                // the turn card grows out of the middle of the table
     put($('status'), L + tw * 0.27, B - wood);
     { const sb = $(document.body.classList.contains('challenge') ? 'chal-hud' : 'scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
     const pw = $('power-hud');
@@ -158,7 +159,9 @@ export class HUD {
 
   english(game) {
     const { x, y } = game.english;
-    $('english-dot').style.transform = `translate(calc(-50% + ${x * 31}px), calc(-50% + ${y * 31}px))`;
+    // the dot travels across the pad whatever size the pad is (it follows the screen size): to the pad's edge, never past it
+    const pad = $('english-pad'), dot = $('english-dot'), max = pad.clientWidth ? Math.max(0, pad.clientWidth / 2 - dot.offsetWidth / 2 - 2) : 31;
+    dot.style.transform = `translate(calc(-50% + ${x * max}px), calc(-50% + ${y * max}px))`;
     const h = x < -0.15 ? 'LEFT' : x > 0.15 ? 'RIGHT' : '', v = y < -0.15 ? 'TOP' : y > 0.15 ? 'DRAW' : '';
     $('english-readout').textContent = !h && !v ? 'CENTER' : `${v} ${h}`.trim();
   }

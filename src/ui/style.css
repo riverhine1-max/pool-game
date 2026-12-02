@@ -864,3 +864,7 @@ body.challenge #chal-hud { display: flex; } body.challenge #scoreboard { display
 .rp-btn:hover, .rp-speed:hover { filter: brightness(1.25); }
 #replay-ui.ended .rp-btn { box-shadow: 0 0 14px rgba(240,190,80,.4); }
 @media (max-width: 1150px) { .rp-keys { display: none; } }
+
+/* the spin pad scales with the screen: its dot and crosshair scale with it */
+body.rail-ui .english-dot { width: clamp(7px, calc(var(--pad, 52px) * .17), 16px); height: clamp(7px, calc(var(--pad, 52px) * .17), 16px); border-width: clamp(1px, calc(var(--pad, 52px) * .03), 2px); }
+body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .english-pad::after { left: 12%; right: 12%; }
