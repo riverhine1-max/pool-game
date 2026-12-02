@@ -558,6 +558,7 @@ export class World {
     this._tickPulse();
     if (this.campaign && this.room === this.venues.walnut && this.room.dress.visible) this.campaign.update(dt);
     this._tickLamps(dt);
+    if (this.room && this.room.tick && this.room.dress.visible) this.room.tick(Math.min(dt, 0.1), this.calm);        // a venue's own idle life (candles, bulbs, rain, the rolling ball)
     if (this.room && this.room.life) this.room.life.update(dt, this.room.art.visible ? this.room.art.material.opacity * (this.calm.lights ? 0.3 : 1) : 0);
     if (!this.state.anim && this.state.view === 'aim3d' && this._aimPose) {            // the camera follows the aim line as it is turned
       const goal = this._viewState('aim3d'), cur = this.state.cur, k = 1 - Math.exp(-Math.min(dt, 0.05) * 14);

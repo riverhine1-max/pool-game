@@ -306,6 +306,9 @@ body.reduced * { animation: none !important; } body.reduced .screen, body.reduce
 #venue-caption em { flex-basis: auto; font-style: normal; font-size: clamp(9px, 1.8vh, 16px); letter-spacing: .2em; color: var(--brass-hi); border: 1px solid rgba(217,177,92,.7); border-radius: 99px; padding: .1vh 1.4vw; background: rgba(4,20,20,.85); text-shadow: none; text-transform: uppercase; }
 #scoreboard::before { content: ""; position: absolute; left: -1.5vw; right: -1.5vw; top: -1.2vh; bottom: -.2vh; z-index: -1; background: linear-gradient(180deg, rgba(8,34,36,.92), rgba(3,16,17,.92)); border: 1.5px solid rgba(217,177,92,.75); border-radius: 4vh; box-shadow: inset 0 0 0 2px rgba(0,0,0,.5), 0 6px 22px rgba(0,0,0,.55); }
 body[data-arena="break"] #scoreboard::before { background: linear-gradient(180deg, #151515, #060606); border-color: rgba(200,200,205,.65); border-radius: 6px; }
+body[data-arena="backroom"] #scoreboard::before { background: linear-gradient(180deg, #0c1f14, #040a06); border-color: rgba(120,220,150,.6); border-radius: 6px; }
+body[data-arena="bowling"] #scoreboard::before { background: linear-gradient(180deg, #120c2c, #06041a); border-color: rgba(240,80,170,.8); border-radius: 14px; }
+body[data-arena="rooftop"] #scoreboard::before { background: linear-gradient(180deg, #0c1224, #04060e); border-color: rgba(150,190,240,.65); border-radius: 4px; }
 body[data-arena="prohall"] #scoreboard::before, body[data-arena="arena"] #scoreboard::before { background: linear-gradient(180deg, #151519, #050507); border-color: rgba(217,177,92,.8); border-radius: 0; clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%); }
 #scoreboard { z-index: 3; }
 .mid { background: rgba(2,10,10,.55); }

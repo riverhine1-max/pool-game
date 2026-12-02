@@ -11,7 +11,7 @@ import { HUD } from './ui/hud.js';
 import { AudioEngine } from './audio/audio.js';
 import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
-import { ARENAS, arenaById, randomOpponent } from './world/arenas.js';
+import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
 import { drawChallengeMini } from './ui/dailyart.js';
@@ -158,7 +158,7 @@ const venueUI = (arena) => {
   $('venue-caption').classList.toggle('long', arena.caption.length > 16);
 };
 // each arena has its own music: Rookie, Hustler, Elite, World Champ
-const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ' };
+const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ', cornerbar: 'rookie', backroom: 'hustler', bowling: 'hustler', rooftop: 'elite' };
 const flowState = { twoPlayer: false, mode: '8ball', arena: 'walnut', powersOn: settings.get('powersOn') === true };       // Power Rules: Powers Off unless the player chose otherwise
 // what each opponent brings: the stronger the arena, the more situational tools they carry
 // Elite brings one power (a different one each match), World Champ two; Rookie and Hustler none
@@ -1320,7 +1320,7 @@ try { const t = renderPowerThumbs(); $('pthumb-off').src = t.off; $('pthumb-on')
 await tick();
 relayout();
 if (world) {
-  for (const a of ARENAS) { world.ensureVenue(a.id); await tick(); }          // all four rooms, built up front
+  for (const a of [...ARENAS, ...CAMPAIGN_ARENAS]) { world.ensureVenue(a.id); await tick(); }          // every room, built up front
   try {
     for (const m of ['8ball', '9ball']) {
       arenaArt[m] = { card: world.snapshotArenas({ mode: m, view: 'card', w: 420, h: 600 }) }; await tick();

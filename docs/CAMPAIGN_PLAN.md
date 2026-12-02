@@ -29,7 +29,7 @@ Seven framed chapter windows in one row (the seventh, the champion, larger, besi
 ## Build order
 1. **The wall and the camera.** Build the south wall in 3D; the Campaign menu entry; the camera glide from the menu round to the wall; the staged light-up; chapter select by sliding the camera along the wall; velvet pull-away and seal stamp animations; the push-in match cut into a venue.
 2. **The flow.** Chapter state, saving, difficulty and race-to per chapter, rewards, pre-match story card (portrait and lines), post-match return to the wall.
-3. **Venues.** Corner Bar, Bowling Lounge and Rooftop are new scenes; the Back Room is the existing Break Room redressed; Pro Hall and Arena exist; the Walnut Room is the home room. One venue at a time, each with its own idle life.
+3. **Venues (built: `src/world/venues2.js`).** Corner Bar, Bowling Lounge and Rooftop are new scenes; the Back Room is the existing Break Room redressed; Pro Hall and Arena exist; the Walnut Room is the home room. One venue at a time, each with its own idle life.
 4. **Polish pass** against the rule above, every transition checked frame by frame.
 
 ## Reference images (docs/reference/gpt)

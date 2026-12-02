@@ -8,27 +8,28 @@ import { woodTexture, bokehSprite, clothTextures } from './textures.js';
 import { canvasTex, buildLamp, buildPlant, buildCueRack, glowPlane } from './room.js';
 import { BG, BG_META } from './venuebg.js';
 import { VenueLife } from './venuelife.js';
+import { buildVenue2, redressBackRoom } from './venues2.js';
 
-const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
-const glowMat = (r, g, b, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * k, g * k, b * k), toneMapped: false });
-const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+export const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+export const glowMat = (r, g, b, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * k, g * k, b * k), toneMapped: false });
+export const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 
 /** Mark a mesh/group as hanging over the table: it fades out on the way up to the overhead view. */
-function fadeProp(v, obj) {
+export function fadeProp(v, obj) {
   obj.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.userData.baseOpacity = o.material.opacity; } });
   (v.fades || (v.fades = [])).push(obj); return obj;
 }
 
-function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-function brickTexture() {
+export function brickTexture() {
   return canvasTex(512, 512, (c, w, h) => {
     const r = rng(3); c.fillStyle = '#2a1812'; c.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 32) for (let x = -(((y / 32) & 1) * 40); x < w; x += 80) { const t = 0.65 + r() * 0.55; c.fillStyle = `rgb(${128 * t | 0},${58 * t | 0},${38 * t | 0})`; c.fillRect(x + 2, y + 2, 76, 28); c.fillStyle = `rgba(0,0,0,${r() * 0.25})`; c.fillRect(x + 2, y + 2, 76, 28); }
   }, { repeat: [5, 2.2] });
 }
 
-function marbleTexture(base, vein, seed) {
+export function marbleTexture(base, vein, seed) {
   return canvasTex(1024, 1024, (c, w, h) => {
     const r = rng(seed); c.fillStyle = base; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 120; i++) { c.strokeStyle = vein.replace('A', (0.03 + r() * 0.08).toFixed(2)); c.lineWidth = 1 + r() * 2.5; c.beginPath(); let x = r() * w, y = r() * h; c.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (r() - 0.35) * 150; y += (r() - 0.5) * 120; c.lineTo(x, y); } c.stroke(); }
@@ -36,20 +37,20 @@ function marbleTexture(base, vein, seed) {
   }, { repeat: [5, 5] });
 }
 
-function chair(color = 0x15110e) {
+export function chair(color = 0x15110e) {
   const g = new THREE.Group(); const m = std(color, 0.5, 0.4);
   g.add(box(0.42, 0.04, 0.42, m, 0, 0.46, 0));
   g.add(box(0.42, 0.42, 0.03, m, 0, 0.68, -0.2));
   for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) g.add(box(0.025, 0.46, 0.025, m, x, 0.23, z));
   return g;
 }
-function stool(color = 0x15110e) {
+export function stool(color = 0x15110e) {
   const g = new THREE.Group(); const m = std(color, 0.5, 0.5);
   const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 24), std(0x5a3418, 0.5)); seat.position.y = 0.68; g.add(seat);
   for (let i = 0; i < 3; i++) { const a = i * 2.09; const l = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.68, 8), m); l.position.set(Math.cos(a) * 0.11, 0.34, Math.sin(a) * 0.11); g.add(l); }
   return g;
 }
-function barTable(r = 0.4, h = 0.9) {
+export function barTable(r = 0.4, h = 0.9) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.045, 36), new THREE.MeshPhysicalMaterial({ map: woodTexture({ seed: 31, w: 512, h: 512, base: '#6b3f1f', light: '#b8793e' }), roughness: 0.35, clearcoat: 0.6 })); top.position.y = h; g.add(top);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, h, 12), std(0x15110e, 0.5, 0.6)); post.position.y = h / 2; g.add(post);
@@ -106,7 +107,7 @@ function stands({ x0, x1, z0, rows = 6, rise = 0.28, run = 0.5, seat = '#1c2f8a'
 
 // ------------------------------------------------------------------------------------------------
 
-function base(id, { floorMat, wallColor }) {
+export function base(id, { floorMat, wallColor, bg = id, tint = null, meta = null, paint = null }) {
   const g = new THREE.Group(); g.name = 'venue-' + id;
   const dress = new THREE.Group(); dress.name = 'dressing'; g.add(dress);
   // floor and floor art: `floorBase` shows in the cinematic views, `art` in the overhead view
@@ -115,21 +116,23 @@ function base(id, { floorMat, wallColor }) {
   const floorBase = new THREE.Group(); floorBase.add(floor); g.add(floorBase);
   // the overhead background is the arena's own picture (see venuebg.js), sized to the screen and lined up with the table in world.js
   const art = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x08080a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-  new THREE.TextureLoader().load(BG[id], (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; art.material.map = t; art.material.color.set(0xffffff); art.material.needsUpdate = true; });
+  const tintColor = new THREE.Color(tint == null ? 0xffffff : tint);
+  const useTex = (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; art.material.map = t; art.material.color.copy(tintColor); art.material.needsUpdate = true; };
+  if (paint) useTex(new THREE.CanvasTexture(paint())); else new THREE.TextureLoader().load(BG[bg], useTex);
   art.rotation.x = -Math.PI / 2; art.position.set(0, FLOOR_Y + 0.012, 0); art.visible = false; art.renderOrder = -1; g.add(art);
   const life = new VenueLife(art, id);
   const wallMat = std(wallColor, 0.8);
-  return { group: g, dress, floorBase, art, life, bgMeta: BG_META[id], wallMat, lamps: [], hanging: [] };
+  return { group: g, dress, floorBase, art, life, bgMeta: meta || BG_META[bg], wallMat, lamps: [], hanging: [] };
 }
 
-function buildBreakRoom() {
-  const v = base('break', { floorMat: new THREE.MeshStandardMaterial({ map: woodTexture({ w: 1024, h: 1024, base: '#3a2112', dark: '#150a04', light: '#7a4a28', seed: 61, repeat: [5, 5], figure: 1.2 }), roughness: 0.5, color: 0x8a7a6c }), wallColor: 0x0d0b0a });
+export function buildBreakRoom(back = false) {
+  const v = base(back ? 'backroom' : 'break', { bg: 'break', tint: back ? 0x8dbf9c : null, floorMat: new THREE.MeshStandardMaterial({ map: woodTexture({ w: 1024, h: 1024, base: '#3a2112', dark: '#150a04', light: '#7a4a28', seed: 61, repeat: [5, 5], figure: 1.2 }), roughness: 0.5, color: 0x8a7a6c }), wallColor: 0x0d0b0a });
   const d = v.dress;
-  const brick = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.6), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: 0xe6c6b0 }));
+  const brick = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.6), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: back ? 0xa8c8b0 : 0xe6c6b0 }));
   brick.position.set(1, 1.85, -2.7); d.add(brick);
   const wain = new THREE.Mesh(new THREE.PlaneGeometry(16, 1.4), std(0x100c0a, 0.55)); wain.position.set(1, -0.1, -2.69); d.add(wain);
   d.add(box(16, 0.06, 0.05, std(0x2a2018, 0.4, 0.6), 1, 0.61, -2.67));
-  const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: 0x8a7468 })); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); d.add(west);
+  const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.9, color: back ? 0x6a8470 : 0x8a7468 })); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); d.add(west);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), v.wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); d.add(south);
   const east = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), v.wallMat); east.rotation.y = -Math.PI / 2; east.position.set(8.7, 1.2, 0); d.add(east);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), std(0x070606, 0.9)); ceil.rotation.x = Math.PI / 2; ceil.position.set(1, 3.2, 0); ceil.userData.ceiling = true; d.add(ceil);
@@ -148,11 +151,11 @@ function buildBreakRoom() {
   d.add(box(0.9, 0.04, 0.22, std(0x2a1a0e, 0.5), 3.9, 1.2, -2.58)); const rack = buildCueRack(5); rack.position.set(5.0, FLOOR_Y + 0.55, -2.64); d.add(rack);
   const plant = buildPlant(0.9); plant.position.set(3.0, FLOOR_Y, -2.4); d.add(plant);
   // caged pendant lamps: black dome, glowing cage, no light of their own
-  const shade = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide });
+  const shade = new THREE.MeshStandardMaterial({ color: back ? 0x0b3a22 : 0x0b0b0b, roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide });
   for (const [x, y, z, r] of [[-0.55, 1.22, -0.78, 0.23], [1.35, 1.34, -1.5, 0.15], [2.3, 1.4, -1.8, 0.13]]) {
     const gr = new THREE.Group();
     const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 12, 0, Math.PI * 2, 0, Math.PI / 2), shade); dome.position.y = 0.0; gr.add(dome);
-    const inner = new THREE.Mesh(new THREE.CircleGeometry(r * 0.96, 36), glowMat(1, 0.78, 0.45, 1.1)); inner.rotation.x = Math.PI / 2; inner.position.y = 0.002; gr.add(inner);
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(r * 0.96, 36), (back ? glowMat(0.42, 1, 0.5, 1.1) : glowMat(1, 0.78, 0.45, 1.1))); inner.rotation.x = Math.PI / 2; inner.position.y = 0.002; gr.add(inner);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(r * 0.28, 16, 12), glowMat(1, 0.9, 0.6, 2)); bulb.position.y = 0.02; gr.add(bulb);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 3.2 - y, 6), std(0x0a0a0a)); cord.position.y = r + (3.2 - y) / 2; gr.add(cord);
     gr.position.set(x, y, z); d.add(gr); v.hanging.push(gr);
@@ -232,6 +235,8 @@ function buildChampionship() {
 
 export function buildVenue(id) {
   if (id === 'break') return buildBreakRoom();
+  if (id === 'backroom') return redressBackRoom(buildBreakRoom(true));
+  if (id === 'cornerbar' || id === 'bowling' || id === 'rooftop') return buildVenue2(id);
   if (id === 'prohall') return buildProHall();
   if (id === 'arena') return buildChampionship();
   return null;

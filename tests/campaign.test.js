@@ -30,3 +30,14 @@ test('progress: a corrupt or out-of-order save is repaired', () => {
   const c = new CampaignProgress(st); assert.deepEqual(c.beaten.slice(0, 4), [true, false, false, false]);
   const bad = memory(); bad.setItem('explodingpool.campaign.v1', '{not json'); assert.equal(new CampaignProgress(bad).current, 0);
 });
+
+import { ARENAS, CAMPAIGN_ARENAS, arenaById } from '../src/world/arenas.js';
+
+test('every chapter plays in its own room; the campaign rooms are separate from the four difficulty rooms', () => {
+  assert.equal(ARENAS.length, 4);
+  assert.deepEqual(CAMPAIGN_ARENAS.map((a) => a.id).sort(), ['backroom', 'bowling', 'cornerbar', 'rooftop']);
+  assert.deepEqual(CHAPTERS.map((c) => c.arena), ['walnut', 'cornerbar', 'backroom', 'bowling', 'prohall', 'rooftop', 'arena']);
+  assert.equal(new Set(CHAPTERS.map((c) => c.arena)).size, 7);                       // seven chapters, seven different rooms
+  for (const c of CHAPTERS) { const a = arenaById(c.arena); assert.equal(a.id, c.arena, c.arena); assert.equal(a.difficulty, c.difficulty, c.arena + ' keeps the chapter difficulty'); }
+  for (const a of CAMPAIGN_ARENAS) { assert.equal(a.cloth.length, 3); assert.ok(a.caption && a.tier && a.keyColor != null); assert.ok(!ARENAS.some((x) => x.id === a.id)); }
+});
