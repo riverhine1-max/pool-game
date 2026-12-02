@@ -976,3 +976,28 @@ body:has(#hud.show) #vignette { opacity: 1; }
 .lk-card .st { letter-spacing: .12em; }
 
 #power-hud.two { display: grid; grid-template-columns: repeat(2, auto); column-gap: calc(8px * var(--pws, 1)); justify-items: center; }
+
+/* ---- the Career board on the west wall (same board and frame as Settings and the Daily Challenge) */
+#career-screen.on .sboard { opacity: 1; }
+.cboard .c-body { left: 6.5%; right: 6.5%; top: 21.5%; height: 55.5%; display: grid; grid-template-columns: 1fr 1fr; gap: 3.6cqw; }
+.cboard .c-col { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; gap: 1.2cqh; }
+.cboard .car-top { margin: 0; gap: 2.2cqw; align-items: center; }
+.cboard .hex { width: 9.4cqw; height: 10.8cqw; }
+.cboard .hex small { font-size: 1.45cqw; } .cboard .hex b { font-size: 5cqw; }
+.cboard .car-xptext { font-size: 2.3cqw; margin-bottom: .8cqh; color: #eadfc6; text-shadow: 0 .1cqw .2cqw #000; }
+.cboard .xp-bar { height: 2cqh; }
+.cboard .car-title { font-size: 1.7cqw; margin-top: .8cqh; }
+.cboard .car-stats { margin: 0; padding: 1.8cqh 0; }
+.cboard .car-stats.small { padding: 1.2cqh 0 0; }
+.cboard .car-stats small { font-size: 1.45cqw; letter-spacing: .16em; color: #d6c9a6; text-shadow: 0 .1cqw .2cqw #000; white-space: nowrap; }
+.cboard .car-stats b { font-size: 4.8cqw; color: #f1e7cb; text-shadow: 0 .15cqw .25cqw #000; }
+.cboard .car-stats.small b { font-size: 3.4cqw; }
+.cboard .car-stats.small small { letter-spacing: .08em; font-size: 1.3cqw; }
+.cboard .car-sub { margin: 0; font-size: 1.8cqw; letter-spacing: .3em; color: #e6dbc0; text-shadow: 0 .1cqw .2cqw #000; }
+.cboard .car-sub span { font-size: 1.6cqw; letter-spacing: .1em; }
+.cboard .car-cues { gap: .7cqw; } .cboard .car-cues .ct { height: 9.5cqh; }
+.cboard .car-powers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.3cqh .9cqw; }
+.cboard .car-powers .cp { padding: 1cqh .8cqw; font-size: 1.45cqw; letter-spacing: .06em; gap: .7cqw; color: #eadfc6; text-shadow: 0 .1cqw .2cqw #000; }
+.cboard .car-powers .cp svg, .cboard .car-powers .cp img { width: 2.7cqw; height: 2.7cqw; flex: none; }
+.cboard .car-next { margin: 0; padding: 1.7cqh 1.2cqw; font-size: 1.6cqw; letter-spacing: .14em; color: #eadfc6; text-shadow: 0 .1cqw .2cqw #000; }
+#career-back.c-back { left: 41%; width: 18%; bottom: 5.4%; font-size: 2cqw; padding: 1.2cqh 0; }

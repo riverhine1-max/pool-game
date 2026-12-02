@@ -109,8 +109,9 @@ let settingsMode = 'board';                   // 'board': on the 3D walnut board
 function placeBoard(el, board = world && world.board, flip = 1) {
   if (!world) { Object.assign(el.style, { left: '15%', top: '22%', width: '70%', height: '58%' }); return; }
   const { W, H } = board.userData.size, c = board.position, dz = 0.1 * flip;        // flip = -1 for a board on the south wall (facing the other way)
-  const a = world.project(new c.constructor(c.x - flip * W / 2, c.y + H / 2, c.z + dz));
-  const b = world.project(new c.constructor(c.x + flip * W / 2, c.y - H / 2, c.z + dz));
+  const east = board.userData.facing === 'east';                                      // the Career board hangs on the west wall facing east: the viewer's left is +z
+  const a = world.project(east ? new c.constructor(c.x + dz, c.y + H / 2, c.z + W / 2) : new c.constructor(c.x - flip * W / 2, c.y + H / 2, c.z + dz));
+  const b = world.project(east ? new c.constructor(c.x + dz, c.y - H / 2, c.z - W / 2) : new c.constructor(c.x + flip * W / 2, c.y - H / 2, c.z + dz));
   Object.assign(el.style, { left: a.x + 'px', top: a.y + 'px', width: (b.x - a.x) + 'px', height: (b.y - a.y) + 'px' });
 }
 /** The same board drawn as a panel in the middle of the screen (Settings opened from a paused match: no camera move). */
@@ -121,10 +122,11 @@ function floatBoard(el) {
 function positionBoardUI() {
   placeBoard($('board-ui'));
   if (world) placeBoard($('daily-board'), world.dailyBoard, 1);
+  if (world) placeBoard($('career-board'), world.careerBoard, 1);
   if (settingsMode === 'floating') floatBoard($('settings-board')); else placeBoard($('settings-board'));
   requestAnimationFrame(() => placePills());       // the pills follow the board's size
 }
-function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || currentView === 'daily' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
+function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || currentView === 'daily' || currentView === 'career' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayout, 80); });
 
 // ------------------------------------------------------------------ small helpers
@@ -189,6 +191,7 @@ addEventListener('pagehide', saveNow);                    // closing the tab or 
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
 // ------------------------------------------------------------------ Daily Challenge
+const CAREER_VIA = [-1.6, 0.9, 2.0];                      // the camera swings out round the south side to turn from the table to the wall behind it
 const DAILY_VIA = [1.5, 0.95, 1.9];                       // the camera swings round the south side of the main table on its way to the back table
 const daily = new DailyStore();
 let chal = null;                                        // the challenge being played: { def, best }
@@ -733,14 +736,18 @@ const flow = {
     audio.unlock(); audio.play('tick');
     on('menu-screen', false);
     renderCareer();
-    await cam.go('career', 1.0);
-    on('career-screen', true);
+    const dur = 2.0, move = cam.go('career', dur, { via: CAREER_VIA });             // the camera turns round, away from the table, to the wall behind it
+    await sleep(reducedNow() ? 0 : dur * 700);
+    positionBoardUI(); on('career-screen', true);
+    await move;
     this.busy = false;
   },
   async closeCareer() {
     if (this.busy) return; this.busy = true;
-    audio.play('tick'); on('career-screen', false);
-    await cam.go('menu', 1.0); on('menu-screen', true);
+    audio.play('back'); on('career-screen', false);
+    const dur = 1.8, move = cam.go('menu', dur, { via: CAREER_VIA });
+    await sleep(reducedNow() ? 0 : dur * 600); on('menu-screen', true); moveUnderline(firstItem());
+    await move; currentView = 'menu';
     this.busy = false;
   },
 

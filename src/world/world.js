@@ -203,6 +203,8 @@ export class World {
     this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
     this.dailyBoard = buildSignBoard(); this.dailyBoard.visible = false; this.dailyBoard.position.set(4.2, 0.93, -2.65); this.scene.add(this.dailyBoard);
     this.dailyBoard.traverse((o) => { if (o.material && o.material.clearcoat !== undefined) { o.material.clearcoat = 0.04; o.material.roughness = 0.7; } });       // no hot reflections of the sconces on this board
+    this.careerBoard = buildSignBoard(); this.careerBoard.visible = false; this.careerBoard.rotation.y = Math.PI / 2; this.careerBoard.position.set(-5.165, 0.93, 0); this.careerBoard.userData.facing = 'east'; this.scene.add(this.careerBoard);
+    this.careerBoard.traverse((o) => { if (o.material && o.material.clearcoat !== undefined) { o.material.clearcoat = 0.04; o.material.roughness = 0.7; } });
     this._placeProps();
   }
 
@@ -412,6 +414,7 @@ export class World {
     this.resultCue.group.visible = has('results');
     this.board.visible = has('select');
     this.dailyBoard.visible = has('daily');
+    this.careerBoard.visible = has('career');
   }
 
   /** Snap straight to a view. */

@@ -44,11 +44,12 @@ export const VIEWS = {
     focus: 0.6, aperture: 0.0026, maxblur: 0.013,
     light: MENU_LIGHT,
   },
-  // the career screen: the long way down the rail toward the night windows
+  // the Career wall: the west wall, directly behind the main-menu camera. The camera turns round to it (see `via` in main.js), the board
+  // about 62% of the frame wide.
   career: {
-    pos: [-0.5, 0.30, 0.92], target: [3.0, 0.6, -0.5], fov: 46,
-    focus: 2.4, aperture: 0.0016, maxblur: 0.008,
-    light: MENU_LIGHT,
+    pos: [-1.85, 0.66, 0.0], target: [-5.1, 0.93, 0.0], fov: 37,
+    focus: 3.3, aperture: 0.0004, maxblur: 0.004,
+    light: { key: 2.8, fill: 0.55, kp: [-3.2, 1.4, 0.5], kt: [-5.1, 0.9, 0.0] },
   },
   // behind the Choose Difficulty cards: a dark walnut wall, a brass sconce, the edge of a round table
   picker: {

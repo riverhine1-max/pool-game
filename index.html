@@ -121,18 +121,26 @@
 
 <!-- ============================== career ============================== -->
 <section id="career-screen" class="screen">
-  <div class="career-panel">
-    <h2 class="pt-title"><i></i>CAREER<i></i></h2>
-    <div class="car-top"><div class="hex"><small>LVL</small><b id="car-level">1</b></div>
-      <div class="car-xp"><div id="car-xptext" class="car-xptext">0 / 0 XP</div><div class="xp-bar"><i id="car-xpfill"></i></div><div id="car-title" class="car-title"></div></div></div>
-    <div class="car-stats"><div><small>WINS</small><b id="car-wins">0</b></div><div><small>LOSSES</small><b id="car-losses">0</b></div><div><small>TRICK SHOTS</small><b id="car-trick">0</b></div></div>
-    <div class="car-stats small"><div><small>MATCHES</small><b id="car-matches">0</b></div><div><small>WIN RATE</small><b id="car-rate">0%</b></div><div><small>BALLS POCKETED</small><b id="car-balls">0</b></div><div><small>BEST STREAK</small><b id="car-streak">0</b></div></div>
-    <div class="car-sub">UNLOCKED CUES <span id="car-cuecount"></span></div>
-    <div class="car-cues" id="car-cues"></div>
-    <div class="car-sub">POWERS <span id="car-powercount"></span></div>
-    <div class="car-powers" id="car-powers"></div>
-    <div class="car-next" id="car-next"></div>
-    <button id="career-back" class="outline-btn" type="button">BACK</button>
+  <div id="career-board" class="sboard cboard" role="dialog" aria-label="Career">
+    <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
+    <div class="board-title"><i></i><h1>CAREER</h1><i></i></div>
+    <div class="c-body">
+      <div class="c-col">
+        <div class="car-top"><div class="hex"><small>LVL</small><b id="car-level">1</b></div>
+          <div class="car-xp"><div id="car-xptext" class="car-xptext">0 / 0 XP</div><div class="xp-bar"><i id="car-xpfill"></i></div><div id="car-title" class="car-title"></div></div></div>
+        <div class="car-stats"><div><small>WINS</small><b id="car-wins">0</b></div><div><small>LOSSES</small><b id="car-losses">0</b></div><div><small>TRICK SHOTS</small><b id="car-trick">0</b></div></div>
+        <div class="car-stats small"><div><small>MATCHES</small><b id="car-matches">0</b></div><div><small>WIN RATE</small><b id="car-rate">0%</b></div><div><small>POCKETED</small><b id="car-balls">0</b></div><div><small>BEST STREAK</small><b id="car-streak">0</b></div></div>
+      </div>
+      <div class="c-col">
+        <div class="car-sub">UNLOCKED CUES <span id="car-cuecount"></span></div>
+        <div class="car-cues" id="car-cues"></div>
+        <div class="car-sub">POWERS <span id="car-powercount"></span></div>
+        <div class="car-powers" id="car-powers"></div>
+        <div class="car-next" id="car-next"></div>
+      </div>
+    </div>
+    <button id="career-back" class="outline-btn c-back" type="button">BACK</button>
   </div>
 </section>
 

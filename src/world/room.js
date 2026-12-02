@@ -278,6 +278,9 @@ export function buildRoom() {
     const rackS = buildCueRack(4); rackS.scale.setScalar(0.62); rackS.position.set(X0 + 1.5, 0.3, zW + room * 0.03); dress.add(rackS);
   }
 
+  // --- the Career wall: the west wall, directly behind the main-menu camera
+  { const cw = buildCareerWall(); cw.rotation.y = Math.PI / 2; cw.position.set(-5.185, 0, 0); dress.add(cw); }
+
   // warm washes on the panelling around the lamps
   for (const [x, w] of [[-1.2, 2.4], [1.2, 2.4], [-0.75, 1.4]]) { const gp = glowPlane(w, 1.7, [255, 160, 70], 0.55); gp.position.set(x, 1.0, -2.66); dress.add(gp); }
   { const gp = glowPlane(4.2, 2.4, [255, 150, 60], 0.28); gp.position.set(0.2, 0.8, -2.66); dress.add(gp); }
@@ -287,6 +290,112 @@ export function buildRoom() {
   for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sprite); s.position.set(6 + Math.random() * 2, -0.3 + Math.random() * 2.2, -4 + Math.random() * 6); s.scale.setScalar(0.05 + Math.random() * 0.1); dress.add(s); }
 
   return { group: g, dress, floorBase, art, life, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
+}
+
+/**
+ * The Career wall, a small Hall of Fame on the west wall (directly behind the main-menu camera) with the Career board hung in the middle.
+ * Built facing +z in its own space (the caller turns it to face east). It is its own room, not a copy of the Daily wall: a midnight-blue
+ * wall with a gold lattice, two lit glass trophy cabinets (cups, a golden 8-ball, medals on ribbons) either side of the board, brass picture
+ * lights washing the board, and a dark marble base with a brass kick rail.
+ */
+export function buildCareerWall() {
+  const g = new THREE.Group(); g.name = 'careerwall';
+  const brass = BRASS(), span = 4.8;
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe6b84c, metalness: 1, roughness: 0.24 }), silver = new THREE.MeshStandardMaterial({ color: 0xd5dce2, metalness: 1, roughness: 0.22 }), bronze = new THREE.MeshStandardMaterial({ color: 0xb86c34, metalness: 1, roughness: 0.3 });
+  // the wall: midnight blue with a fine gold diamond lattice, a warm pool of light behind the board and darker edges
+  const tex = canvasTex(2048, 1708, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#060b16'); gr.addColorStop(0.5, '#0f1c33'); gr.addColorStop(1, '#0a1426'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(217,177,92,0.13)'; c.lineWidth = 1.5; const st = 64;
+    for (let k = -h; k < w + h; k += st) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k, h); c.lineTo(k + h, 0); c.stroke(); }
+    c.fillStyle = 'rgba(217,177,92,0.10)'; for (let x = 0; x < w; x += st) for (let y = 0; y < h; y += st) { c.beginPath(); c.arc(x + st / 2, y + st / 2, 2.2, 0, 7); c.fill(); }
+    const pool = (u, v, rx, ry, a, col) => { c.save(); c.translate(u * w, v * h); c.scale(1, ry / rx); const r = c.createRadialGradient(0, 0, 0, 0, 0, rx); r.addColorStop(0, `rgba(${col},${a})`); r.addColorStop(1, `rgba(${col},0)`); c.fillStyle = r; c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fill(); c.restore(); };
+    pool(0.5, 0.57, 760, 460, 0.3, '255,196,120');
+    for (const u of [0.5 - 1.62 / span, 0.5 + 1.62 / span]) pool(u, 0.48, 260, 560, 0.22, '255,215,150');
+    const vg = c.createLinearGradient(0, 0, 0, h); vg.addColorStop(0, 'rgba(0,0,0,0.6)'); vg.addColorStop(0.3, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); c.fillStyle = vg; c.fillRect(0, 0, w, h);
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(span, 4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); wall.position.set(0, 1.2, 0); g.add(wall);
+  // a dark marble base with a brass kick rail and a brass cap line
+  const base = new THREE.Mesh(new THREE.BoxGeometry(span, 1.22, 0.05), new THREE.MeshStandardMaterial({ color: 0x241a16, roughness: 0.5, metalness: 0.1, emissive: 0x120c08 })); base.position.set(0, -0.19, 0.025); g.add(base);
+  for (const y of [-0.77, 0.43]) { const r = new THREE.Mesh(new THREE.BoxGeometry(span, 0.018, 0.02), brass); r.position.set(0, y, 0.055); g.add(r); }
+  const post = (x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4, 20), new THREE.MeshStandardMaterial({ color: 0x0b1020, roughness: 0.45, metalness: 0.3 })); p.position.set(x, 1.2, 0.1); g.add(p); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.04, 20), brass); cap.position.set(x, 0.46, 0.1); g.add(cap); };
+  post(-2.4); post(2.4);
+  // --- trophies
+  const cupGeo = (() => { const pts = [[0, 0], [0.048, 0], [0.052, 0.012], [0.03, 0.022], [0.011, 0.045], [0.011, 0.088], [0.03, 0.108], [0.05, 0.124], [0.066, 0.17], [0.062, 0.225], [0.054, 0.236]].map(([x, y]) => new THREE.Vector2(x, y)); return new THREE.LatheGeometry(pts, 28); })();
+  const handleGeo = new THREE.TorusGeometry(0.036, 0.0065, 8, 18, Math.PI);
+  const cup = (m, s) => { const c = new THREE.Group(); const body = new THREE.Mesh(cupGeo, m); c.add(body); for (const sx of [-1, 1]) { const h = new THREE.Mesh(handleGeo, m); h.position.set(sx * 0.06, 0.17, 0); h.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2; c.add(h); } c.scale.setScalar(s); return c; };
+  const ballTrophy = (s) => { const c = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.03, 20), new THREE.MeshStandardMaterial({ color: 0x1b1612, roughness: 0.4 })); st.position.y = 0.015; c.add(st); const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 18), gold); b.position.y = 0.09; c.add(b); const dot = new THREE.Mesh(new THREE.CircleGeometry(0.024, 20), new THREE.MeshStandardMaterial({ color: 0x14100a, roughness: 0.4 })); dot.position.set(0, 0.09, 0.0595); c.add(dot); c.scale.setScalar(s); return c; };
+  const medal = (rib, m) => { const c = new THREE.Group(); const r = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.07), new THREE.MeshStandardMaterial({ color: rib, roughness: 0.6 })); r.position.y = 0.065; c.add(r); const d = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 22), m); d.rotation.x = Math.PI / 2; c.add(d); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.003, 6, 20), m); ring.position.z = 0.004; c.add(ring); return c; };
+  // --- a sideboard under the board, in the middle between the cabinets: walnut body with three doors, a thick top, and the club's trophies along it
+  {
+    const wal = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 512, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 95, repeat: [2, 1] }), roughness: 0.42, clearcoat: 0.5, emissive: 0x140a06 });
+    const FY0 = -0.8, topY = 0.05, SW = 2.3, SD = 0.42;
+    const box = (m, w, h, d, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+    box(new THREE.MeshStandardMaterial({ color: 0x120a07, roughness: 0.5, emissive: 0x080403 }), SW - 0.04, 0.09, SD - 0.04, 0, FY0 + 0.045, (SD - 0.04) / 2 + 0.02);                 // plinth
+    box(wal, SW, topY - FY0 - 0.14, SD, 0, (topY + FY0 + 0.09) / 2, SD / 2 + 0.02);                                                                                  // body
+    box(wal, SW + 0.08, 0.05, SD + 0.05, 0, topY - 0.005, (SD + 0.05) / 2 + 0.02);                                                                                    // the top, overhanging
+    box(brass, SW + 0.085, 0.01, SD + 0.055, 0, topY + 0.026, (SD + 0.05) / 2 + 0.02);
+    for (let i = -1; i <= 1; i++) {
+      box(new THREE.MeshStandardMaterial({ color: 0x2a1209, roughness: 0.5, emissive: 0x100804 }), 0.66, topY - FY0 - 0.3, 0.012, i * 0.74, (topY + FY0 + 0.05) / 2, SD + 0.026);
+      const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 10), brass); pull.position.set(i * 0.74, topY - 0.17, SD + 0.05); g.add(pull);
+    }
+    for (const [x, m, s] of [[-0.8, gold, 0.8], [-0.52, silver, 0.62], [0.52, bronze, 0.62], [0.8, gold, 0.8]]) { const c = cup(m, s); c.position.set(x, topY + 0.021, 0.2); g.add(c); }
+    const bt = ballTrophy(0.95); bt.position.set(0, topY + 0.021, 0.22); g.add(bt);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(SW + 0.8, 1.0), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c, w, h) => { const r = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,0.7)'); r.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = r; c.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, toneMapped: false }));
+    blob.rotation.x = -Math.PI / 2; blob.position.set(0, FY0 + 0.006, 0.3); g.add(blob);
+  }
+
+  // --- a freestanding display cabinet: it stands on the floor against the wall. A walnut plinth and closed doors below, solid side panels, a
+  // glass-fronted case above with three glass shelves resting on the sides, a lit cornice, and the trophies standing on the shelves.
+  const walnut = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 512, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 93, repeat: [1, 1] }), roughness: 0.42, clearcoat: 0.5 });
+  const FY = -0.8;
+  const cabinet = (seed) => {
+    const c = new THREE.Group(), W = 0.72, D = 0.3, T = 0.04, lowTop = 0.18, caseTop = 1.84;
+    const add = (m, w, h, d, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); c.add(b); return b; };
+    add(new THREE.MeshStandardMaterial({ color: 0x120a07, roughness: 0.5 }), W + 0.04, 0.09, D + 0.04, 0, FY + 0.045, (D + 0.04) / 2);                            // plinth on the floor
+    add(brass, W + 0.045, 0.012, D + 0.045, 0, FY + 0.095, (D + 0.04) / 2);
+    add(walnut, W, lowTop - FY - 0.1, D, 0, (lowTop + FY + 0.1) / 2, D / 2);                                                                                        // the closed lower cabinet
+    for (const sx of [-1, 1]) {                                                                                                                                     // two doors with raised panels and brass pulls
+      add(new THREE.MeshStandardMaterial({ color: 0x2a1209, roughness: 0.5 }), W / 2 - 0.07, lowTop - FY - 0.3, 0.012, sx * (W / 4), (lowTop + FY + 0.1) / 2, D + 0.006);
+      const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.1, 10), brass); pull.position.set(sx * 0.035, (lowTop + FY + 0.1) / 2 + 0.2, D + 0.03); c.add(pull);
+    }
+    add(brass, W + 0.03, 0.016, D + 0.03, 0, lowTop + 0.004, D / 2 + 0.005);                                                                                       // brass cap between the doors and the case
+    add(new THREE.MeshBasicMaterial({ color: 0x0f3a3a, toneMapped: false }), W - 2 * T, caseTop - lowTop, 0.01, 0, (caseTop + lowTop) / 2, 0.006);                 // dark teal back
+    for (const sx of [-1, 1]) add(walnut, T, caseTop - lowTop, D, sx * (W / 2 - T / 2), (caseTop + lowTop) / 2, D / 2);                                              // solid side panels
+    add(walnut, W + 0.08, 0.1, D + 0.05, 0, caseTop + 0.05, (D + 0.05) / 2);                                                                                        // cornice
+    add(brass, W + 0.09, 0.012, D + 0.06, 0, caseTop + 0.105, (D + 0.05) / 2);
+    add(new THREE.MeshBasicMaterial({ color: 0xffe2a8, toneMapped: false }), W - 2 * T - 0.02, 0.012, 0.03, 0, caseTop - 0.012, D - 0.07);                         // the light strip under the cornice
+    const glow = glowPlane(W * 1.3, 1.5, [255, 200, 120], 0.5); glow.position.set(0, (caseTop + lowTop) / 2 + 0.05, 0.05); c.add(glow);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 2 * T, caseTop - lowTop), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.06, depthWrite: false, toneMapped: false })); glass.position.set(0, (caseTop + lowTop) / 2, D - 0.008); c.add(glass);
+    const shelfY = [0.5, 0.97, 1.42];                                                                                                                              // tops of the three shelves
+    shelfY.forEach((y, k) => {
+      add(new THREE.MeshStandardMaterial({ color: 0xcfe0dc, transparent: true, opacity: 0.55, roughness: 0.15 }), W - 2 * T, 0.018, D - 0.02, 0, y - 0.009, D / 2);   // a glass shelf, resting on the side panels
+      add(brass, W - 2 * T, 0.006, 0.01, 0, y + 0.001, D - 0.025);                                                                                                  // its brass front edge
+      const items = (k + seed) % 3, z = 0.13;
+      const put = (o, x, sc = 1) => { o.position.set(x, y, z); c.add(o); };
+      if (items === 0) { put(cup(gold, 1.0), -0.15); put(cup(silver, 0.8), 0.12); }
+      else if (items === 1) { put(ballTrophy(1.0), 0); put(cup(bronze, 0.62), -0.22); put(cup(silver, 0.62), 0.22); }
+      else put(cup(gold, 1.25), 0);
+      if (k < 2) for (const [mx, rib, m] of [[-0.22, 0xb02a2a, gold], [-0.075, 0x2a4fb0, silver], [0.075, 0x2a8a4a, bronze], [0.22, 0xb02a2a, gold]]) {              // medals hang from small brass pins on the back panel
+        const md = medal(rib, m); md.position.set(mx, y + 0.3, 0.025); c.add(md);
+        const pin = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), brass); pin.position.set(mx, y + 0.3 + 0.13, 0.016); c.add(pin);
+      }
+    });
+    return c;
+  };
+  for (const [sx, seed] of [[-1, 0], [1, 1]]) {
+    const cb = cabinet(seed); cb.position.set(sx * 1.66, 0, 0.012); g.add(cb);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (c, w, h) => { const r = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,0.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = r; c.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, toneMapped: false }));
+    blob.rotation.x = -Math.PI / 2; blob.position.set(sx * 1.66, FY + 0.006, 0.3); g.add(blob);                // a soft shadow on the floor under it
+  }
+  // --- picture lights over the board: a backplate screwed to the wall, an arm out to a long brass shade, a wash down the board
+  for (const sx of [-0.62, 0.62]) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.02), brass); plate.position.set(sx, 1.86, 0.02); g.add(plate);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 10), brass); arm.rotation.x = Math.PI / 2; arm.position.set(sx, 1.86, 0.13); g.add(arm);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.34, 16), brass); shade.rotation.z = Math.PI / 2; shade.position.set(sx, 1.86, 0.24); g.add(shade);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), brass); knob.position.set(sx, 1.86, 0.24); g.add(knob);
+    const gp = glowPlane(1.0, 0.9, [255, 200, 120], 0.35); gp.position.set(sx, 1.5, 0.05); g.add(gp);
+  }
+  return g;
 }
 
 /** A brass wall sconce: backplate, arm, shade and a warm halo (faces +z; turn it to face the room). */
