@@ -198,6 +198,7 @@ export class World {
     this.pickerProps = buildPickerProps(); this.pickerProps.visible = false; this.props.add(this.pickerProps);
     this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
     this.dailyBoard = buildSignBoard(); this.dailyBoard.visible = false; this.dailyBoard.rotation.y = Math.PI; this.dailyBoard.position.set(-0.2, 0.93, 4.53); this.scene.add(this.dailyBoard);
+    this.dailyBoard.traverse((o) => { if (o.material && o.material.clearcoat !== undefined) { o.material.clearcoat = 0.04; o.material.roughness = 0.7; } });       // no hot reflections of the sconces on this board
     this._placeProps();
   }
 

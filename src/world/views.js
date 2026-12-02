@@ -75,10 +75,12 @@ export const VIEWS = {
     light: { key: 2.6, fill: 0.5, kp: [-1.7, 1.2, 0.5], kt: [0, 0.8, -1.6] },
   },
   cues: {
-    // the same table from a higher angle further along the rail: the 1 and 9, the cue and the room, all in view
-    pos: [-1.70, 0.35, 0.30], target: [-0.80, 0.0, -0.30], fov: 46,
-    focus: 1.05, aperture: 0.0012, maxblur: 0.008,
-    light: MENU_LIGHT,
+    // the collection screen is about the cue: the camera moves right round the table's end and turns back, so the cue on the cloth runs
+    // across the middle of the frame (clear of the name block on the left and the power panel on the right). Fitted with tools/camfit
+    // so the tip lands near (925, 210) and the butt runs off the left edge of a 1280x720 frame; lit from just above it.
+    pos: [0.304, 0.498, 1.268], target: [-0.176, -0.015, 0.282], fov: 36,
+    focus: 1.45, aperture: 0.0014, maxblur: 0.008,
+    light: { key: 4.4, fill: 0.7, kp: [-0.1, 1.15, 0.95], kt: [-0.62, 0, 0.1] },
   },
   results: {
     pos: [1.06, 0.21, 0.33], target: [1.09, 0.12, 0.58], fov: 46,
