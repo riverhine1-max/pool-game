@@ -7,14 +7,22 @@ import { DailyStore, challengeFor, evaluateChallenge, ATTEMPTS, BASE_XP, seconds
 
 const mem = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } }; };
 
-test('every Daily Challenge has a shot that solves it (proven by simulation)', () => {
-  assert.ok(CHALLENGES.length >= 7);
+const solves = (def, angle, power) => {
+  const e = new Engine(TABLE, { trackOrientation: false });
+  e.addBall(0, def.cue[0], def.cue[1]); for (const [id, x, y] of def.balls) e.addBall(id, x, y);
+  const sp = powerToSpeed(power); e.cue.vx = Math.cos(angle) * sp; e.cue.vy = Math.sin(angle) * sp;
+  e.events.length = 0; e.runUntilSettled(10);
+  return evaluateChallenge(def, e.events).ok;
+};
+
+test('every Daily Challenge is solvable by a person, not just by a perfect shot', () => {
+  assert.ok(CHALLENGES.length >= 8);
   for (const def of CHALLENGES) {
-    const e = new Engine(TABLE, { trackOrientation: false });
-    e.addBall(0, def.cue[0], def.cue[1]); for (const [id, x, y] of def.balls) e.addBall(id, x, y);
-    const sp = powerToSpeed(def.solution.power); e.cue.vx = Math.cos(def.solution.angle) * sp; e.cue.vy = Math.sin(def.solution.angle) * sp;
-    e.events.length = 0; e.runUntilSettled(10);
-    assert.ok(evaluateChallenge(def, e.events).ok, `${def.name} solution works`);
+    const { angle, power } = def.solution, half = (def.window / 2) * 0.85 * (Math.PI / 180);
+    assert.ok(def.window >= 1.0, `${def.name}: angle window ${def.window} degrees`);
+    assert.ok(solves(def, angle, power), `${def.name} solution works`);
+    assert.ok(solves(def, angle - half, power) && solves(def, angle + half, power), `${def.name} works across most of its angle window`);
+    assert.ok(solves(def, angle, Math.max(0.15, power - 0.1)) && solves(def, angle, Math.min(1, power + 0.1)), `${def.name} tolerates power +-0.1`);
   }
 });
 

@@ -1,60 +1,81 @@
-// Generates src/progress/dailyChallenges.js: random layouts per puzzle kind, each proven solvable by simulating a sweep of shots.
-// Run:  node tools/genDaily.mjs
-import { writeFileSync } from 'node:fs';
+// Generates Daily Challenge puzzles that a person can actually solve.
+// For every random layout it simulates a sweep of shots, then measures the winning shot's margin: the angle window (degrees) around
+// the stored shot, and that it still works at power +-0.1 (a hand-timed power is never exact). A puzzle is kept only if the window
+// is wide enough for its star rating. Usage:  node tools/genDaily.mjs <kindIndex>   (writes /tmp/dc_<index>.json)
+//                                             node tools/genDaily.mjs merge         (writes src/progress/dailyChallenges.js)
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { Engine, powerToSpeed } from '../src/physics/engine.js';
 import { TABLE } from '../src/physics/table.js';
 import { R } from '../src/physics/constants.js';
 import { evaluateChallenge } from '../src/progress/daily.js';
-import { CHALLENGES as EXISTING } from '../src/progress/dailyChallenges.js';
 
-let seed = 20251202; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-const L = TABLE.L, W = TABLE.W, M = 0.16;
-const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 2 * R + 0.006;
-const place = (n, near, spread) => {
-  const out = [];
-  for (let tries = 0; out.length < n && tries < 400; tries++) {
-    const p = near ? [near.x + (rnd() - 0.5) * 2 * spread, near.y + (rnd() - 0.5) * 2 * spread] : [M + rnd() * (L - 2 * M), M + rnd() * (W - 2 * M)];
-    if (p[0] < M || p[0] > L - M || p[1] < M || p[1] > W - M) continue;
-    if (out.every((q) => far(p, q))) out.push(p);
-  }
-  return out;
-};
-function sweep(def) {
-  const wins = []; let total = 0;
-  for (let a = 0; a < 360; a += 0.5) for (const pw of [0.3, 0.45, 0.6, 0.75, 0.9]) {
-    const e = new Engine(TABLE, { trackOrientation: false });
-    e.addBall(0, def.cue[0], def.cue[1]); for (const [id, x, y] of def.balls) e.addBall(id, x, y);
-    const c = e.cue, sp = powerToSpeed(pw), ang = (a * Math.PI) / 180; c.vx = Math.cos(ang) * sp; c.vy = Math.sin(ang) * sp;
-    e.events.length = 0; e.runUntilSettled(10);
-    total++; if (evaluateChallenge(def, e.events).ok) wins.push({ angle: ang, power: pw });
-  }
-  return { wins, total };
-}
+const L = TABLE.L, W = TABLE.W, M = 0.16, DEG = Math.PI / 180;
 const KINDS = [
-  { name: 'THE DOUBLE DROP', stars: 2, kind: 'pots', n: 3, balls: 5, goal: 'Pocket 3 balls in a single shot', band: [0.0002, 0.03], near: true, spread: 0.16 },
-  { name: 'BANK ON IT', stars: 2, kind: 'bank', balls: 2, goal: 'Pocket a ball off a rail', band: [0.002, 0.05] },
-  { name: 'COMBO KING', stars: 2, kind: 'combo', balls: 3, goal: 'Pocket a ball with a combination shot', band: [0.002, 0.05] },
-  { name: 'TWO FOR ONE', stars: 1, kind: 'pots', n: 2, balls: 3, goal: 'Pocket 2 balls in a single shot', band: [0.004, 0.08], near: true },
-  { name: 'CORNER CALL', stars: 2, kind: 'pocket', balls: 3, goal: 'Pocket the 8 in the marked corner', band: [0.002, 0.04], ball: 8, pocket: 5 },
-  { name: 'TRIPLE THREAT', stars: 3, kind: 'pots', n: 3, balls: 6, goal: 'Pocket 3 balls in a single shot', band: [0.0003, 0.012], near: true, spread: 0.17 },
-  { name: 'LONG BANK', stars: 3, kind: 'bank', balls: 1, goal: 'Bank the ball into a pocket', band: [0.0008, 0.012] },
-  { name: 'SIDE POCKET', stars: 3, kind: 'pocket', balls: 3, goal: 'Pocket the 8 in the side pocket', band: [0.0008, 0.015], ball: 8, pocket: 4 },
+  { name: 'STRAIGHT SHOOTER', stars: 1, kind: 'pocket', pocket: 5, balls: 1, goal: 'Pocket the 8 in the marked pocket', win: 1.6 },
+  { name: 'THE DOUBLE DROP', stars: 1, kind: 'pots', n: 2, balls: 3, goal: 'Pocket 2 balls in a single shot', win: 1.6, near: true, spread: 0.3 },
+  { name: 'CORNER CALL', stars: 2, kind: 'pocket', pocket: 2, balls: 3, goal: 'Pocket the 8 in the marked corner', win: 1.2 },
+  { name: 'SIDE POCKET', stars: 2, kind: 'pocket', pocket: 4, balls: 3, goal: 'Pocket the 8 in the side pocket', win: 1.2 },
+  { name: 'BANK ON IT', stars: 2, kind: 'bank', balls: 2, goal: 'Pocket a ball off a rail', win: 1.2 },
+  { name: 'COMBO KING', stars: 2, kind: 'combo', balls: 3, goal: 'Pocket a ball with a combination shot', win: 1.2, near: true, spread: 0.3 },
+  { name: 'TRIPLE THREAT', stars: 3, kind: 'pots', n: 3, balls: 5, goal: 'Pocket 3 balls in a single shot', win: 1.0, near: true, spread: 0.2 },
+  { name: 'LONG BANK', stars: 3, kind: 'bank', balls: 1, goal: 'Bank the ball into a pocket', win: 1.0 },
 ];
-const out = [];
-for (const k of KINDS) {
-  const have = EXISTING.find((c) => c.name === k.name); if (have) { out.push(have); continue; }
-  let best = null;
-  for (let attempt = 0; attempt < 250 && !best; attempt++) {
-    const pk = k.kind === 'pocket' ? TABLE.pockets[k.pocket] : TABLE.pockets[Math.floor(rnd() * 6)];
-    const pts = place(k.balls + 1, k.near ? { x: pk.x < L / 2 ? pk.x + 0.3 : pk.x - 0.3, y: pk.y < W / 2 ? pk.y + 0.3 : pk.y - 0.3 } : null, k.near ? (k.spread || 0.34) : 0);
-    if (pts.length < k.balls + 1) continue;
-    const ids = k.kind === 'pocket' ? [8, ...[1, 2, 3, 4, 5, 6, 7].slice(0, k.balls - 1)] : [1, 2, 3, 4, 5].slice(0, k.balls);
-    const def = { name: k.name, stars: k.stars, kind: k.kind, n: k.n, ball: k.ball, pocket: k.pocket, goal: k.goal, cue: pts[0].map((v) => +v.toFixed(3)), balls: ids.map((id, i) => [id, +pts[i + 1][0].toFixed(3), +pts[i + 1][1].toFixed(3)]) };
-    // quick reject: the cue ball must not touch anything to begin with
-    const { wins, total } = sweep(def), frac = wins.length / total;
-    if (frac >= k.band[0] && frac <= k.band[1] && wins.length >= 2) best = { ...def, solution: wins[Math.floor(wins.length / 2)], odds: +frac.toFixed(4) };
-  }
-  if (!best) { console.log('FAILED to find', k.name); continue; }
-  console.log(best.name, best.odds, JSON.stringify(best.solution)); out.push(best);
+if (process.argv[2] === 'merge') {
+  const out = KINDS.map((_, i) => JSON.parse(readFileSync(`/tmp/dc_${i}.json`, 'utf8')));
+  writeFileSync(new URL('../src/progress/dailyChallenges.js', import.meta.url), `// Generated by tools/genDaily.mjs: every puzzle has a stored winning shot, a measured angle window (degrees) and a power range that still works.\nexport const CHALLENGES = ${JSON.stringify(out, null, 1)};\n`);
+  console.log('merged', out.map((o) => `${o.name} ${o.window}°`).join(', ')); process.exit(0);
 }
-writeFileSync(new URL('../src/progress/dailyChallenges.js', import.meta.url), `// Generated by tools/genDaily.mjs: every layout was proven solvable by simulation (see 'solution' and 'odds' = share of swept shots that solve it).\nexport const CHALLENGES = ${JSON.stringify(out, null, 1)};\n`);
+const idx = +process.argv[2], k = { ...KINDS[idx], win: +process.env.WIN || KINDS[idx].win };
+let seed = 99173 + idx * 7919 + (+process.env.SEED || 0); const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 2 * R + 0.008;
+const inside = (p) => p[0] > M && p[0] < L - M && p[1] > M && p[1] < W - M;
+const pocketPos = (pk) => [Math.min(L, Math.max(0, pk.x)), Math.min(W, Math.max(0, pk.y))];
+function layout() {
+  const pts = [];
+  const add = (p) => { if (inside(p) && pts.every((q) => far(p, q))) { pts.push(p); return true; } return false; };
+  const rp = () => [M + rnd() * (L - 2 * M), M + rnd() * (W - 2 * M)];
+  if (k.kind === 'pocket') {
+    const pk = pocketPos(TABLE.pockets[k.pocket]);
+    const dir = Math.atan2(W / 2 - pk[1], L / 2 - pk[0]) + (rnd() - 0.5) * 1.1, d = 0.45 + rnd() * 0.7;
+    add([pk[0] + Math.cos(dir) * d, pk[1] + Math.sin(dir) * d]);                                 // the 8
+    if (!pts.length) return null;
+    const back = Math.atan2(pts[0][1] - pk[1], pts[0][0] - pk[0]) + (rnd() - 0.5) * 0.6, cd = 0.35 + rnd() * 0.8;
+    add([pts[0][0] + Math.cos(back) * cd, pts[0][1] + Math.sin(back) * cd]);                     // the cue ball, roughly behind it
+    for (let i = 0; i < 400 && pts.length < k.balls + 1; i++) add(rp());
+  } else if (k.near) {
+    const pk = pocketPos(TABLE.pockets[Math.floor(rnd() * 6)]), cx = pk[0] + (pk[0] < L / 2 ? 1 : -1) * (0.2 + rnd() * 0.3), cy = pk[1] + (pk[1] < W / 2 ? 1 : -1) * (0.15 + rnd() * 0.25);
+    for (let i = 0; i < 400 && pts.length < k.balls; i++) add([cx + (rnd() - 0.5) * 2 * k.spread, cy + (rnd() - 0.5) * 2 * k.spread]);
+    pts.unshift(null); let c = null; for (let i = 0; i < 400 && !c; i++) { const p = rp(); if (pts.slice(1).every((q) => far(p, q))) c = p; } if (!c) return null; pts[0] = c;
+  } else { for (let i = 0; i < 600 && pts.length < k.balls + 1; i++) add(rp()); }
+  if (pts.length < k.balls + 1) return null;
+  let ids, cue, balls;
+  if (k.kind === 'pocket') { cue = pts[1]; ids = [8, ...[1, 2, 3, 4, 5, 6, 7].slice(0, k.balls - 1)]; balls = [pts[0], ...pts.slice(2)]; }
+  else { cue = pts[0]; ids = [1, 2, 3, 4, 5, 6].slice(0, k.balls); balls = pts.slice(1); }
+  return { name: k.name, stars: k.stars, kind: k.kind, n: k.n, ball: k.kind === 'pocket' ? 8 : undefined, pocket: k.pocket, goal: k.goal, cue: cue.map((v) => +v.toFixed(3)), balls: ids.map((id, i) => [id, +balls[i][0].toFixed(3), +balls[i][1].toFixed(3)]) };
+}
+const shot = (def, a, pw) => { const e = new Engine(TABLE, { trackOrientation: false }); e.addBall(0, def.cue[0], def.cue[1]); for (const [id, x, y] of def.balls) e.addBall(id, x, y); const sp = powerToSpeed(pw); e.cue.vx = Math.cos(a) * sp; e.cue.vy = Math.sin(a) * sp; e.events.length = 0; e.runUntilSettled(10); return evaluateChallenge(def, e.events).ok; };
+function measure(def) {
+  // coarse sweep: find angles that win at one power and also at both neighbours (a quick filter for a wide window)
+  const cands = [];
+  for (const pw of [0.5, 0.8]) {
+    const row = []; for (let a = 0; a < 360; a += 0.75) row.push(shot(def, a * DEG, pw));
+    for (let i = 0; i < row.length; i++) if (row[i] && row[(i + 1) % row.length] && row[(i + row.length - 1) % row.length]) cands.push({ a: i * 0.75, pw });
+  }
+  for (const c of cands.slice(0, 6)) {
+    // refine: the window around c at its power, then require the centre to survive power +-0.1
+    let lo = 0, hi = 0; while (lo < 4 && shot(def, (c.a - lo - 0.05) * DEG, c.pw)) lo += 0.05; while (hi < 4 && shot(def, (c.a + hi + 0.05) * DEG, c.pw)) hi += 0.05;
+    const width = lo + hi, centre = c.a + (hi - lo) / 2;
+    if (width < k.win) continue;
+    if (!shot(def, centre * DEG, c.pw) || !shot(def, centre * DEG, Math.max(0.15, c.pw - 0.1)) || !shot(def, centre * DEG, Math.min(1, c.pw + 0.1))) continue;
+    return { solution: { angle: centre * DEG, power: c.pw }, window: +width.toFixed(2) };
+  }
+  return null;
+}
+const t0 = Date.now();
+for (let n = 1; n <= 4000; n++) {
+  const def = layout(); if (!def) continue;
+  const m = measure(def);
+  if (m) { if (!existsSync(`/tmp/dc_${idx}.json`)) writeFileSync(`/tmp/dc_${idx}.json`, JSON.stringify({ ...def, ...m })); console.log(`${k.name}: found after ${n} layouts, window ${m.window}° (${Math.round((Date.now() - t0) / 1000)}s)`); process.exit(0); }
+  if (n % 25 === 0) console.log(`${k.name}: ${n} layouts tried (${Math.round((Date.now() - t0) / 1000)}s)`);
+}
+console.log('NOT FOUND', k.name);
