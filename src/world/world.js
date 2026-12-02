@@ -18,6 +18,8 @@ import { newRack, newRack9, mulberry32, RACK_SEED_8, RACK_SEED_9 } from '../rule
 import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
 import { ballTexture } from './textures.js';
 import { VIEWS } from './views.js';
+import { buildCampaignWall } from './campaignwall.js';
+import { PORTRAITS } from '../campaign/portraits.js';
 
 
 /** A small imaginary room (warm lamp panels on a dark shell) baked to a PMREM for reflections. */
@@ -203,6 +205,7 @@ export class World {
     this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
     this.dailyBoard = buildSignBoard(); this.dailyBoard.visible = false; this.dailyBoard.position.set(4.2, 0.93, -2.65); this.scene.add(this.dailyBoard);
     this.dailyBoard.traverse((o) => { if (o.material && o.material.clearcoat !== undefined) { o.material.clearcoat = 0.04; o.material.roughness = 0.7; } });       // no hot reflections of the sconces on this board
+    this.campaign = buildCampaignWall(PORTRAITS); this.venues.walnut.dress.add(this.campaign.group);       // the campaign wall belongs to the walnut room (the room behind every menu)
     this.careerBoard = buildSignBoard(); this.careerBoard.visible = false; this.careerBoard.rotation.y = Math.PI / 2; this.careerBoard.position.set(-5.165, 0.93, 0); this.careerBoard.userData.facing = 'east'; this.scene.add(this.careerBoard);
     this.careerBoard.traverse((o) => { if (o.material && o.material.clearcoat !== undefined) { o.material.clearcoat = 0.04; o.material.roughness = 0.7; } });
     this._placeProps();
@@ -339,6 +342,18 @@ export class World {
     const flip = name === 'results' && this.resultsFlip ? -1 : 1;
     const fl = (a) => [a[0] * flip, a[1], a[2] * flip];
     return { pos: V3(fl(v.pos)), target: V3(fl(v.target)), fov: v.fov, up: new THREE.Vector3(0, 1, 0), focus: v.focus, aperture: v.aperture, maxblur: v.maxblur, dof: true, ortho: false, roll: v.roll || 0 };
+  }
+
+  /** The pendant lamps over the main table melt away while the camera is on the campaign wall (they would hang in front of it) and come back after. */
+  _tickLamps(dt) {
+    const hang = this.venues.walnut && this.venues.walnut.hanging; if (!hang) return;
+    const to = this.state.anim && this.state.anim.to, onWall = (this.state.view || '').startsWith('campaign') || (!!to && to.startsWith('campaign'));
+    const want = onWall ? 0 : 1; if (this._lampA == null) this._lampA = 1;
+    this._lampA += (want - this._lampA) * (1 - Math.exp(-Math.min(dt, 0.2) * 2.6));
+    const a = Math.abs(this._lampA - want) < 0.004 ? want : this._lampA;
+    if (a === this._lampApplied) return; this._lampApplied = a;
+    for (const l of hang) l.traverse((m) => { if (m.material && !m.isLight) { const mats = Array.isArray(m.material) ? m.material : [m.material]; for (const mt of mats) { if (mt.userData.baseOp == null) mt.userData.baseOp = mt.opacity; mt.transparent = a < 0.999 || mt.userData.baseOp < 1; mt.opacity = mt.userData.baseOp * a; } } });
+    for (const l of hang) l.visible = a > 0.01;
   }
 
   _applyCamera(st) {
@@ -541,11 +556,17 @@ export class World {
 
   update(dt) {
     this._tickPulse();
+    if (this.campaign && this.room === this.venues.walnut && this.room.dress.visible) this.campaign.update(dt);
+    this._tickLamps(dt);
     if (this.room && this.room.life) this.room.life.update(dt, this.room.art.visible ? this.room.art.material.opacity * (this.calm.lights ? 0.3 : 1) : 0);
     if (!this.state.anim && this.state.view === 'aim3d' && this._aimPose) {            // the camera follows the aim line as it is turned
       const goal = this._viewState('aim3d'), cur = this.state.cur, k = 1 - Math.exp(-Math.min(dt, 0.05) * 14);
       cur.pos.lerp(goal.pos, k); cur.target.lerp(goal.target, k);
       this._applyCamera(cur);
+    }
+    if (!this.state.anim && this.state.view.startsWith('campaign')) {                 // the camera is never quite still: a slow drift of a centimetre or two
+      const t = performance.now() / 1000, cur = this.state.cur;
+      this._applyCamera({ ...cur, pos: cur.pos.clone().add(new THREE.Vector3(Math.sin(t * 0.31) * 0.02, Math.sin(t * 0.23) * 0.009, Math.sin(t * 0.17) * 0.014)), target: cur.target.clone().add(new THREE.Vector3(Math.sin(t * 0.27) * 0.012, Math.sin(t * 0.19) * 0.006, 0)) });
     }
     const an = this.state.anim;
     if (!an) return;

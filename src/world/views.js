@@ -8,6 +8,8 @@
 // One lighting rig for the menu, the names screen and the cue collection, so moving between them changes only the camera.
 const MENU_LIGHT = { key: 3.2, fill: 0.5, kp: [-1.5, 1.1, -0.2], kt: [-1.0, 0, -0.35] };
 
+import { FRAME_X, FRAME_Y, WALL_Z } from './campaigndims.js';
+
 export const VIEWS = {
   menu: {
     pos: [-1.70, 0.21, -0.34], target: [-0.9, 0.10, -0.5], fov: 48,
@@ -95,6 +97,13 @@ export const VIEWS = {
     focus: 0.3, aperture: 0.0035, maxblur: 0.014,
     light: { key: 3.0, fill: 0.5, kp: [0.85, 1.0, 0.1], kt: [1.26, 0, 0.62] },
   },
+  // the Campaign wall (the south wall). The overview stands on the north side of the room looking south over the main table's far end, all
+  // seven frames in view; each chapter view stands in front of its frame (the frame sits high in the picture, leaving room for the story card).
+  campaign: {
+    pos: [0.1, 1.15, -2.15], target: [1.35, 0.5, WALL_Z], fov: 64,
+    focus: 6.4, aperture: 0.0006, maxblur: 0.006,
+    light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [1.6, 2.2, 1.2], kt: [1.6, 0.4, WALL_Z] },
+  },
   props: {
     loadBall: [-0.02, 0.0486, 0.0], loadBallScale: 1.9, loadLamp: [1.1, 0.6, 0.0],
     menuBallScale: 1.7,
@@ -108,3 +117,16 @@ export const VIEWS = {
     resultCueTip: [0.85, 0.0155, 0.28], resultCueDir: [1, 0, 0.12],
   },
 };
+
+for (let i = 0; i < FRAME_X.length; i++) {
+  VIEWS['campaignIn' + (i + 1)] = {                                  // the push-in on a rival's frame, as a match begins or a seal lands
+    pos: [FRAME_X[i], FRAME_Y[i] + 0.03, WALL_Z - (i === 6 ? 2.2 : 1.7)], target: [FRAME_X[i], FRAME_Y[i] - 0.03, WALL_Z], fov: i === 6 ? 30 : 27,
+    focus: i === 6 ? 2.2 : 1.7, aperture: 0.0012, maxblur: 0.008,
+    light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [FRAME_X[i], 2.2, 1.2], kt: [FRAME_X[i], 0.4, WALL_Z] },
+  };
+  VIEWS['campaign' + (i + 1)] = {
+    pos: [FRAME_X[i] + 0.3, FRAME_Y[i] + 0.3, i === 6 ? -1.2 : -0.45], target: [FRAME_X[i], FRAME_Y[i] - 0.5, WALL_Z], fov: i === 6 ? 40 : 36,
+    focus: i === 6 ? 5.8 : 5.0, aperture: 0.0007, maxblur: 0.006,
+    light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [FRAME_X[i], 2.2, 1.2], kt: [FRAME_X[i], 0.4, WALL_Z] },
+  };
+}
