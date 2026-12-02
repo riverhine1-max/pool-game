@@ -624,12 +624,14 @@ export class World {
       this._syncFloor(Math.max(0, (k - 0.7) / 0.3));
       // props hanging over the table fade out, and the room's dressing goes just before the painted floor is fully in
       const fade = 1 - Math.min(1, Math.max(0, (k - 0.55) / 0.3));
-      for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * fade; });
+      const fadeE = 1 - Math.min(1, Math.max(0, (k - 0.3) / 0.3));          // big overhead structure (a canopy's beams) clears the table sooner
+      for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * (f.userData.fadeEarly ? fadeE : fade); });
       this.room.dress.visible = k < 0.9;
     } else {
       this._syncFloor(Math.max(0, 1 - k / 0.3));       // the painted floor lifts away as the camera drops
       const fade = Math.min(1, Math.max(0, (k - 0.45) / 0.3));
-      for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * fade; });
+      const fadeE = Math.min(1, Math.max(0, (k - 0.7) / 0.3));
+      for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * (f.userData.fadeEarly ? fadeE : fade); });
       this.room.dress.visible = k > 0.12;
       // the view's props arrive last, growing into place as the camera settles, while the match balls leave the table
       const g = Math.min(1, Math.max(0, (k - 0.5) / 0.3)), eb = g * g * (3 - 2 * g);

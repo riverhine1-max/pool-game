@@ -452,7 +452,7 @@ function buildRooftop() {
   const rainTex = canvasTex(128, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(200,225,255,.5)'; c.lineCap = 'round'; for (let i = 0; i < 40; i++) { const x = rd() * w, y = rd() * h, l = 16 + rd() * 44; c.lineWidth = 0.8 + rd() * 1.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 1, y + l); c.stroke(); } for (let i = 0; i < 24; i++) { c.fillStyle = 'rgba(210,232,255,.45)'; c.beginPath(); c.arc(rd() * w, rd() * h, 0.8 + rd() * 1.8, 0, TAU); c.fill(); } });
   rainTex.wrapS = rainTex.wrapT = THREE.RepeatWrapping; rainTex.repeat.set(4, 2);
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.7), new THREE.MeshBasicMaterial({ map: rainTex, transparent: true, opacity: 0.55, toneMapped: false, depthWrite: false })); pane.rotation.x = Math.PI / 2; pane.position.set(0.2, 2.74, -0.05); canopy.add(pane);
-  fadeProp(v, canopy); d.add(canopy);
+  canopy.userData.fadeEarly = true; fadeProp(v, canopy); d.add(canopy);
   v.ticks.push((dt) => { rainTex.offset.y = (rainTex.offset.y - dt * 0.5) % 1; });
   // rain ripples on the wet floor: ring quads that expand and fade (additive, brightness through instanceColor)
   const ringTex = canvasTex(64, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 2.4; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 4, 0, TAU); c.stroke(); });
@@ -465,7 +465,7 @@ function buildRooftop() {
   const curtains = [];
   for (const [x, z] of [[-2.4, -1.4], [3.2, -1.4]]) {
     const geo = new THREE.PlaneGeometry(0.9, 2.4, 6, 12), cm = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd8d0e0, roughness: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide, emissive: 0x181420, emissiveIntensity: 0.6 }));
-    cm.position.set(x, 1.55, z); fadeProp(v, cm); d.add(cm); curtains.push({ geo, base: geo.attributes.position.array.slice(), ph: Math.random() * 6 });
+    cm.position.set(x, 1.55, z); cm.userData.fadeEarly = true; fadeProp(v, cm); d.add(cm); curtains.push({ geo, base: geo.attributes.position.array.slice(), ph: Math.random() * 6 });
   }
   v.ticks.push((dt, t, calm) => { for (const c of curtains) { const a = c.geo.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = c.base[i + 1], k = (1.2 - y) / 2.4; a[i + 2] = Math.sin(t * 1.1 + c.ph + y * 1.6) * 0.1 * k * (calm.lights ? 0.4 : 1) + Math.sin(t * 2.3 + c.ph) * 0.03 * k; a[i] = c.base[i] + Math.sin(t * 0.8 + y + c.ph) * 0.04 * k; } c.geo.attributes.position.needsUpdate = true; } });
   stringLights(v, d, [-4.6, 2.55, -2.5], [8.4, 2.55, -2.5], { n: 34, sag: 0.35, seed: 8, colors: [[1, 0.8, 0.5], [1, 0.6, 0.35]] });
