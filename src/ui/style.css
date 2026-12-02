@@ -941,3 +941,11 @@ body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .engli
 /* Settings rows: leave a little slack so nothing scrolls or fades */
 .s-pane .s-row { height: 19.4%; }
 #pane-display .s-row.calm { height: 26%; } #pane-display .s-row.two { height: 16%; } #pane-display .s-row:not(.calm):not(.two) { height: 19.5%; }
+#power-hud.compact { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; }
+#power-hud.compact .pw i { display: none; }
+@media (max-height: 520px) {
+  .seg button { min-height: 20px; font-size: 2.1cqw; padding: 0 1.6cqw; }
+  .s-row .switch { min-height: 18px; min-width: 36px; }
+  .s-text { min-height: 20px; }
+  .s-row.two .cell label:first-child { font-size: 2.1cqw; }
+}

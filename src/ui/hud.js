@@ -84,11 +84,18 @@ export class HUD {
       const mL = L; pw.style.left = (mL > 78 ? Math.round(mL / 2) : 28) + 'px';
       // the stack of power buttons shrinks to fit the room under the spin pad (Practice shows all four)
       const n = Math.max(1, pw.querySelectorAll('.pw').length), top = Math.round(cy + 76), avail = innerHeight - top - 14;
-      const each = (avail - 10 * (n - 1)) / n - 14;                          // 14px for the small label under each button
-      const k = Math.max(0.55, Math.min(1, each / 54));
-      pw.style.setProperty('--pws', k.toFixed(3));
-      const used = n * (54 * k + 14) + (n - 1) * 10 * k;
-      pw.style.top = Math.round(Math.min(top, innerHeight - used - 10)) + 'px';
+      const compact = innerHeight < 480;                                       // a phone held sideways: no room under the spin pad, so the buttons go in a 2x2 block in the right margin
+      pw.classList.toggle('compact', compact);
+      if (compact) {
+        const k2 = 0.55, rows = Math.ceil(n / 2), used2 = rows * 54 * k2 + (rows - 1) * 6;
+        pw.style.setProperty('--pws', String(k2)); pw.style.left = Math.round(Rr + (innerWidth - Rr) / 2) + 'px'; pw.style.top = Math.round(innerHeight - used2 - 8) + 'px';
+      } else {
+        const each = (avail - 10 * (n - 1)) / n - 14;                          // 14px for the small label under each button
+        const k = Math.max(0.55, Math.min(1, each / 54));
+        pw.style.setProperty('--pws', k.toFixed(3));
+        const used = n * (54 * k + 14) + (n - 1) * 10 * k;
+        pw.style.top = Math.round(Math.min(top, innerHeight - used - 10)) + 'px';
+      }
     }
     if (document.body.classList.contains('rail-ui')) {
       const pad = Math.max(30, Math.min(70, Math.round(rail - 6)));
