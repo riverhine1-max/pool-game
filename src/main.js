@@ -12,6 +12,7 @@ import { AudioEngine } from './audio/audio.js';
 import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { ARENAS, arenaById, randomOpponent } from './world/arenas.js';
+import { drawBallFace } from './world/ballstyle.js';
 import { Progress } from './progress/progress.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
@@ -485,7 +486,7 @@ const flow = {
   async matchOver(info) {
     const winnerName = game.names[info.winner - 1];
     // the last ball drops, then the crowd (World Championship Arena only) gets to its feet before the camera leaves the table
-    const crowd = !!(world && world.hasCrowd);
+    const crowd = !!(world && world.hasCrowd) && settings.get('calmCrowd') !== true;
     if (crowd) scene.cheer(1, 2.8);
     await sleep(crowd ? 2900 : 900);
     hud.show(false); game.stop();
@@ -638,17 +639,50 @@ function setRange(id, valId, v) { $(id).value = v; $(id).style.setProperty('--p'
 /** Show the saved values in every control (called each time Settings opens). */
 function syncSettings() {
   $('name-1').value = settings.get('name1');
-  segSet('race-to', settings.get('raceTo')); segSet('guide-select', settings.get('guide')); segSet('motion-select', settings.get('motion')); segSet('quality-select', String(settings.get('quality')));
+  segSet('race-to', settings.get('raceTo')); segSet('assist-select', settings.get('aimAssist')); segSet('replays-select', settings.get('replays')); segSet('balls-select', settings.get('ballStyle')); segSet('motion-select', settings.get('motion')); segSet('quality-select', String(settings.get('quality')));
+  for (const [id, key, dflt] of TOGGLES) { const v = settings.get(key); $(id).checked = v === undefined ? dflt : !!v; }
+  syncCalmMaster(); drawBallPreview();
   setRange('music-volume', 'music-val', Math.round(audio.musicVol * 100)); setRange('sfx-volume', 'sfx-val', Math.round(audio.sfxVol * 100));
   $('tips-toggle').checked = settings.get('tips') !== false;
   $('ambience-toggle').checked = settings.get('ambience') !== false; $('mute-toggle').checked = audio.muted;
-  placePills();
+  placePills(); requestAnimationFrame(updateMore);
 }
+// ---- Calm Mode, Accessibility: every control applies the moment it is changed and is saved
+const TOGGLES = [['turncard-toggle', 'turnCard', true], ['calm-lights', 'calmLights', false], ['calm-crowd', 'calmCrowd', false], ['calm-shake', 'calmShake', false], ['calm-flash', 'calmFlash', false],
+  ['largetext-toggle', 'largeText', false], ['muteind-toggle', 'muteIndicator', true], ['reduceflash-toggle', 'reduceFlash', false], ['higuides-toggle', 'hiGuides', false]];
+const CALM_KEYS = ['calmLights', 'calmCrowd', 'calmShake', 'calmFlash'];
+function syncCalmMaster() { $('calm-toggle').checked = CALM_KEYS.every((k) => settings.get(k) === true); }
+function applyCalm() {
+  const rf = settings.get('reduceFlash') === true;
+  if (scene.setCalm) scene.setCalm({ lights: settings.get('calmLights') === true || rf, crowd: settings.get('calmCrowd') === true, shake: settings.get('calmShake') === true || rf, flash: settings.get('calmFlash') === true || rf ? 0.3 : 1 });
+}
+function applyAccess() {
+  const style = settings.get('ballStyle') || 'off';
+  document.body.classList.toggle('large-text', settings.get('largeText') === true);
+  document.body.classList.toggle('balls-patterns', style === 'patterns'); document.body.classList.toggle('balls-contrast', style === 'contrast');
+  if (world) world.balls.setStyle(style);
+  hud.muteIndicator(); relayout();
+}
+function drawBallPreview() {
+  const c = $('ball-preview'); if (!c) return; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  const style = settings.get('ballStyle') || 'off', ids = [1, 3, 6, 8, 9, 11, 13, 15], r = 56;
+  ids.forEach((id, i) => drawBallFace(g, id, style, c.width * (i + 0.5) / ids.length, c.height / 2, r));
+}
+for (const [id, key] of TOGGLES) $(id).addEventListener('change', (e) => {
+  settings.set(key, e.target.checked); audio.play('tick');
+  if (CALM_KEYS.includes(key)) syncCalmMaster();
+  if (key === 'largeText') applyAccess(); else if (key === 'muteIndicator') hud.muteIndicator();
+  applyCalm();
+});
+$('calm-toggle').addEventListener('change', (e) => { audio.play('tick'); for (const k of CALM_KEYS) settings.set(k, e.target.checked); for (const [id, key] of TOGGLES) if (CALM_KEYS.includes(key)) $(id).checked = e.target.checked; applyCalm(); });
+/** Show a soft fade at the bottom of a pane while there is more to scroll to. */
+function updateMore() { for (const p of document.querySelectorAll('.s-pane')) p.classList.toggle('more', p.scrollHeight > p.clientHeight + 4 && p.scrollTop + p.clientHeight < p.scrollHeight - 6); }
+document.querySelectorAll('.s-pane').forEach((p) => p.addEventListener('scroll', updateMore, { passive: true }));
 // tabs: switching changes the controls in place; the camera stays still
 function showTab(name) {
   for (const t of document.querySelectorAll('.s-tab')) { const on_ = t.dataset.tab === name; t.classList.toggle('on', on_); t.setAttribute('aria-selected', on_); t.tabIndex = on_ ? 0 : -1; }
-  for (const p of document.querySelectorAll('.s-pane')) p.classList.toggle('on', p.id === 'pane-' + name);
-  placePills();
+  for (const p of document.querySelectorAll('.s-pane')) { p.classList.toggle('on', p.id === 'pane-' + name); if (p.id === 'pane-' + name) p.scrollTop = 0; }
+  placePills(); requestAnimationFrame(updateMore);
 }
 const tabs = [...document.querySelectorAll('.s-tab')];
 tabs.forEach((t, i) => {
@@ -661,7 +695,9 @@ tabs.forEach((t, i) => {
 // choices apply the moment they are picked and are saved
 const SEG = {
   'race-to': (v) => { settings.set('raceTo', +v); game.raceTo = settings.get('mode') === 'practice' ? 99 : +v; },
-  'guide-select': (v) => settings.set('guide', v),
+  'assist-select': (v) => settings.set('aimAssist', v),
+  'replays-select': (v) => settings.set('replays', v),
+  'balls-select': (v) => { settings.set('ballStyle', v); applyAccess(); drawBallPreview(); },
   'motion-select': (v) => { settings.set('motion', v); applyMotionClass(); },
   'quality-select': (v) => {
     settings.set('quality', v);
@@ -676,12 +712,12 @@ $('name-1').addEventListener('input', (e) => {
   settings.set('name1', v); game.names[0] = v; hud.setNames(game.names);
 });
 // Audio: every change applies immediately and is saved
-$('music-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('musicVol', v / 100); setRange('music-volume', 'music-val', v); audio.unlock(); audio.applyVolumes(); });
-$('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); setRange('sfx-volume', 'sfx-val', v); audio.applyVolumes(); });
+$('music-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('musicVol', v / 100); setRange('music-volume', 'music-val', v); audio.unlock(); audio.applyVolumes(); hud.muteIndicator(); });
+$('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); setRange('sfx-volume', 'sfx-val', v); audio.applyVolumes(); hud.muteIndicator(); });
 $('sfx-volume').addEventListener('change', () => { audio.unlock(); audio.play('preview'); });                    // one quick preview when the slider is released (silent at zero or while muted)
 $('tips-toggle').addEventListener('change', (e) => { settings.set('tips', e.target.checked); hud._renderSlot(); });          // applies at once: tips vanish, results stay
 $('ambience-toggle').addEventListener('change', (e) => { settings.set('ambience', e.target.checked); audio.unlock(); audio.applyVolumes(); });
-$('mute-toggle').addEventListener('change', (e) => { settings.set('muteAll', e.target.checked); audio.unlock(); audio.applyVolumes(); });
+$('mute-toggle').addEventListener('change', (e) => { settings.set('muteAll', e.target.checked); audio.unlock(); audio.applyVolumes(); hud.muteIndicator(); });
 $('settings-credits').addEventListener('click', () => { audio.play('tick'); on('credits-screen', true); });
 $('credits-close').addEventListener('click', () => { audio.play('back'); on('credits-screen', false); });
 
@@ -908,6 +944,7 @@ async function enterMenu() {
   menu.classList.remove('intro');
   if (cine) await cine.done;
   setTimeout(() => $('loading') && $('loading').remove(), 1200);
+  applyCalm(); applyAccess();
   window.__app.ready = true;
 }
 enterMenu();

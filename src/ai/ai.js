@@ -168,9 +168,12 @@ export class AIPlayer {
   /**
    * Decide on a shot. Resolves to { angle, power, offsetX, offsetY, placement?, calledPocket? }.
    */
-  async choose({ engine, rules, difficulty, rng = Math.random, calledPocketFor8 }) {
+  async choose({ engine, rules, difficulty, assist = 'normal', rng = Math.random, calledPocketFor8 }) {
     const token = ++this._token;
-    const prof = PROFILES[difficulty] || PROFILES.medium;
+    let prof = PROFILES[difficulty] || PROFILES.medium;
+    // Aim Assist: Easy plays a little more gently (and takes its time), Hard plays a little sharper
+    if (assist === 'easy') prof = { ...prof, z: prof.z * 0.85, sigma: prof.sigma * 1.25, think: prof.think * 1.3 };
+    else if (assist === 'hard') prof = { ...prof, z: prof.z * 1.2, sigma: prof.sigma * 0.8, think: prof.think * 0.85 };
     const me = rules.current;
     const opp = me === 1 ? 2 : 1;
     const t0 = performance.now();

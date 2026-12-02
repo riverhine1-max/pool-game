@@ -21,6 +21,18 @@ const DEFAULTS = {
   mode: '8ball',
   cue: 'maple',
   quality: 'auto',
+  aimAssist: 'normal',   // 'easy' full guide + gentler opponent | 'normal' | 'hard' short guide + sharper opponent
+  turnCard: true,        // the YOUR TURN / OPPONENT'S TURN banner
+  replays: 'big',        // 'all' | 'big' | 'off'  (shot replays)
+  calmLights: false,     // Calm Mode: each part can be quieted on its own
+  calmCrowd: false,
+  calmShake: false,
+  calmFlash: false,
+  ballStyle: 'off',      // Accessibility: 'off' | 'patterns' | 'contrast'
+  largeText: false,
+  muteIndicator: true,
+  reduceFlash: false,
+  hiGuides: false,
   motion: 'on',          // 'on' = always glide, 'system' = follow the OS reduce-motion setting
 };
 

@@ -172,3 +172,9 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
 - YOUR TURN / OPPONENT'S TURN card: grows from the middle of the table (200 ms), flips, holds 1.4 s, then shrinks into the name of the player whose turn it is (200 ms). Shown only when the turn changes hands and at the start of a rack, never in Practice, and it never blocks input.
 - Pocket Pull holds up to 1, 2 or 3 balls at levels 1, 2 and 3.
 - Arena light effects are deliberately calm: slow breathing glows and a gentle candle sway, no fast flicker or twinkle.
+
+## Settings: Aim Assist, Calm Mode, Accessibility
+- **Gameplay:** Aim Assist (Easy: full guide in every arena and a gentler opponent; Normal: as before; Hard: a short guide and a sharper opponent), Turn Card on/off, Shot Replays (All / Big Shots / Off; used by the replay step).
+- **Display > Calm Mode:** one master switch with four parts (quiet arena lights, quiet crowd cheers, no screen shake, softer power flashes).
+- **Accessibility:** colorblind-safe balls (patterns or high contrast, painted by `src/world/ballstyle.js` for the 3D balls, tray balls and the preview), large text, sound-off indicator, reduce flashing, high-visibility aim guides.
+- Panes with more than four rows scroll with a fade hint at the bottom.

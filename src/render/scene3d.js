@@ -60,6 +60,7 @@ export class Scene3D {
 
   /** Shake the whole table view (3D and overlay together): amp in pixels, dur in seconds. A bigger shake replaces a smaller one. */
   shake(amp = 10, dur = 0.5) {
+    if (this.calmShake) return;
     const cur = this._shake, now = performance.now();
     if (cur && cur.amp * Math.max(0, 1 - (now - cur.t0) / cur.dur) > amp) return;
     this._shake = { amp, t0: now, dur: dur * 1000 };
@@ -76,6 +77,12 @@ export class Scene3D {
   get hasCrowd() { return this.world.hasCrowd; }
   get crowdCheering() { return this.world.crowdCheering; }
   /** Flash the 3D table with a coloured light at plan position (x, y). */
+  /** Calm Mode and Reduce Flashing: { lights, crowd, shake, flash } (flash 0..1 scales light pulses and screen washes). */
+  setCalm({ lights = false, crowd = false, shake = false, flash = 1 } = {}) {
+    this.calmShake = shake;
+    if (this.world) this.world.calm = { lights, crowd, flash };
+    if (this.fx) this.fx.flashScale = flash;
+  }
   light(x, y, color, peak, dur) { this.world.pulseLight(x, y, color, peak, dur); }
 
   toWorld(x, y) { return this.overlay.toWorld(x, y); }

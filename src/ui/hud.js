@@ -12,7 +12,7 @@ function miniBall(id) {
   const base = BALL_CSS[id > 8 ? id - 8 : id];
   const el = document.createElement('span');
   el.className = 'mini off';
-  el.dataset.id = id;
+  el.dataset.id = id; el.dataset.n = id > 8 ? id - 8 : id;
   el.style.background = id > 8 ? `linear-gradient(180deg, #f7f3e6 0 24%, ${base} 24% 76%, #f7f3e6 76%)` : base;
   el.innerHTML = `<span>${id}</span>`;
   return el;
@@ -201,7 +201,13 @@ export class HUD {
     el.classList.add('show');
   }
   status(text) { $('status').textContent = text; }
-  show(on) { $('hud').classList.toggle('hidden', false); $('hud').classList.toggle('show', on); if (!on) this.cancelTurnCard(); }
+  /** The small speaker-off badge beside the menu button (Settings > Accessibility). */
+  muteIndicator() {
+    const el = $('mute-ind'); if (!el) return;
+    const s = this.settings, off = s.get('muteAll') === true || (s.get('musicVol') === 0 && s.get('sfxVol') === 0);
+    el.classList.toggle('hidden', !(off && s.get('muteIndicator') !== false));
+  }
+  show(on) { this.muteIndicator(); $('hud').classList.toggle('hidden', false); $('hud').classList.toggle('show', on); if (!on) this.cancelTurnCard(); }
 
   // ------------------------------------------------------------------ game state
 
@@ -288,7 +294,7 @@ export class HUD {
    */
   turnCard(game, intro) {
     if (intro) this._cardFor = null;
-    if (game.mode === 'practice' || game.over || game.hold || !this._tc) return;
+    if (game.mode === 'practice' || game.over || game.hold || !this._tc || this.settings.get('turnCard') === false) return;
     const who = game.rules.current;
     if (this._cardFor === who) return;
     this._cardFor = who;

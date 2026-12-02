@@ -60,6 +60,7 @@ export class World {
     this.scene.add(this.venues.walnut.group);
     this.room = this.venues.walnut; this.arena = arenaById('walnut');
     this.table = buildTable(); this.scene.add(this.table);
+    this.calm = { lights: false, crowd: false, flash: 1 };       // Settings > Display > Calm Mode
     this.balls = new Balls3D(); this.scene.add(this.balls.group);
     this.cue = new Cue3D('maple'); this.scene.add(this.cue.group); this.cue.group.visible = false;
     this._props();
@@ -434,6 +435,7 @@ export class World {
 
   /** Flash the table with a coloured light at plan position (x, y): peak intensity, decaying over `dur` seconds. */
   pulseLight(x, y, color = 0xffa040, peak = 9, dur = 0.7) {
+    peak *= this.calm.flash;
     this.fxLight.color.setHex(color); this.fxLight.position.copy(planToThree(x, y, 0.32));
     this._pulse = { t0: performance.now(), dur: dur * 1000, peak };
   }
@@ -445,13 +447,13 @@ export class World {
   }
 
   /** Cheer in the stands (only the World Championship Arena has a crowd). */
-  cheer(fraction, dur) { if (this.room && this.room.life) this.room.life.cheer(fraction, dur); }
+  cheer(fraction, dur) { if (this.calm.crowd) return; if (this.room && this.room.life) this.room.life.cheer(fraction, dur); }
   get crowdCheering() { return !!(this.room && this.room.life && this.room.life.cheering); }
   get hasCrowd() { return !!(this.room && this.room.life && this.room.life.hasCrowd); }
 
   update(dt) {
     this._tickPulse();
-    if (this.room && this.room.life) this.room.life.update(dt, this.room.art.visible ? this.room.art.material.opacity : 0);
+    if (this.room && this.room.life) this.room.life.update(dt, this.room.art.visible ? this.room.art.material.opacity * (this.calm.lights ? 0.3 : 1) : 0);
     const an = this.state.anim;
     if (!an) return;
     an.t = (performance.now() - an.start) / 1000;      // wall clock: a 0.8 s move is 0.8 s at any frame rate

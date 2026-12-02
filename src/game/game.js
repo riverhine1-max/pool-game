@@ -212,7 +212,7 @@ export class Game {
     const token = ++this._aiToken || (this._aiToken = 1);
     this.hud.thinking(true, this.names[1]);
     const plan = await this.ai.choose({
-      engine: this.engine, rules: this.rules, difficulty: this.difficulty, rng: this.rng,
+      engine: this.engine, rules: this.rules, difficulty: this.difficulty, assist: this.settings.get('aimAssist') || 'normal', rng: this.rng,
       calledPocketFor8: (p) => { this.calledPocket = p; },
     });
     this.hud.thinking(false);
@@ -935,9 +935,10 @@ export class Game {
     let guide = null;
     // Aiming help follows the opponent: Rookie is generous, World Champ shows only a short line. Practice has the full guide.
     const rank = { off: 0, short: 1, line: 2, pro: 3 };
+    const assist = this.settings.get('aimAssist') || 'normal';
     const cap = this.practice || this.twoPlayer ? 'pro' : ({ easy: 'pro', medium: 'pro', hard: 'line', impossible: 'short' }[this.difficulty] || 'pro');
-    const want = this.settings.get('guide') || 'pro';
-    const style = rank[want] <= rank[cap] ? want : cap;
+    // Easy: the full guide in every arena. Normal: as generous as the arena allows. Hard: a short line only.
+    const style = assist === 'easy' ? 'pro' : assist === 'hard' ? (this.practice || this.twoPlayer ? 'line' : 'short') : (rank[cap] >= rank.pro ? 'pro' : cap);
     if (humanAim && this.phase === 'aim' && style !== 'off') {
       guide = computeGuide(eng, this.aim);
       { const gp = this.powers[this.owner - 1]; if (gp && gp.armed === 'ghost' && gp.target != null) guide = null; }       // Ghost Shot draws its own dashed line through the ball
@@ -953,7 +954,7 @@ export class Game {
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
-      guide, guideStyle: style === 'short' ? 'line' : style,
+      guide, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,

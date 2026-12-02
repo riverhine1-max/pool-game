@@ -69,7 +69,7 @@ export class FX {
   }
   ring(o) { this.rings.push({ x: o.x, y: o.y, r0: o.r0 ?? 0.02, r1: o.r1 ?? 0.3, ttl: o.ttl ?? 0.5, age: -(o.delay || 0), col: o.col || COLORS.white, w: o.w ?? 0.012, a: o.a ?? 1, pow: o.pow ?? 0.6 }); }
   rayBurst(o) { this.rays.push({ x: o.x, y: o.y, n: o.n ?? 12, len: o.len ?? 0.5, ttl: o.ttl ?? 0.35, age: 0, col: o.col || COLORS.yellow, rot: rnd(TAU), spin: o.spin ?? 1.2, a: o.a ?? 0.8 }); }
-  flash(o) { this.flashes.push({ col: o.col || COLORS.white, a: o.a ?? 0.3, ttl: o.ttl ?? 0.3, age: 0 }); }
+  flash(o) { this.flashes.push({ col: o.col || COLORS.white, a: (o.a ?? 0.3) * (this.flashScale ?? 1), ttl: o.ttl ?? 0.3, age: 0 }); }
 
   // ---- stepping and drawing
   update(dt) {

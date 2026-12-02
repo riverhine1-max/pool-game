@@ -49,6 +49,11 @@ export class Balls3D {
 
   _crackTexture() { return crackTexture(); }
 
+  /** Swap every ball's colour map for a colorblind-safe look ('off' | 'patterns' | 'contrast'). */
+  setStyle(style) {
+    for (let id = 1; id < 16; id++) { const m = this.meshes[id].material; m.map = ballTexture(id, style); m.needsUpdate = true; }
+  }
+
   /**
    * The cue ball is plain white in ordinary play. This layers on the power looks:
    *   fx.armed   'explosion' thin orange cracks glow | 'ghost' a violet shimmer

@@ -93,6 +93,7 @@ export function tuftedLeather({ base = '#3b160c', w = 1024, h = 512 } = {}) {
 
 // ---------------------------------------------------------------------------------- balls
 
+import { paintPattern, HC_COLORS } from './ballstyle.js';
 const BALL_BASE = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#0b0b0d' };
 const ivory = '#f4efe0';
 const ballCache = new Map();
@@ -101,21 +102,26 @@ const ballCache = new Map();
  * Equirectangular map for a ball. The sphere's polar axis is the stripe axis: a stripe is a band
  * around the equator, and the two number discs sit on the equator at opposite sides.
  */
-export function ballTexture(id) {
-  if (ballCache.has(id)) return ballCache.get(id);
+export function ballTexture(id, style = 'off') {
+  const key = style === 'off' ? id : id + ':' + style;
+  if (ballCache.has(key)) return ballCache.get(key);
   const big = id === 1 || id === 8 || id === 9;          // the menu / board / results close-ups
   const W = big ? 2048 : 1024, H = W / 2;
   const c = canvas(W, H), g = c.getContext('2d');
-  const color = id === 0 ? ivory : BALL_BASE[id > 8 ? id - 8 : id];
+  const n = id > 8 ? id - 8 : id, hc = style === 'contrast' && id !== 0;
+  const color = id === 0 ? ivory : hc ? HC_COLORS[n] : BALL_BASE[n];
   const stripe = id > 8;
   g.fillStyle = stripe ? ivory : color; g.fillRect(0, 0, W, H);
   if (stripe) { g.fillStyle = color; g.fillRect(0, H * 0.5 - H * 0.2, W, H * 0.4); }
+  if (style === 'patterns' && id !== 0) { const s = W * 0.045; if (stripe) paintPattern(g, n, 0, H * 0.3, W, H * 0.4, s); else paintPattern(g, n, 0, 0, W, H, s); }
+  if (hc && stripe) { g.fillStyle = '#000'; for (const yy of [H * 0.3, H * 0.7 - H * 0.012]) g.fillRect(0, yy, W, H * 0.012); }
   if (id !== 0) {
     for (const lon of [0.25, 0.75]) {
-      const cx = lon * W, cy = H / 2, rr = H * 0.115;
+      const cx = lon * W, cy = H / 2, rr = H * (hc ? 0.15 : 0.115);
       g.save();
       g.translate(cx, cy);
       g.fillStyle = ivory; g.beginPath(); g.ellipse(0, 0, rr, rr, 0, 0, 6.3); g.fill();
+      if (hc) { g.strokeStyle = '#000'; g.lineWidth = rr * 0.12; g.stroke(); }
       g.fillStyle = '#121212'; g.textAlign = 'center'; g.textBaseline = 'middle';
       const txt = String(id);
       g.font = `700 ${txt.length > 1 ? rr * 1.25 : rr * 1.6}px "Oswald","Arial Narrow",Arial,sans-serif`;
@@ -126,7 +132,7 @@ export function ballTexture(id) {
   }
   const t = tex(c, { wrap: false, aniso: 16 });
   t.wrapS = THREE.RepeatWrapping;
-  ballCache.set(id, t);
+  ballCache.set(key, t);
   return t;
 }
 

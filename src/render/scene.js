@@ -92,7 +92,7 @@ export class Scene {
     }
     if (f.ghostCue && !this.overlayOnly) this._shadow(g, v.X(f.ghostCue.x), v.Y(f.ghostCue.y), rr, 0.6);
 
-    if (f.guide && f.guideStyle !== 'off') this._guide(g, v, f.guide, f.guideStyle, f.legalFirst);
+    if (f.guide && f.guideStyle !== 'off') { this._hi = !!f.hiGuides; this._guide(g, v, f.guide, f.guideStyle, f.legalFirst); }
     if (f.calledPocket != null) this._calledPocket(g, v, TABLE.pockets[f.calledPocket], f.time || 0);
     if (f.pocketHints) for (const i of f.pocketHints) this._pocketHint(g, v, TABLE.pockets[i], f.time || 0, i === f.calledPocket);
 
@@ -150,15 +150,16 @@ export class Scene {
     const rr = R * v.s;
     g.save();
     g.lineCap = 'round';
+    const HW = this._hi ? 2.3 : 1;                       // High-visibility guides: thicker, brighter lines
     // main aim line (starts at the ball's edge)
     const len = Math.hypot(ex - cx, ey - cy);
     const sx = cx + (ex - cx) / (len || 1) * rr * 1.05, sy = cy + (ey - cy) / (len || 1) * rr * 1.05;
     const grad = g.createLinearGradient(sx, sy, ex, ey);
-    grad.addColorStop(0, 'rgba(255,255,255,0.20)');
-    grad.addColorStop(0.2, 'rgba(255,255,255,0.72)');
-    grad.addColorStop(1, 'rgba(255,255,255,0.88)');
+    grad.addColorStop(0, `rgba(255,255,255,${this._hi ? 0.5 : 0.20})`);
+    grad.addColorStop(0.2, `rgba(255,255,255,${this._hi ? 1 : 0.72})`);
+    grad.addColorStop(1, `rgba(255,255,255,${this._hi ? 1 : 0.88})`);
     g.strokeStyle = grad;
-    g.lineWidth = Math.max(1.2, 1.5 * v.dpr);
+    g.lineWidth = Math.max(1.2, 1.5 * v.dpr) * HW;
     if (len > rr * 1.05) { g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke(); }
 
     if (gd.type === 'ball') {
@@ -167,7 +168,7 @@ export class Scene {
       // ghost ball
       g.fillStyle = `rgba(${col},0.07)`;
       g.strokeStyle = `rgba(${col},0.9)`;
-      g.lineWidth = Math.max(1.2, 1.6 * v.dpr);
+      g.lineWidth = Math.max(1.2, 1.6 * v.dpr) * HW;
       g.beginPath(); g.arc(ex, ey, rr, 0, Math.PI * 2); g.fill(); g.stroke();
       if (!ok) { // little cross on the ghost = foul warning
         const k = rr * 0.45;
@@ -180,14 +181,14 @@ export class Scene {
         const dx = gd.objDir.x, dy = -gd.objDir.y;
         const og = g.createLinearGradient(ox, oy, ox + dx * olen, oy + dy * olen);
         og.addColorStop(0, 'rgba(255,225,150,0.95)'); og.addColorStop(1, 'rgba(255,225,150,0)');
-        g.strokeStyle = og; g.lineWidth = Math.max(1.4, 2 * v.dpr);
+        g.strokeStyle = og; g.lineWidth = Math.max(1.4, 2 * v.dpr) * HW;
         g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + dx * olen, oy + dy * olen); g.stroke();
         if (gd.cueLen > 0.04) {
           const clen = 0.24 * v.s * Math.min(1, gd.cueLen * 1.3);
           const ccx = gd.cueDir.x, ccy = -gd.cueDir.y;
           const cg = g.createLinearGradient(ex, ey, ex + ccx * clen, ey + ccy * clen);
           cg.addColorStop(0, 'rgba(255,255,255,0.7)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
-          g.strokeStyle = cg; g.lineWidth = Math.max(1, 1.2 * v.dpr);
+          g.strokeStyle = cg; g.lineWidth = Math.max(1, 1.2 * v.dpr) * HW;
           g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + ccx * clen, ey + ccy * clen); g.stroke();
         }
       }
@@ -199,7 +200,7 @@ export class Scene {
         const bx = gd.bounce.x, by = -gd.bounce.y;
         const bg = g.createLinearGradient(ex, ey, ex + bx * blen, ey + by * blen);
         bg.addColorStop(0, 'rgba(255,255,255,0.45)'); bg.addColorStop(1, 'rgba(255,255,255,0)');
-        g.strokeStyle = bg; g.lineWidth = Math.max(1, 1.2 * v.dpr);
+        g.strokeStyle = bg; g.lineWidth = Math.max(1, 1.2 * v.dpr) * HW;
         g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + bx * blen, ey + by * blen); g.stroke();
       }
     }
