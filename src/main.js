@@ -247,6 +247,19 @@ function bookMatch(info) {
   progress.recordMatch({ won, flawless });
   return { rows, total, before, after: { level: progress.level, ...progress.progress }, unlocks: res.unlocks, flawless, won };
 }
+/** The match stats tiles: the person's own play (player 1). The win streak only counts matches against the computer. */
+function showStats(info, earned) {
+  const s = game.matchStats || {}, st = progress.stats;
+  const set = (id, v) => { $(id).textContent = v; };
+  set('rs-pots', s.pots || 0);
+  set('rs-acc', s.shots ? Math.round((s.hits / s.shots) * 100) + '%' : '—');
+  set('rs-run', s.bestRun || 0);
+  set('rs-best', s.bestShot ? `${s.bestShot}-BALL` : '—');
+  set('rs-powers', s.powers || 0);
+  const counted = !!earned;
+  set('rs-streak', counted ? st.streak : '—'); set('rs-streak-best', counted ? `BEST: ${st.bestStreak}` : '');
+  $('rs-streak-best').style.visibility = counted ? '' : 'hidden';
+}
 function showXP(e) {
   const box = $('res-xp'), none = $('res-noxp');
   if (!e) {
@@ -500,7 +513,7 @@ const flow = {
     const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
     if (reducedNow()) await move;
     else await sleep(dur * 780);                                          // the results panel rises as the camera settles
-    showXP(earned); on('results-screen', true);
+    showStats(info, earned); showXP(earned); on('results-screen', true);
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }

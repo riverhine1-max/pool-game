@@ -193,6 +193,17 @@
     <div class="res-rule"></div>
     <h2 id="res-title">RIVER WINS</h2>
     <div class="res-score"><i></i><span id="res-score">3 – 1</span><i></i></div>
+    <div id="res-stats" class="res-stats">
+      <div class="rs-head"><i></i><span>MATCH STATS</span><i></i></div>
+      <div class="rs-grid">
+        <div class="rs-tile"><b id="rs-pots">0</b><span>BALLS POTTED</span></div>
+        <div class="rs-tile"><b id="rs-acc">0%</b><span>ACCURACY</span></div>
+        <div class="rs-tile"><b id="rs-run">0</b><span>LONGEST RUN</span></div>
+        <div class="rs-tile"><b id="rs-best">&mdash;</b><span>BEST SHOT</span></div>
+        <div class="rs-tile streak"><b><svg class="flame" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 2c1 4-2 5.5-2 8.5 0 1.4.8 2.5 2 3 .2-1.5 1.2-2.4 2.2-3.6C15.8 12 17 13.700 17 16a5 5 0 0 1-10 0c0-2.4 1-4.2 2.3-6C10 8.2 11.8 6 12 2z" fill="#f1b14a"/></svg><em id="rs-streak">0</em></b><span>WIN STREAK</span><u id="rs-streak-best">BEST: 0</u></div>
+        <div class="rs-tile"><b id="rs-powers">0</b><span>POWERS USED</span></div>
+      </div>
+    </div>
     <div id="res-xp" class="res-xp hidden">
       <div class="xp-rows" id="xp-rows"></div>
       <div class="xp-total"><span>TOTAL</span><b id="xp-total">+0 XP</b></div>
@@ -222,19 +233,19 @@
       <div class="s-row"><label for="name-1">PLAYER 1 NAME</label><input id="name-1" class="s-text" type="text" maxlength="12" autocomplete="off" spellcheck="false"></div>
       <div class="s-row"><span class="s-lab" id="lab-race">RACE TO</span><div id="race-to" class="seg" role="radiogroup" aria-labelledby="lab-race">
         <button type="button" role="radio" data-v="1">1 RACK</button><button type="button" role="radio" data-v="3">3 RACKS</button><button type="button" role="radio" data-v="5">5 RACKS</button><button type="button" role="radio" data-v="7">7 RACKS</button></div></div>
-      <div class="s-row"><label for="tips-toggle">SHOW GAMEPLAY TIPS</label><span class="switch"><input id="tips-toggle" type="checkbox"><span class="slider"></span></span></div>
+      <div class="s-row"><label for="tips-toggle">SHOW GAMEPLAY TIPS</label><label class="switch"><input id="tips-toggle" type="checkbox"><span class="slider"></span></label></div>
       <div class="s-row cap"><span class="s-lab" id="lab-assist">AIM ASSIST<small>Easy: full guide lines, gentler opponent. Hard: short guide, sharper opponent.</small></span><div id="assist-select" class="seg" role="radiogroup" aria-labelledby="lab-assist">
         <button type="button" role="radio" data-v="easy">EASY</button><button type="button" role="radio" data-v="normal">NORMAL</button><button type="button" role="radio" data-v="hard">HARD</button></div></div>
-      <div class="s-row cap"><label for="turncard-toggle">TURN CARD<small>YOUR TURN / OPPONENT'S TURN banner</small></label><span class="switch"><input id="turncard-toggle" type="checkbox"><span class="slider"></span></span></div>
+      <div class="s-row cap"><label for="turncard-toggle">TURN CARD<small>YOUR TURN / OPPONENT'S TURN banner</small></label><label class="switch"><input id="turncard-toggle" type="checkbox"><span class="slider"></span></label></div>
       <div class="s-row cap"><span class="s-lab" id="lab-replays">SHOT REPLAYS<small>A slow-motion replay after a big shot</small></span><div id="replays-select" class="seg" role="radiogroup" aria-labelledby="lab-replays">
         <button type="button" role="radio" data-v="all">ALL</button><button type="button" role="radio" data-v="big">BIG SHOTS</button><button type="button" role="radio" data-v="off">OFF</button></div></div>
     </div>
     <div id="pane-display" class="s-pane" role="tabpanel" aria-labelledby="tab-display">
-      <div class="s-row calm cap"><label for="calm-toggle">CALM MODE<small>Quieter lights, softer effects, no screen shake</small></label><span class="switch"><input id="calm-toggle" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row sub"><label for="calm-lights">QUIET ARENA LIGHTS</label><span class="switch"><input id="calm-lights" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row sub"><label for="calm-crowd">QUIET CROWD CHEERS</label><span class="switch"><input id="calm-crowd" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row sub"><label for="calm-shake">NO SCREEN SHAKE</label><span class="switch"><input id="calm-shake" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row sub"><label for="calm-flash">SOFTER POWER FLASHES</label><span class="switch"><input id="calm-flash" type="checkbox"><span class="slider"></span></span></div>
+      <div class="s-row calm cap"><label for="calm-toggle">CALM MODE<small>Quieter lights, softer effects, no screen shake</small></label><label class="switch"><input id="calm-toggle" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row sub"><label for="calm-lights">QUIET ARENA LIGHTS</label><label class="switch"><input id="calm-lights" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row sub"><label for="calm-crowd">QUIET CROWD CHEERS</label><label class="switch"><input id="calm-crowd" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row sub"><label for="calm-shake">NO SCREEN SHAKE</label><label class="switch"><input id="calm-shake" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row sub"><label for="calm-flash">SOFTER POWER FLASHES</label><label class="switch"><input id="calm-flash" type="checkbox"><span class="slider"></span></label></div>
       <div class="s-row"><span class="s-lab" id="lab-motion">CAMERA MOVES</span><div id="motion-select" class="seg" role="radiogroup" aria-labelledby="lab-motion">
         <button type="button" role="radio" data-v="on">ANIMATED</button><button type="button" role="radio" data-v="system">FOLLOW SYSTEM</button></div></div>
       <div class="s-row"><span class="s-lab" id="lab-gfx">GRAPHICS</span><div id="quality-select" class="seg" role="radiogroup" aria-labelledby="lab-gfx">
@@ -243,17 +254,17 @@
     <div id="pane-audio" class="s-pane" role="tabpanel" aria-labelledby="tab-audio">
       <div class="s-row"><label for="music-volume">MUSIC VOLUME</label><span class="rng"><input id="music-volume" type="range" min="0" max="100" step="1"><b id="music-val">30%</b></span></div>
       <div class="s-row"><label for="sfx-volume">SOUND EFFECTS VOLUME</label><span class="rng"><input id="sfx-volume" type="range" min="0" max="100" step="1"><b id="sfx-val">65%</b></span></div>
-      <div class="s-row"><label for="ambience-toggle">AMBIENCE</label><span class="switch"><input id="ambience-toggle" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row"><label for="mute-toggle">MUTE ALL</label><span class="switch"><input id="mute-toggle" type="checkbox"><span class="slider"></span></span></div>
+      <div class="s-row"><label for="ambience-toggle">AMBIENCE</label><label class="switch"><input id="ambience-toggle" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row"><label for="mute-toggle">MUTE ALL</label><label class="switch"><input id="mute-toggle" type="checkbox"><span class="slider"></span></label></div>
     </div>
  <div id="pane-access" class="s-pane" role="tabpanel" aria-labelledby="tab-access">
       <div class="s-row balls"><span class="s-lab" id="lab-balls">COLORBLIND-SAFE BALLS</span><div id="balls-select" class="seg" role="radiogroup" aria-labelledby="lab-balls">
         <button type="button" role="radio" data-v="off">OFF</button><button type="button" role="radio" data-v="patterns">PATTERNS</button><button type="button" role="radio" data-v="contrast">CONTRAST</button></div></div>
       <div class="s-row prev"><canvas id="ball-preview" width="1200" height="150" aria-label="Preview of the ball style"></canvas></div>
-      <div class="s-row cap"><label for="largetext-toggle">LARGE TEXT<small>Bigger names, scores and turn card</small></label><span class="switch"><input id="largetext-toggle" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row cap"><label for="muteind-toggle">SHOW MUTE INDICATOR<small>A small speaker icon on the HUD when sound is off</small></label><span class="switch"><input id="muteind-toggle" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row"><label for="reduceflash-toggle">REDUCE FLASHING</label><span class="switch"><input id="reduceflash-toggle" type="checkbox"><span class="slider"></span></span></div>
-      <div class="s-row cap"><label for="higuides-toggle">HIGH-VISIBILITY GUIDES<small>Thicker, brighter aim lines</small></label><span class="switch"><input id="higuides-toggle" type="checkbox"><span class="slider"></span></span></div>
+      <div class="s-row cap"><label for="largetext-toggle">LARGE TEXT<small>Bigger names, scores and turn card</small></label><label class="switch"><input id="largetext-toggle" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row cap"><label for="muteind-toggle">SHOW MUTE INDICATOR<small>A small speaker icon on the HUD when sound is off</small></label><label class="switch"><input id="muteind-toggle" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row"><label for="reduceflash-toggle">REDUCE FLASHING</label><label class="switch"><input id="reduceflash-toggle" type="checkbox"><span class="slider"></span></label></div>
+      <div class="s-row cap"><label for="higuides-toggle">HIGH-VISIBILITY GUIDES<small>Thicker, brighter aim lines</small></label><label class="switch"><input id="higuides-toggle" type="checkbox"><span class="slider"></span></label></div>
     </div>
     <div class="board-btns"><button id="settings-back" class="bb back" type="button"><span>BACK</span></button><button id="settings-close" class="bb start" type="button"><span>DONE</span></button></div>
     <button id="settings-credits" class="s-credits" type="button">CREDITS</button>

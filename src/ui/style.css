@@ -713,3 +713,15 @@ body.balls-patterns .mini[data-n="7"]::after { background: repeating-linear-grad
 body.balls-patterns .mini[data-n="8"]::after { background: conic-gradient(rgba(255,255,255,.3) 25%, transparent 0 50%, rgba(255,255,255,.3) 0 75%, transparent 0) 0 0 / 6px 6px; }
 body.balls-contrast .mini { box-shadow: 0 0 0 1.5px #000, inset -2px -3px 4px rgba(0,0,0,.4); font-weight: 800; }
 body.balls-contrast .mini span { font-size: 9.5px; text-shadow: 0 0 2px #fff; }
+
+/* ---------------------------------------------------------------- 8. results: match stats tiles */
+.res-stats { width: 94%; margin-top: 1.8vh; }
+.rs-head { display: flex; align-items: center; justify-content: center; gap: .9vw; font-size: clamp(11px, 1.9vh, 20px); letter-spacing: .26em; color: #d9b15c; }
+.rs-head i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(217,177,92,.7)); } .rs-head i:last-child { background: linear-gradient(270deg, transparent, rgba(217,177,92,.7)); }
+.rs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .55vw; margin-top: 1vh; }
+.rs-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .9vh .2vw .8vh; border: 1px solid rgba(217,177,92,.55); border-radius: 6px; background: linear-gradient(180deg, rgba(12,34,32,.9), rgba(4,14,13,.95)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); min-height: 8.4vh; }
+.rs-tile b { display: inline-flex; align-items: center; gap: .25em; font-size: clamp(18px, 3.7vh, 38px); font-weight: 600; line-height: 1.05; color: #f3ead2; white-space: nowrap; }
+.rs-tile b em { font-style: normal; } .rs-tile .flame { width: .9em; height: .9em; }
+.rs-tile span { margin-top: .35vh; font-size: clamp(8px, 1.35vh, 14px); letter-spacing: .1em; color: #cdbf9f; text-align: center; white-space: nowrap; }
+.rs-tile u { text-decoration: none; margin-top: .4vh; padding: 0 .6vw; border: 1px solid rgba(217,177,92,.5); border-radius: 99px; font-size: clamp(8px, 1.25vh, 13px); letter-spacing: .1em; color: #d9b15c; }
+.rs-tile.streak { min-height: 10vh; }

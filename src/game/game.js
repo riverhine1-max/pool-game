@@ -27,6 +27,9 @@ const STEP = 1 / 240;
 const STRIKE_MS = 110;
 const PULL_MAX = 0.32;
 
+/** The numbers the results screen shows about the person's own play. */
+export const freshStats = () => ({ shots: 0, hits: 0, pots: 0, bestShot: 0, run: 0, bestRun: 0, powers: 0, banks: 0, combos: 0 });
+
 export class Game {
   /**
    * @param {object} deps { scene, audio, hud, storage }
@@ -61,7 +64,7 @@ export class Game {
     this.ai = new AIClient();
     this.lastTs = 0;
     this.powers = [new PowerSet(), new PowerSet()];
-    this.ledger = new Ledger(); this.xpMatch = false; this.practice = false;
+    this.ledger = new Ledger(); this.matchStats = freshStats(); this.xpMatch = false; this.practice = false;
     this.rewind = null; this.rewindHold = false; this.rewindT = 0; this.rewindAnim = null; this._shot = null;
     this._loop = this._loop.bind(this);
   }
@@ -76,7 +79,7 @@ export class Game {
     this.practice = mode === 'practice';
     if (this.practice) for (const ps of this.powers) ps.free = true;            // Practice: every power, unlimited
     this.xpMatch = !!xp && !this.twoPlayer && mode !== 'practice';
-    this.ledger = new Ledger(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null;
+    this.ledger = new Ledger(); this.matchStats = freshStats(); this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null;
     this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear(); if (this.audio) { this.audio.quiet = false; this.audio.suppressBallUntil = 0; }       // a restart or rematch clears every pending effect
     this._seed = seed ? (mode === '9ball' ? RACK_SEED_9 : RACK_SEED_8) : null;
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
@@ -725,7 +728,7 @@ export class Game {
 
   _takeSnapshot() {
     return {
-      balls: this.engine.balls.map((b) => ({ ...b })), rules: cloneRules(this.rules), score: [...this.score], lastBreaker: this.lastBreaker,
+      balls: this.engine.balls.map((b) => ({ ...b })), rules: cloneRules(this.rules), score: [...this.score], lastBreaker: this.lastBreaker, matchStats: { ...this.matchStats },
       powers: [this.powers[0].snapshot(), this.powers[1].snapshot()],
     };
   }
@@ -809,8 +812,19 @@ export class Game {
       else this.ledger.noteOpponentPots(legal.length);
     }
     sh.analysis = a;
+    if (player === 1 && this.mode !== 'practice') this._noteStats(a, legal.length, sh);
     this.rewind = (!result.gameOver && !result.cleared && !sh.brk && ps.canRewind()) ? { player, shot: sh.idx, snap: sh.snap } : null;
     this.hud.powers(this);
+  }
+
+  /** Per-match numbers for the results screen (player 1 only: the person at the keyboard). */
+  _noteStats(a, pots, sh) {
+    const s = this.matchStats;
+    s.shots++; if (pots > 0) s.hits++;
+    s.pots += pots; s.bestShot = Math.max(s.bestShot, pots);
+    s.run = pots > 0 ? s.run + pots : 0; s.bestRun = Math.max(s.bestRun, s.run);
+    if (sh.used) s.powers++;
+    if (a.bank) s.banks++; if (a.combo) s.combos++;
   }
 
   armPower(id) {
@@ -913,6 +927,7 @@ export class Game {
     if (this.scene.fx) { for (const f of a.from) { const sv = a.snap.balls.find((b) => b.id === f.id); if (sv && !sv.pocketed && Math.hypot(sv.x - f.x, sv.y - f.y) > 0.02) this.scene.fx.restored(sv.x, sv.y); } if (this.scene.light) this.scene.light(TABLE.L / 2, TABLE.W / 2, 0x3cc8ff, 2.5, 0.6); }
     this.rules = cloneRules(a.snap.rules); this.score = [...a.snap.score]; this.lastBreaker = a.snap.lastBreaker;
     this.powers[0].restore(a.snap.powers[0]); this.powers[1].restore(a.snap.powers[1]);
+    if (a.snap.matchStats) this.matchStats = { ...a.snap.matchStats };           // a rewound shot never happened
     this.powers[a.player - 1].spendSecond();                       // spent after the table is back
     if (this.xpMatch) this.ledger.revertShot(a.shot);              // the rewound shot gives its XP and charge back
     this.rewind = null; this.rewindHold = false; this._shot = null;
