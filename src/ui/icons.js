@@ -1,8 +1,11 @@
+import { ICON_ART } from './iconart.js';
+
 // Small SVG icons for the four powers, used in the match HUD, the Power Locker and the cue panel.
 
 const rays = (n, r0, r1, w) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return `<line x1="${32 + Math.cos(a) * r0}" y1="${32 + Math.sin(a) * r0}" x2="${32 + Math.cos(a) * r1}" y2="${32 + Math.sin(a) * r1}" stroke-width="${w}"/>`; }).join('');
 
 export function powerIcon(id, size = 40) {
+  if (ICON_ART[id]) return `<img class="pico" src="${ICON_ART[id]}" width="${size}" height="${size}" alt="" draggable="false">`;
   const head = `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">`;
   if (id === 'explosion') return `${head}<defs><radialGradient id="ex${size}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff2c8"/><stop offset=".45" stop-color="#ffa63a"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="30" fill="url(#ex${size})"/><g stroke="#ff9a2e" stroke-linecap="round">${rays(14, 14, 28, 2.6)}</g><circle cx="32" cy="32" r="9" fill="#f6e7c8"/></svg>`;
   if (id === 'ghost') return `${head}<circle cx="16" cy="34" r="11" fill="#9a6cff" fill-opacity=".25"/><circle cx="29" cy="32" r="12" fill="#a77bff" fill-opacity=".45"/><circle cx="46" cy="30" r="13" fill="#f4f0ff"/><circle cx="46" cy="30" r="13" fill="none" stroke="#c9b2ff" stroke-width="1.6"/></svg>`;

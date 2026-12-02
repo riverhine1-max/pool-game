@@ -811,6 +811,7 @@ if (world) {
 }
 venueUI(arenaById('walnut'));
 requestAnimationFrame(idle);
+$('rw-ico').innerHTML = powerIcon('second', 38);
 window.__app = { flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
 
 /** The menu reveal used on first open and on every return from a match: menu controls fade in as the camera settles into the menu framing. */

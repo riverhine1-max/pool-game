@@ -13,6 +13,7 @@ import { EightBall, validPlacement, nearestPlacement, respotPosition } from '../
 import { computeGuide } from '../render/guide.js';
 import { AIClient } from '../ai/aiClient.js';
 import { explosionHook, pullField } from '../physics/powers.js';
+import { flameStar, ghostCopies, pocketSwirl } from '../render/powerfx.js';
 import { PowerSet } from './powers.js';
 import { Ledger } from '../progress/ledger.js';
 import { analyseShot, legalPots } from '../progress/shots.js';
@@ -655,8 +656,8 @@ export class Game {
       const c = eng.cue, st = eng.ghost.state;
       return (g, v) => {
         if (st === 'passing') {
-          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(196,150,255,.95)'; g.lineWidth = 2.4 * v.dpr;
-          g.beginPath(); g.arc(v.X(c.x), v.Y(c.y), R * v.s * 1.3, 0, Math.PI * 2); g.stroke(); g.restore();
+          const sp = Math.hypot(c.vx, c.vy) || 1, ux = v.X(c.x + (c.vx / sp) * 0.1) - v.X(c.x), uy = v.Y(c.y + (c.vy / sp) * 0.1) - v.Y(c.y), ul = Math.hypot(ux, uy) || 1;
+          ghostCopies(g, v.X(c.x), v.Y(c.y), R * v.s, ux / ul, uy / ul);
         } else if (st === 'done' && sh.after && t - sh.after.t0 < 1.6) {
           const sp = Math.hypot(c.vx, c.vy); if (sp < 0.3) return;
           const dx = c.vx / sp, dy = c.vy / sp, hit = this._rayAhead(c.x, c.y, dx, dy, [sh.used.target]);
@@ -678,22 +679,21 @@ export class Game {
           const nxt = this._rayAhead(c.x, c.y, dx, dy, [tg]);                       // the dashed line runs through it to whatever is behind
           this._dashArrow(g, v, c.x + dx * R * 1.6, c.y + dy * R * 1.6, dx, dy, Math.max(0.05, (nxt ? nxt.t : this._railDist(c.x, c.y, dx, dy)) - R * 1.6), 'rgba(196,160,255,.92)');
         }
-        const cx = v.X(c.x), cy = v.Y(c.y), rr = R * v.s;                            // sparkles orbit the shimmering cue ball
-        for (let i = 0; i < 5; i++) { const a = t * 2 + i * 1.257; g.fillStyle = `rgba(210,170,255,${0.35 + 0.4 * Math.sin(t * 5 + i)})`; g.beginPath(); g.arc(cx + Math.cos(a) * rr * 1.45, cy + Math.sin(a) * rr * 1.45, 1.6 * v.dpr, 0, Math.PI * 2); g.fill(); }
+        { const ux = v.X(c.x + dx * 0.1) - v.X(c.x), uy = v.Y(c.y + dy * 0.1) - v.Y(c.y), ul = Math.hypot(ux, uy) || 1;       // violet copies trail behind the cue ball, as in the icon
+          ghostCopies(g, v.X(c.x), v.Y(c.y), R * v.s, ux / ul, uy / ul, 0.8 + 0.2 * pulse); }
       } else if (ps.armed === 'pull') {
         const sel = ps.target != null && TABLE.pockets[ps.target];
         for (const p of TABLE.pockets) {                                              // the chosen pocket is lit, the others are faint
           const on = sel && ps.target === p.index, px = v.X(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x))), py = v.Y(Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)));
           g.strokeStyle = on ? 'rgba(210,130,255,.95)' : 'rgba(190,110,255,.22)'; g.setLineDash([]);
           g.beginPath(); g.arc(px, py, 0.075 * v.s * (on ? 1.12 : 1), 0, Math.PI * 2); g.stroke();
-          if (on) { const gr = g.createRadialGradient(px, py, 0, px, py, 0.12 * v.s); gr.addColorStop(0, `rgba(200,130,255,${0.5 + 0.25 * pulse})`); gr.addColorStop(1, 'rgba(200,130,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, 0.12 * v.s, 0, Math.PI * 2); g.fill(); }
+          if (on) pocketSwirl(g, px, py, 0.08 * v.s, t, 0.9 + 0.1 * pulse);
         }
         const c = eng.cue, cx = v.X(c.x), cy = v.Y(c.y), rr = R * v.s;               // a thin purple band orbits the cue ball
         g.lineWidth = 1.6 * v.dpr;
         for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(190,120,255,${0.8 - i * 0.3})`; g.beginPath(); g.ellipse(cx, cy, rr * (1.55 + i * 0.25), rr * (0.7 + i * 0.1), t * (1.8 + i) + i, 0, Math.PI * 2); g.stroke(); }
       } else if (ps.armed === 'explosion') {
-        const c = eng.cue; g.strokeStyle = `rgba(255,140,40,${0.3 + 0.3 * pulse})`;
-        g.beginPath(); g.arc(v.X(c.x), v.Y(c.y), R * v.s * 1.6, 0, Math.PI * 2); g.stroke();
+        const c = eng.cue; flameStar(g, v.X(c.x), v.Y(c.y), R * v.s, t, 0.5 + 0.2 * pulse);
       }
       g.restore();
     };

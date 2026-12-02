@@ -228,7 +228,7 @@ export class World {
 
   /** Dress the results shot: the 8 or the 9, beside the pocket the match was won in. */
   setResults({ kind = 8, pocket = 4 } = {}) {
-    this.resultKind = kind;
+    this.resultKind = kind; this._resultsShown = true;
     const p = TABLE.pockets[pocket == null ? 4 : pocket];
     this.resultsFlip = p && p.x < TABLE.L / 2;           // the far end of the table is a half-turn round the room
     this._placeProps();
@@ -352,8 +352,10 @@ export class World {
     this.loadBall.visible = this.loadLamp.visible = has('loading');
     this.pickerProps.visible = has('picker');
     this.displayCue.group.visible = has('cues', 'menu', 'menuStart', 'players', 'career');
-    this.resultBalls.eight.visible = has('results') && this.resultKind !== 9;
-    this.resultBalls.nine.visible = has('results') && this.resultKind === 9;
+    // the ball that ended the match stays on the table in the main menu (and the other menu views) until the next match starts
+    const keep = this._resultsShown && has('menu', 'menuStart', 'players', 'career', 'cues');
+    this.resultBalls.eight.visible = (has('results') || keep) && this.resultKind !== 9;
+    this.resultBalls.nine.visible = (has('results') || keep) && this.resultKind === 9;
     this.resultCue.group.visible = has('results');
     this.board.visible = has('select');
   }

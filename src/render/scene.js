@@ -1,6 +1,7 @@
 // The scene: owns the canvas, the camera (table -> pixels) and draws every frame.
 
 import { TABLE } from '../physics/table.js';
+import { flameStar, rewindArrow, pocketSwirl } from './powerfx.js';
 import { R } from '../physics/constants.js';
 import { BallRenderer } from './ballSprite.js';
 import { paintTable, paintLamps } from './tableArt.js';
@@ -257,6 +258,7 @@ export class Scene {
         gr.addColorStop(0, `rgba(120,112,105,${0.28 * (1 - k)})`); gr.addColorStop(1, 'rgba(120,112,105,0)');
         g.fillStyle = gr; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, pr, 0, Math.PI * 2); g.fill();
       }
+      flameStar(g, cx, cy, R * v.s * 1.3, t * 3, Math.max(0, 1 - k * 1.6), 0);
       g.globalCompositeOperation = 'lighter';
       const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 2.6);
       core.addColorStop(0, `rgba(255,255,245,${Math.min(1, 1.3 * (1 - k * 1.4))})`); core.addColorStop(0.4, `rgba(255,214,140,${0.7 * (1 - k)})`); core.addColorStop(1, 'rgba(255,120,20,0)');
@@ -291,7 +293,7 @@ export class Scene {
       // Pocket Pull: tight purple orbital rings at the pocket and a short curved trail behind the bent ball
       const cx = v.X(Math.min(TABLE.L, Math.max(0, e.x))), cy = v.Y(Math.min(TABLE.W, Math.max(0, e.y))), fade = k < 0.1 ? k * 10 : Math.max(0, 1 - (k - 0.55) / 0.45);
       g.save(); g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 3; i++) { const rr = (0.05 + i * 0.017) * v.s; g.strokeStyle = `rgba(190,110,255,${0.8 * fade})`; g.lineWidth = (2.2 - i * 0.5) * v.dpr; g.setLineDash([7 * v.dpr, 5 * v.dpr]); g.lineDashOffset = -(e.t0 + k * 4) * (i % 2 ? -40 : 40) * v.dpr; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke(); }
+      pocketSwirl(g, cx, cy, 0.062 * v.s, t * 1 + e.t0, fade);
       g.setLineDash([]);
       if (e.pts && e.pts.length > 1) { g.lineCap = 'round'; for (let i = 1; i < e.pts.length; i++) { const a = e.pts[i - 1], b = e.pts[i], q = i / e.pts.length; g.strokeStyle = `rgba(190,120,255,${0.65 * q * fade})`; g.lineWidth = (1 + 4 * q) * v.dpr; g.beginPath(); g.moveTo(v.X(a.x), v.Y(a.y)); g.lineTo(v.X(b.x), v.Y(b.y)); g.stroke(); } }
       g.restore();
@@ -315,14 +317,12 @@ export class Scene {
       }
       g.restore();
     } else if (e.kind === 'starburst') {
-      // Second Chance, the moment it fires: an icy burst of rays around the cue ball
-      const cx = v.X(e.x), cy = v.Y(e.y), r = R * v.s * (1.5 + 3.2 * k), a = 1 - k;
+      // Second Chance, the moment it fires: the blue arrow sweeps round the cue ball
+      const cx = v.X(e.x), cy = v.Y(e.y), a = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
       g.save(); g.globalCompositeOperation = 'lighter';
-      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, `rgba(210,250,255,${0.85 * a})`); gr.addColorStop(0.35, `rgba(70,200,255,${0.4 * a})`); gr.addColorStop(1, 'rgba(40,160,255,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = `rgba(190,245,255,${0.9 * a})`; g.lineWidth = 1.6 * v.dpr; g.lineCap = 'round';
-      for (let i = 0; i < 12; i++) { const an = (i / 12) * Math.PI * 2 + 0.2, r0 = R * v.s * 1.1, r1 = r * (i % 2 ? 0.75 : 1.15); g.beginPath(); g.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1); g.stroke(); }
-      g.restore();
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * v.s * 4); gr.addColorStop(0, `rgba(190,245,255,${0.55 * a})`); gr.addColorStop(1, 'rgba(40,160,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * v.s * 4, 0, Math.PI * 2); g.fill(); g.restore();
+      rewindArrow(g, cx, cy, R * v.s, k, Math.max(0, a));
     } else if (e.kind === 'chalk') {
       g.save();
       for (const p of e.parts) {
