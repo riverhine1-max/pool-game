@@ -62,11 +62,12 @@ export const VIEWS = {
     focus: 4.4, aperture: 0.0008, maxblur: 0.006,
     light: { key: 2.8, fill: 0.7, hemi: 0.35, env: 0.35, kp: [2.2, 1.5, 0.8], kt: [5.5, 0.8, -0.6] },
   },
-  // the Daily Challenge wall: the camera glides right of the menu to the south wall, the board 70% of the frame wide (as on the Settings board)
+  // the Daily Challenge wall: the north wall behind the back table. The camera glides there from the menu (round the near end of the main
+  // table, see `via` in main.js), the board about 62% of the frame wide with the back table's near rail along the bottom.
   daily: {
-    pos: [-0.2, 0.66, 1.17], target: [-0.2, 0.93, 4.47], fov: 34,
+    pos: [4.2, 0.66, 0.76], target: [4.2, 0.93, -2.55], fov: 34,
     focus: 3.3, aperture: 0.0004, maxblur: 0.004,
-    light: { key: 2.8, fill: 0.55, kp: [-1.1, 1.4, 2.5], kt: [-0.2, 0.9, 4.5] },
+    light: { key: 2.8, fill: 0.55, kp: [3.2, 1.4, -0.2], kt: [4.2, 0.9, -2.6] },
   },
   select: {
     // the board is 70% of the frame wide at this distance (the reference measurement)

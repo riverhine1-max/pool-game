@@ -198,7 +198,7 @@ export class World {
     this.loadLamp.userData.glow[0].material.color.setRGB(1.0, 0.66, 0.26);       // a warm amber glow inside the shade
     this.pickerProps = buildPickerProps(); this.pickerProps.visible = false; this.props.add(this.pickerProps);
     this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
-    this.dailyBoard = buildSignBoard(); this.dailyBoard.visible = false; this.dailyBoard.rotation.y = Math.PI; this.dailyBoard.position.set(-0.2, 0.93, 4.53); this.scene.add(this.dailyBoard);
+    this.dailyBoard = buildSignBoard(); this.dailyBoard.visible = false; this.dailyBoard.position.set(4.2, 0.93, -2.65); this.scene.add(this.dailyBoard);
     this.dailyBoard.traverse((o) => { if (o.material && o.material.clearcoat !== undefined) { o.material.clearcoat = 0.04; o.material.roughness = 0.7; } });       // no hot reflections of the sconces on this board
     this._placeProps();
   }
@@ -399,7 +399,7 @@ export class World {
    * gameplay view is a dolly-zoom: the lens narrows while the camera rises, so by the end the
    * perspective frame is indistinguishable from the orthographic one, and the hand-over is exact.
    */
-  goTo(name, { duration = 0.8, orbit = false } = {}) {
+  goTo(name, { duration = 0.8, orbit = false, via = null } = {}) {
     return new Promise((resolve) => {
       const from = { pos: this.camera === this.ortho ? this._viewState('gameplay').pos.clone() : this.persp.position.clone(), target: null, st: this.state.cur };
       const a = this.state.cur, b = this._viewState(name);
@@ -415,6 +415,7 @@ export class World {
         this._setCeilings(false);
       }
       this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow, kp: this.lights.key.position.toArray(), kt: this.lights.key.target.position.toArray() }, lb: this._lightFor(name) } };
+      if (via) this.state.anim.via = new THREE.Vector3(...via);        // the camera curves through this point instead of cutting straight across
       if (b.ortho && !a.ortho) {
         // Into the overhead: orbit up over the table while the lens narrows, keeping the table framed the whole way,
         // so the perspective view converges on the orthographic one with no jump (and never leaves the room's walls).
@@ -465,7 +466,7 @@ export class World {
     const { a, b } = an;
     if (an.orbit) { this._orbit(an, e, k); return; }
     const cur = {
-      pos: a.pos.clone().lerp(b.pos, e), target: a.target.clone().lerp(b.target, e),
+      pos: an.via ? new THREE.Vector3().addScaledVector(a.pos, (1 - e) * (1 - e)).addScaledVector(an.via, 2 * (1 - e) * e).addScaledVector(b.pos, e * e) : a.pos.clone().lerp(b.pos, e), target: a.target.clone().lerp(b.target, e),
       fov: THREE.MathUtils.lerp(a.fov, b.fov, e), up: a.up.clone().lerp(b.up, e * e).normalize(),
       focus: THREE.MathUtils.lerp(a.focus, b.focus, e), aperture: THREE.MathUtils.lerp(a.aperture, b.aperture, e), maxblur: THREE.MathUtils.lerp(a.maxblur, b.maxblur, e),
       dof: (a.dof || b.dof) && !(b.ortho && k > 0.92), ortho: false,

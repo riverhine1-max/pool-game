@@ -118,7 +118,7 @@ function floatBoard(el) {
 }
 function positionBoardUI() {
   placeBoard($('board-ui'));
-  if (world) placeBoard($('daily-board'), world.dailyBoard, -1);
+  if (world) placeBoard($('daily-board'), world.dailyBoard, 1);
   if (settingsMode === 'floating') floatBoard($('settings-board')); else placeBoard($('settings-board'));
   requestAnimationFrame(() => placePills());       // the pills follow the board's size
 }
@@ -164,6 +164,7 @@ function matchPowers({ practice, two, difficulty }) {
 }
 
 // ------------------------------------------------------------------ Daily Challenge
+const DAILY_VIA = [1.5, 0.95, 1.9];                       // the camera swings round the south side of the main table on its way to the back table
 const daily = new DailyStore();
 let chal = null;                                        // the challenge being played: { def, best }
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'], WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -613,8 +614,8 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.unlock(); audio.play('tick');
     renderDaily(); on('menu-screen', false);
-    const move = cam.go('daily', 1.7);
-    await sleep(reducedNow() ? 0 : 1150);
+    const dur = 2.6, move = cam.go('daily', dur, { via: DAILY_VIA });            // down the room, round the near end of the main table, to the back table
+    await sleep(reducedNow() ? 0 : dur * 720);
     positionBoardUI(); on('daily-screen', true);
     await move;
     this.busy = false;
@@ -622,8 +623,8 @@ const flow = {
   async dailyToMenu() {
     if (this.busy) return; this.busy = true;
     audio.play('back'); on('daily-screen', false);
-    const move = cam.go('menu', 1.6);
-    await sleep(reducedNow() ? 0 : 1000); on('menu-screen', true); moveUnderline(items[0]);
+    const dur = 2.4, move = cam.go('menu', dur, { via: DAILY_VIA });
+    await sleep(reducedNow() ? 0 : dur * 620); on('menu-screen', true); moveUnderline(items[0]);
     await move; currentView = 'menu';
     this.busy = false;
   },
@@ -640,7 +641,7 @@ const flow = {
     game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], challenge: def });
     applyPlayModes();
     chal = { def, best: 0 }; document.body.classList.add('challenge'); updateChalHud();
-    await cam.go('gameplay', 1.7);                 // the same orbit up over the table as a match
+    await cam.go('gameplay', 2.5);                 // ONE unbroken move: from the back table, across the room and up into the overhead of the main table
     hud.show(true); hud.layout(scene); game.release();
     this.busy = false;
   },
@@ -648,8 +649,8 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.play('tick'); on('results-screen', false); leaveChallenge(); game.stop();
     renderDaily();
-    const move = cam.go('daily', 2.0);
-    await sleep(reducedNow() ? 0 : 1300); positionBoardUI(); on('daily-screen', true);
+    const move = cam.go('daily', 2.6);
+    await sleep(reducedNow() ? 0 : 1800); positionBoardUI(); on('daily-screen', true);
     await move;
     this.busy = false;
   },

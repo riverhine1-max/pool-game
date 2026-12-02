@@ -227,7 +227,7 @@ export function buildRoom() {
 
   // --- lamps over the main table (and a pair over the second table)
   const lamps = [];
-  for (const [x, y, z, r, intensity] of [[-1.2, 1.15, -1.25, 0.2, 0.5], [1.2, 1.15, -1.25, 0.2, 0.5], [3.5, 1.45, -1.9, 0.2, 0.3], [4.45, 1.5, -1.9, 0.2, 0.3]]) {
+  for (const [x, y, z, r, intensity] of [[-1.2, 1.15, -1.25, 0.2, 0.5], [1.2, 1.15, -1.25, 0.2, 0.5], [3.5, 2.15, -1.9, 0.2, 0.3], [4.45, 2.15, -1.9, 0.2, 0.3]]) {
     const l = buildLamp({ radius: r, height: r * 0.8, drop: 3.2 - y, intensity }); l.position.set(x, y, z); lamps.push(l); g.add(l);
   }
   const hanging = lamps.slice(0, 2);
@@ -236,51 +236,46 @@ export function buildRoom() {
   const sofa = buildSofa(); sofa.position.set(0.55, FLOOR_Y, -2.15); dress.add(sofa);
   const side = buildSideTable(); side.position.set(-0.75, FLOOR_Y, -2.2); dress.add(side);
   const plant = buildPlant(0.95); plant.position.set(-1.25, FLOOR_Y, -2.35); dress.add(plant);
-  const plant2 = buildPlant(0.8); plant2.position.set(5.6, FLOOR_Y, -2.2); dress.add(plant2);
+  const plant2 = buildPlant(0.8); plant2.position.set(6.5, FLOOR_Y, -2.2); dress.add(plant2);
   const rack2 = buildCueRack(5); rack2.position.set(1.75, FLOOR_Y + 0.55, -2.64); dress.add(rack2);
   const pic = buildPicture(0.9, 1.15, 'rack'); pic.position.set(-0.2, 0.95, -2.66); dress.add(pic);
   const pic2 = buildPicture(1.0, 0.8, 'lone'); pic2.position.set(-4.0, 0.9, -2.66); dress.add(pic2);
   const second = buildSecondTable(); second.position.set(4.3, FLOOR_Y + 0.82, -1.0); dress.add(second);
 
-  // --- the south wall: the Daily Challenge board hangs here (the camera glides over from the main menu).
-  // Deep teal wall between brass pilasters over a raised-panel walnut wainscot, a brass sconce each side, a framed photo,
-  // a cue rack, the end of a leather chesterfield and a candle on a brass table. The light pools are painted into the wall.
+  // --- the Daily Challenge wall: the north wall behind the back table. The camera glides here from the main menu and the board hangs
+  // on it. A deep teal feature wall between brass pilasters over a raised-panel walnut wainscot, a brass sconce each side, a framed
+  // photo and a cue rack. The light pools are painted into the wall texture.
   {
-    const X0 = -0.2, flipY = Math.PI, zW = 4.585, brass = BRASS();
+    const X0 = 4.2, zW = -2.685, brass = BRASS(), room = 1;           // room = +1: "toward the room" is +z on this wall
     const tealTex = canvasTex(2048, 1024, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#04201e'); g.addColorStop(0.45, '#0d4a44'); g.addColorStop(1, '#0a3834'); c.fillStyle = g; c.fillRect(0, 0, w, h);
       for (let x = 0; x < w; x += 22) { c.fillStyle = (x / 22) % 4 === 0 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.025)'; c.fillRect(x, 0, 5, h); }       // fine vertical fluting
       const pool = (u, v, rx, ry, a, col = '255,170,80') => { c.save(); c.translate(u * w, v * h); c.scale(1, ry / rx); const r = c.createRadialGradient(0, 0, 0, 0, 0, rx); r.addColorStop(0, `rgba(${col},${a})`); r.addColorStop(1, `rgba(${col},0)`); c.fillStyle = r; c.beginPath(); c.arc(0, 0, rx, 0, 6.3); c.fill(); c.restore(); };
-      const SC = [0.5 - 1.32 / 9, 0.5 + 1.32 / 9];                                                                                                          // the plane is turned round, so +x runs to the left of the picture
-      for (const u of SC) { pool(u, 0.56, 330, 420, 0.4); pool(u, 0.52, 110, 140, 0.22, '255,215,140'); }
+      const span = 4.6;                                                                                                                                      // metres of wall in this texture
+      for (const u of [0.5 - 1.32 / span, 0.5 + 1.32 / span]) { pool(u, 0.56, 300, 420, 0.4); pool(u, 0.52, 100, 140, 0.22, '255,215,140'); }
       pool(0.5, 0.62, 640, 360, 0.2, '255,190,110');
       const vg = c.createLinearGradient(0, 0, 0, h); vg.addColorStop(0, 'rgba(0,0,0,0.55)'); vg.addColorStop(0.35, 'rgba(0,0,0,0)'); vg.addColorStop(0.9, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.4)'); c.fillStyle = vg; c.fillRect(0, 0, w, h);
     });
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.7), new THREE.MeshBasicMaterial({ map: tealTex, toneMapped: false })); wall.rotation.y = flipY; wall.position.set(X0, 0.5 + 1.35, zW); dress.add(wall);
-    // brass pilasters either side, a brass picture rail and the wainscot cap
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.7), new THREE.MeshBasicMaterial({ map: tealTex, toneMapped: false })); wall.position.set(X0, 0.5 + 1.35, zW); dress.add(wall);
+    // brass-lined pilasters at the edges of the feature wall (and a walnut one either end to hide the seam), a wainscot cap and a raised-panel wainscot
     for (const sx of [-1, 1]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.7, 0.03), new THREE.MeshStandardMaterial({ color: 0x3a1a0c, roughness: 0.5 })); strip.position.set(X0 + sx * 1.74, 1.85, zW - 0.02); dress.add(strip);
-      for (const dx of [-0.05, 0.05]) { const line = new THREE.Mesh(new THREE.BoxGeometry(0.008, 2.7, 0.012), brass); line.position.set(X0 + sx * 1.74 + dx, 1.85, zW - 0.04); dress.add(line); }
+      for (const [dx, w] of [[1.74, 0.09], [2.3, 0.14]]) { const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 2.7, 0.03), new THREE.MeshStandardMaterial({ color: 0x3a1a0c, roughness: 0.5 })); strip.position.set(X0 + sx * dx, 1.85, zW + room * 0.02); dress.add(strip); }
+      for (const dx of [-0.05, 0.05]) { const line = new THREE.Mesh(new THREE.BoxGeometry(0.008, 2.7, 0.012), brass); line.position.set(X0 + sx * 1.74 + dx, 1.85, zW + room * 0.04); dress.add(line); }
     }
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(16, 0.07, 0.08), new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 1024, h: 128, base: '#4a2410', dark: '#1a0a04', light: '#7a3a1a', seed: 73, repeat: [6, 1] }), roughness: 0.4, clearcoat: 0.5 })); cap.position.set(1, 0.52, zW - 0.04); dress.add(cap);
-    const capBrass = new THREE.Mesh(new THREE.BoxGeometry(16, 0.012, 0.012), brass); capBrass.position.set(1, 0.555, zW - 0.085); dress.add(capBrass);
-    // raised-panel walnut wainscot
     const woodM = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 512, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 74, repeat: [1, 1] }), roughness: 0.42, clearcoat: 0.5 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(16, 0.5, 0.04), new THREE.MeshStandardMaterial({ color: 0x24100a, roughness: 0.55 })); base.position.set(1, 0.25, zW - 0.02); dress.add(base);
-    for (let i = -10; i <= 10; i++) {
-      const px = X0 + i * 0.95, pm = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.36, 0.03), woodM); pm.position.set(px, 0.27, zW - 0.05); dress.add(pm);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.07, 0.08), woodM); cap.position.set(X0, 0.52, zW + room * 0.04); dress.add(cap);
+    const capBrass = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.012, 0.012), brass); capBrass.position.set(X0, 0.555, zW + room * 0.085); dress.add(capBrass);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.5, 0.04), new THREE.MeshStandardMaterial({ color: 0x24100a, roughness: 0.55 })); base.position.set(X0, 0.25, zW + room * 0.02); dress.add(base);
+    for (let i = -2; i <= 2; i++) {
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.36, 0.03), woodM); pm.position.set(X0 + i * 0.95, 0.27, zW + room * 0.05); dress.add(pm);
       const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.8, 0.36, 0.03)), new THREE.LineBasicMaterial({ color: 0xb98d3a })); edge.position.copy(pm.position); dress.add(edge);
     }
     for (const sx of [-1, 1]) {
-      const sc = buildSconce(); sc.rotation.y = flipY; sc.position.set(X0 + sx * 1.32, 1.68, zW - 0.015); dress.add(sc);
-      const gp = glowPlane(1.0, 1.0, [255, 175, 85], 0.3); gp.rotation.y = flipY; gp.position.set(X0 + sx * 1.32, 1.6, zW - 0.05); dress.add(gp);
+      const sc = buildSconce(); sc.position.set(X0 + sx * 1.32, 1.68, zW + room * 0.015); dress.add(sc);
+      const gp = glowPlane(1.0, 1.0, [255, 175, 85], 0.3); gp.position.set(X0 + sx * 1.32, 1.6, zW + room * 0.05); dress.add(gp);
     }
-    // framed photograph on the left, a cue rack on the right
-    const pic = buildPicture(0.46, 0.58, 'lone'); pic.rotation.y = flipY; pic.position.set(X0 + 1.34, 1.1, zW - 0.05); dress.add(pic);
-    const rackS = buildCueRack(4); rackS.rotation.y = flipY; rackS.scale.setScalar(0.62); rackS.position.set(X0 - 1.5, 0.3, zW - 0.03); dress.add(rackS);
-    // the end of a leather chesterfield, and a candle on a brass side table
-    const sofaS = buildSofa(); sofaS.rotation.y = flipY; sofaS.position.set(X0 + 2.55, FLOOR_Y, 4.12); dress.add(sofaS);
-    const sideS = buildSideTable(); sideS.position.set(X0 + 1.5, FLOOR_Y, 4.2); sideS.scale.setScalar(0.85); dress.add(sideS);
+    const pic = buildPicture(0.46, 0.58, 'lone'); pic.position.set(X0 - 1.34, 1.1, zW + room * 0.05); dress.add(pic);
+    const rackS = buildCueRack(4); rackS.scale.setScalar(0.62); rackS.position.set(X0 + 1.5, 0.3, zW + room * 0.03); dress.add(rackS);
   }
 
   // warm washes on the panelling around the lamps
