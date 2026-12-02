@@ -17,7 +17,7 @@ const KINDS = [
   { name: 'SIDE POCKET', stars: 2, kind: 'pocket', pocket: 4, balls: 3, goal: 'Pocket the 8 in the side pocket', win: 1.2 },
   { name: 'BANK ON IT', stars: 2, kind: 'bank', balls: 2, goal: 'Pocket a ball off a rail', win: 1.2 },
   { name: 'COMBO KING', stars: 2, kind: 'combo', balls: 3, goal: 'Pocket a ball with a combination shot', win: 1.2, near: true, spread: 0.3 },
-  { name: 'TRIPLE THREAT', stars: 3, kind: 'pots', n: 3, balls: 5, goal: 'Pocket 3 balls in a single shot', win: 1.0, near: true, spread: 0.2 },
+  { name: 'CLUSTER BUSTER', stars: 3, kind: 'pots', n: 2, balls: 6, goal: 'Pocket 2 balls out of the cluster', win: 1.0, near: true, spread: 0.15 },   // (3 balls in one shot was tried at up to 4000 layouts per run: no layout left a margin a person could hit)
   { name: 'LONG BANK', stars: 3, kind: 'bank', balls: 1, goal: 'Bank the ball into a pocket', win: 1.0 },
 ];
 if (process.argv[2] === 'merge') {
