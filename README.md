@@ -168,3 +168,7 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
   Championship Arena an instanced crowd (a random half of the stands cheers for every ball that drops; the whole crowd cheers
   when the match ends, then the camera leaves the table for the win/lose shot).
 - Powers On is locked until level 3 (the level of the first power).
+- Returning to the main menu from a match or Practice retraces the move into a match: the camera lifts off the overhead and swings down into the menu framing.
+- YOUR TURN / OPPONENT'S TURN card: grows from the middle of the table (200 ms), flips, holds 1.4 s, then shrinks into the name of the player whose turn it is (200 ms). Shown only when the turn changes hands and at the start of a rack, never in Practice, and it never blocks input.
+- Pocket Pull holds up to 1, 2 or 3 balls at levels 1, 2 and 3.
+- Arena light effects are deliberately calm: slow breathing glows and a gentle candle sway, no fast flicker or twinkle.

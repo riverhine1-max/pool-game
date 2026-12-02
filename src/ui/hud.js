@@ -75,6 +75,7 @@ export class HUD {
     const cx = (L + Rr) / 2, cy = (T + B) / 2, tw = Rr - L;
     const rs = document.documentElement.style;
     const put = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
+    this._tc = { x: cx, y: cy };                                // the turn card grows out of the middle of the table
     put($('status'), L + tw * 0.27, B - wood);
     { const sb = $('scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
     const pw = $('power-hud');
@@ -200,7 +201,7 @@ export class HUD {
     el.classList.add('show');
   }
   status(text) { $('status').textContent = text; }
-  show(on) { $('hud').classList.toggle('hidden', false); $('hud').classList.toggle('show', on); }
+  show(on) { $('hud').classList.toggle('hidden', false); $('hud').classList.toggle('show', on); if (!on) this.cancelTurnCard(); }
 
   // ------------------------------------------------------------------ game state
 
@@ -275,8 +276,57 @@ export class HUD {
     this.status(text);
     this.setLocked(!game.humanTurn() || game.phase === 'rolling' || !!game.hold);
     this.coach(game);
-    if (intro && game.mode !== 'practice') this.toast(r.phase === 'break' ? (mine(who) ? 'BREAK SHOT' : `${nm} BREAKS`) : '', '', mine(who) ? 'YOUR TURN' : (two ? `${nm}'S TURN` : ''));
+    if (intro && game.mode !== 'practice') this.toast(r.phase === 'break' ? (mine(who) ? 'BREAK SHOT' : `${nm} BREAKS`) : '');
+    this.turnCard(game, intro);
     game.audio.setRolling(0);
+  }
+
+  /**
+   * YOUR TURN / OPPONENT'S TURN: a small card grows out of the middle of the table, flips to its face, holds for 1.4 s, then shrinks and
+   * flies to the name of the player whose turn it is, which lights up. 200 ms in, 200 ms out, never blocks input. Shown only when the turn
+   * changes hands (and at the start of a rack), never in Practice.
+   */
+  turnCard(game, intro) {
+    if (intro) this._cardFor = null;
+    if (game.mode === 'practice' || game.over || game.hold || !this._tc) return;
+    const who = game.rules.current;
+    if (this._cardFor === who) return;
+    this._cardFor = who;
+    this.showTurnCard(game, who);
+  }
+
+  cancelTurnCard() {
+    if (this._cardAnim) { for (const a of this._cardAnim) a.cancel(); this._cardAnim = null; }
+    $('turn-card').style.opacity = '0'; $('turn-ring').style.opacity = '0';
+  }
+
+  showTurnCard(game, who) {
+    const el = $('turn-card'), ring = $('turn-ring');
+    if (!el.animate) return;
+    this.cancelTurnCard();
+    const two = game.twoPlayer, mine = who === 1;                 // player 1 is always gold (the cue ball); player 2 / the opponent is teal (the 8)
+    el.className = mine ? 'gold' : 'teal';
+    el.querySelector('.tc-text').textContent = two ? `${game.names[who - 1]}'S TURN` : (mine ? 'YOUR TURN' : "OPPONENT'S TURN");
+    const nm = $('name' + who).getBoundingClientRect();
+    const dx = nm.left + nm.width / 2 - this._tc.x, dy = nm.top + nm.height / 2 - this._tc.y;
+    el.style.left = this._tc.x + 'px'; el.style.top = this._tc.y + 'px';
+    const T = (x, y, sx, sy, ry) => `translate(-50%, -50%) translate(${x}px, ${y}px) perspective(700px) rotateY(${ry}deg) scale(${sx}, ${sy})`;
+    const IN = 200, HOLD = 1400, OUT = 200, N = IN + HOLD + OUT;
+    const kf = [
+      { offset: 0, opacity: 0, transform: T(0, 0, 0.1, 0.1, 0), easing: 'ease-out' },                                  // GROW: out of the middle as a glowing seed
+      { offset: IN * 0.35 / N, opacity: 1, transform: T(0, 0, 0.5, 0.45, 0) },
+      { offset: IN * 0.7 / N, opacity: 1, transform: T(0, 0, 0.85, 0.85, 84) },                    // FLIP: edge-on
+      { offset: IN / N, opacity: 1, transform: T(0, 0, 1, 1, 0), easing: 'ease-in' },              // REVEAL
+      { offset: (IN + HOLD) / N, opacity: 1, transform: T(0, 0, 1, 1, 0), easing: 'ease-in' },
+      { offset: 1, opacity: 0.0, transform: T(dx, dy, 0.28, 0.28, 0) },                            // DOCK: shrinks to the player's name
+    ];
+    el.style.opacity = '';
+    const a1 = el.animate(kf, { duration: N, easing: 'linear', fill: 'both' });
+    ring.className = mine ? 'gold' : 'teal';
+    Object.assign(ring.style, { left: nm.left - 10 + 'px', top: nm.top - 2 + 'px', width: nm.width + 20 + 'px', height: nm.height + 4 + 'px' });
+    const a2 = ring.animate([{ opacity: 0, transform: 'scale(1.18)' }, { opacity: 1, transform: 'scale(1)', offset: 0.18 }, { opacity: 1, offset: 0.55 }, { opacity: 0, transform: 'scale(1)' }], { duration: 800, delay: N - OUT * 0.5, easing: 'ease-out', fill: 'both' });
+    this._cardAnim = [a1, a2];
+    a2.finished.then(() => { if (this._cardAnim && this._cardAnim[0] === a1) { a1.cancel(); a2.cancel(); this._cardAnim = null; el.style.opacity = '0'; ring.style.opacity = '0'; } }, () => {});
   }
 
   afterShot(game, result, prevPlayer) {

@@ -38,7 +38,7 @@ export function explosionHook({ radius, peak, isLegal }) {
  * (the game-winning ball) are never touched. The ball still has to cross the normal pocket edge to drop.
  * `f.pulled` is the set of balls the pull has acted on, for the visuals.
  */
-export function pullField({ pocket, radius, bendDeg, pull = 2.6, eligible }) {
+export function pullField({ pocket, radius, bendDeg, pull = 2.6, maxBalls = Infinity, eligible }) {
   const max = (bendDeg * Math.PI) / 180;
   const used = new Map();                        // ball id -> angle already bent
   const bend = (b, dt, dx, dy, d) => {
@@ -62,6 +62,7 @@ export function pullField({ pocket, radius, bendDeg, pull = 2.6, eligible }) {
     if (b.pocketed || b.id === 0 || !eligible(b.id)) return null;
     const dx = pocket.x - b.x, dy = pocket.y - b.y, d = Math.hypot(dx, dy);
     if (d > radius || d < pocket.r * 0.6) return null;
+    if (!f.pulled.has(b.id) && f.pulled.size >= maxBalls) return null;        // the pull holds only so many balls: 1, 2 or 3 by level (first come, first pulled)
     const k = pull * Math.pow(1 - d / radius, 0.7);          // m/s^2 toward the pocket
     let ax = (dx / d) * k, ay = (dy / d) * k;
     const bd = bend(b, dt, dx, dy, d); if (bd) { ax += bd[0]; ay += bd[1]; }

@@ -648,3 +648,21 @@ body.reduced .ld-dust i, body.reduced .ld-lamp { animation: none; }
 @keyframes resRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes resGlow { 0%, 100% { text-shadow: 0 2px 18px rgba(0,0,0,.6); } 40% { text-shadow: 0 0 26px rgba(255,214,120,.75), 0 2px 18px rgba(0,0,0,.6); } }
 @media (prefers-reduced-motion: reduce) { #results-screen .results-panel > * { opacity: 1; transform: none; animation: none !important; } }
+
+/* ---------------------------------------------------------------- 6. turn card: grows from the table's middle, flips, docks into the player's name */
+#turn-card { position: fixed; z-index: 14; pointer-events: none; opacity: 0; will-change: transform, opacity; }
+.tc-face { display: flex; align-items: center; gap: 1.1vw; padding: 1.2vh 2.2vw 1.2vh 1.2vw; border-radius: 999px; border: 2px solid var(--tc); background: linear-gradient(180deg, rgba(16,14,10,.96), rgba(5,5,4,.97)); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 28px var(--tcg), inset 0 0 18px rgba(255,255,255,.04); white-space: nowrap; }
+.tc-face i { width: 1px; align-self: stretch; margin: .5vh 0; background: linear-gradient(180deg, transparent, var(--tc), transparent); opacity: .7; }
+.tc-text { font-size: clamp(22px, 5.2vh, 52px); font-weight: 600; letter-spacing: .06em; color: #f3ead2; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+.tc-ball { width: clamp(30px, 7.2vh, 70px); height: clamp(30px, 7.2vh, 70px); border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: clamp(14px, 3.3vh, 32px); color: #111; box-shadow: inset -3px -4px 8px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.6); }
+#turn-card.gold { --tc: #e8c25f; --tcg: rgba(240,190,80,.55); }
+#turn-card.teal { --tc: #43e0d0; --tcg: rgba(40,220,205,.5); }
+#turn-card.gold .tc-ball { background: radial-gradient(circle at 34% 30%, #fffdf2, #e9dfc0 55%, #b9ab82); }
+#turn-card.teal .tc-ball { background: radial-gradient(circle at 34% 30%, #4a4a4e, #0d0d0f 62%); color: #111; position: relative; }
+#turn-card.teal .tc-ball { color: #111; }
+#turn-card.teal .tc-ball::before { content: ""; position: absolute; width: 46%; height: 46%; border-radius: 50%; background: #f4efe2; }
+#turn-card.teal .tc-ball { font-size: 0; }
+#turn-card.teal .tc-ball::after { content: "8"; position: absolute; font-size: clamp(11px, 2.7vh, 26px); font-weight: 700; color: #111; line-height: 1; }
+#turn-ring { position: fixed; z-index: 13; pointer-events: none; opacity: 0; border-radius: 999px; border: 2px solid var(--tc); box-shadow: 0 0 18px var(--tcg), inset 0 0 12px var(--tcg); }
+#turn-ring.gold { --tc: #f0cc6a; --tcg: rgba(240,190,80,.6); }
+#turn-ring.teal { --tc: #43e0d0; --tcg: rgba(40,220,205,.55); }

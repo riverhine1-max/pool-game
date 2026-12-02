@@ -468,12 +468,14 @@ const flow = {
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
     game.stop(); game.paused = false; hud.show(false);
     audio.setTrack('menu');                           // back to the menu track
-    if (world) world.setArena('walnut');
-    document.body.dataset.arena = 'walnut';
+    const fromPlay = currentView === 'gameplay', swap = () => { if (world) world.setArena('walnut'); document.body.dataset.arena = 'walnut'; };
+    if (!fromPlay || reducedNow()) swap();
     flowState.twoPlayer = false;
     const menu = $('menu-screen');
-    const move = cam.go('menu', 2.6);                 // straight from the current camera, whatever it is
-    await sleep(1000);
+    // from the overhead the camera retraces the move into a match: it lifts off the table and swings down into the menu framing
+    const dur = fromPlay ? 2.5 : 2.6, move = cam.go('menu', dur, { orbit: fromPlay });
+    if (fromPlay && !reducedNow()) { await sleep(dur * 560); swap(); await sleep(dur * 200); }     // the old room is replaced while the camera is still high above it
+    else await sleep(1000);
     menu.classList.toggle('intro', !reducedNow()); on('menu-screen', true); moveUnderline(items[0]);
     await move;
     currentView = 'menu'; menu.classList.remove('intro');

@@ -23,8 +23,8 @@ export const POWERS = {
     tierLevels: [12, 17, 22], charge: [1, 1.12, 1.25],
   },
   pull: {
-    id: 'pull', name: 'Pocket Pull', short: 'Once per match. Legal balls near the chosen pocket are pulled in toward the opening.',
-    tierLevels: [18, 21, 24], radius: [0.47, 0.53, 0.6], bendDeg: [14, 18, 22], pull: [2.4, 3.2, 4.0], charge: [1, 1.12, 1.25],
+    id: 'pull', name: 'Pocket Pull', short: 'Once per match. Pulls legal balls near the chosen pocket toward the opening: up to 1 ball at level 1, 2 at level 2, 3 at level 3.',
+    tierLevels: [18, 21, 24], maxBalls: [1, 2, 3], radius: [0.47, 0.53, 0.6], bendDeg: [14, 18, 22], pull: [2.4, 3.2, 4.0], charge: [1, 1.12, 1.25],
   },
   second: {
     id: 'second', name: 'Second Chance', short: 'Once per match. Undo your last shot before the opponent shoots.',
@@ -86,5 +86,5 @@ export const arenaUnlocked = (id, level) => level >= (ARENA_LEVELS[id] || 1);
 export function powerStats(id, tier) {
   const t = Math.max(1, Math.min(3, tier || 1)) - 1, p = POWERS[id];
   const pick = (a) => (a ? a[t] : undefined);
-  return { radius: pick(p.radius), peak: pick(p.peak), bendDeg: pick(p.bendDeg), pull: pick(p.pull), charge: pick(p.charge) || 1 };
+  return { radius: pick(p.radius), peak: pick(p.peak), bendDeg: pick(p.bendDeg), pull: pick(p.pull), maxBalls: pick(p.maxBalls), charge: pick(p.charge) || 1 };
 }

@@ -115,3 +115,15 @@ test('Pocket Pull helps a marginal ball but cannot carry a ball that is beyond i
   assert.equal(hopeless, 0);
   assert.ok(hurt <= 1, 'it should not cost good pots');
 });
+
+test('pocket pull holds only as many balls as its level allows (1, 2, 3)', () => {
+  const pocket = { x: 0, y: 0, r: 0.06 };
+  for (const [n, want] of [[1, 1], [2, 2], [3, 3]]) {
+    const f = pullField({ pocket, radius: 0.6, bendDeg: 14, pull: 3, maxBalls: n, eligible: () => true });
+    const balls = [1, 2, 3, 4].map((id) => ({ id, x: 0.2 + id * 0.05, y: 0, vx: 0, vy: 0, pocketed: false }));
+    for (const b of balls) f(b, 1 / 120);
+    assert.equal(f.pulled.size, want);
+    const again = balls.filter((b) => f(b, 1 / 120)).length;
+    assert.equal(again, want);                       // later balls are never pulled, earlier ones keep being pulled
+  }
+});

@@ -739,7 +739,7 @@ export class Game {
     const legal = (id) => sh.brk || sh.targets.includes(id);
     if (u.id === 'explosion') { sh.hook = explosionHook({ radius: st.radius, peak: st.peak, isLegal: legal }); eng.hooks = { contact: sh.hook }; }
     else if (u.id === 'ghost') eng.ghost = { id: u.target, state: 'armed' };
-    else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, pull: st.pull, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
+    else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, pull: st.pull, maxBalls: st.maxBalls, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
   }
 
   _pocketPos(i) { const p = TABLE.pockets[i]; return { x: Math.min(TABLE.L - 0.02, Math.max(0.02, p.x)), y: Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)) }; }
