@@ -961,6 +961,9 @@ body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .engli
 .v3d.on { color: #1b1204; background: linear-gradient(180deg, #f2dc98, #c99a40 55%, #a67a2b); border-color: #f6e3a4; }
 .v3d.off { opacity: .4; pointer-events: none; }
 body.challenge .v3d { }
+.v3d.zoom { display: grid; place-items: center; }
+.fine-aim { display: flex; }
+#aim-angle { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* a soft darkening toward the corners while a match is on: depth without costing a frame */
 #vignette { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .6s ease; background: radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 56%, rgba(0,0,0,.30) 100%); }

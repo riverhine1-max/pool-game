@@ -38,19 +38,24 @@ export class Scene {
     const s = Math.min(availW / totalW, availH / totalH) * dpr;
     const ox = (mg.left * dpr) + (availW * dpr - totalW * s) / 2 + BORDER * s;
     const oy = (mg.top * dpr) + (availH * dpr - totalH * s) / 2 + (BORDER + TABLE.W) * s;
-    this.view = {
-      width, height, dpr, s,
-      X: (x) => ox + x * s,
-      Y: (y) => oy - y * s,
-      worldX: (px) => (px - ox) / s,
-      worldY: (py) => (oy - py) / s,
-    };
+    // the live view is mutable (zoom changes s/ox/oy in place); `base` is the un-zoomed layout the HUD is placed against
+    const mk = (o) => { const v = { width, height, dpr, s: o.s, ox: o.ox, oy: o.oy }; v.X = (x) => v.ox + x * v.s; v.Y = (y) => v.oy - y * v.s; v.worldX = (px) => (px - v.ox) / v.s; v.worldY = (py) => (v.oy - py) / v.s; return v; };
+    this.base = mk({ s, ox, oy });
+    this.view = mk({ s, ox, oy });
+    this.zoom = 1;
     this.balls.setRadius(R * s);
     if (this.overlayOnly) return;
     const g = this.bg.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     paintTable(g, this.view);
     paintLamps(g, this.view);
+  }
+
+  /** Magnify the table by z (1 = the normal fit) around the table point (fx, fy), keeping that point where the table centre normally sits. */
+  setZoom(z, fx, fy) {
+    const b = this.base, v = this.view;
+    const cxS = b.X(TABLE.L / 2), cyS = b.Y(TABLE.W / 2);
+    v.s = b.s * z; v.ox = cxS - fx * v.s; v.oy = cyS + fy * v.s; this.zoom = z;
   }
 
   /** Client (CSS) pixel -> table metres. */

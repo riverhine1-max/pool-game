@@ -93,6 +93,7 @@ if (world) {
   const q = settings.get('quality');
   if (q !== 'auto' && !new URLSearchParams(location.search).get('q')) { world.auto = false; world.quality = Number(q); }
   scene.onQualityChange = () => { hud.layout(scene); };
+  scene.zoomWanted = settings.get('zoomAim') === true;
 }
 window.__game = game; window.__world = world;
 game.replayUI = new ReplayUI();
@@ -781,6 +782,12 @@ setInterval(() => {                                          // the 3D button re
   b.classList.toggle('on', !!game.view3d); b.classList.toggle('off', !game.view3d && !(game.canAct && currentView === 'gameplay'));
   const t = game.view3d ? '2D' : '3D'; if (b.textContent !== t) b.textContent = t;
 }, 200);
+$('zoom-btn').addEventListener('click', () => toggleZoom());
+function toggleZoom() { scene.zoomWanted = !scene.zoomWanted; settings.set && settings.set('zoomAim', scene.zoomWanted); }
+setInterval(() => {                                          // zoom button state + the aim-angle readout under the spin pad
+  const b = $('zoom-btn'); if (b) { b.classList.toggle('on', !!scene.zoomWanted); b.classList.toggle('off', !(game.canAct && currentView === 'gameplay' && !game.view3d)); }
+  const a = $('aim-angle'); if (a && game.running) { const d = (((-game.aim * 180 / Math.PI) % 360) + 360) % 360; const t = d.toFixed(1) + '°'; if (a.textContent !== t) a.textContent = t; }
+}, 150);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
@@ -1102,6 +1109,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === ' ' || e.key === 'Enter') && game.phase === 'place') { game.acceptPlacement(); e.preventDefault(); }
   else if (e.key === ' ' && !e.repeat) { game.chargeStart('key'); e.preventDefault(); }
   else if (e.key === 'c' || e.key === 'C') game.chalkUp();
+  else if ((e.key === 'z' || e.key === 'Z') && !e.repeat && !game.view3d) { toggleZoom(); e.preventDefault(); }
   else if ((e.key === 'v' || e.key === 'V') && !e.repeat) { flow.toggleAim3D(); e.preventDefault(); }
   else if (['1', '2', '3', '4'].includes(e.key)) { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
   else if (e.key === 'r' || e.key === 'R') game.useRewind();

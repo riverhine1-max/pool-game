@@ -69,7 +69,7 @@ export class HUD {
 
   /** Place the controls relative to the table. Called after every scene resize. */
   layout(scene) {
-    const v = scene.view, d = v.dpr;
+    const v = scene.base || scene.view, d = v.dpr;
     const L = v.X(-BORDER) / d, Rr = v.X(TABLE.L + BORDER) / d, T = v.Y(TABLE.W + BORDER) / d, B = v.Y(-BORDER) / d;
     const rail = BORDER * v.s / d, wood = 0.031 * v.s / d;
     const cx = (L + Rr) / 2, cy = (T + B) / 2, tw = Rr - L;
@@ -120,6 +120,7 @@ export class HUD {
       }
       // the 3D aim button sits just above the power meter
       const b3 = $('view3d-btn'), sr = sho.getBoundingClientRect();
+      const bz = $('zoom-btn'); if (bz && sr.width) { bz.style.left = Math.round(sr.left + sr.width / 2 - 20) + 'px'; bz.style.top = Math.max(8, Math.round(sr.top - 98)) + 'px'; }
       if (b3 && sr.width) { b3.style.left = Math.round(sr.left + sr.width / 2 - 20) + 'px'; b3.style.top = Math.max(8, Math.round(sr.top - 50)) + 'px'; }
     }
   }

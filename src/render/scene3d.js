@@ -9,6 +9,7 @@ import { FX3D } from '../world/fx3d.js';
 import { World } from '../world/world.js';
 import { planToThree } from '../world/table3d.js';
 import { R } from '../physics/constants.js';
+import { TABLE } from '../physics/table.js';
 
 export class Scene3D {
   constructor(container) {
@@ -24,6 +25,7 @@ export class Scene3D {
     this.margin = this.overlay.margin;
     this.view = this.overlay.view;
     this._buttDir = new THREE.Vector3();
+    this.zoomWanted = false; this._z = 1; this._zf = { x: TABLE.L / 2, y: TABLE.W / 2 }; this.zoomMax = 2.1;
     this.overlayOn = true;       // only the gameplay view draws guides
     this._last = 0; this._ema = 16; this._frames = 0; this._slow = 0; this._overlayBlank = false;
     this.onQualityChange = null;
@@ -85,12 +87,44 @@ export class Scene3D {
   }
   light(x, y, color, peak, dur) { this.world.pulseLight(x, y, color, peak, dur); }
 
+  get base() { return this.overlay.base; }
+  get zoom() { return this._z; }
+
+  /** Ease the overhead zoom toward the shot: in on the cue ball and the first thing it will hit, out again when the shot is taken. */
+  _tickZoom(f, inPlay) {
+    if (!inPlay) { if (this._z !== 1) { this._z = 1; this._zf.x = TABLE.L / 2; this._zf.y = TABLE.W / 2; this.overlay.setZoom(1, TABLE.L / 2, TABLE.W / 2); this.world.setOverheadFrame(this.overlay.view); } return; }
+    const aiming = inPlay && f.engine && f.engine.cue && !f.engine.cue.pocketed && f.canZoom;
+    const want = this.zoomWanted && aiming ? this.zoomMax : 1;
+    const dt = Math.min(0.05, f.dt || 1 / 60);
+    const k = 1 - Math.exp(-dt * 9);
+    let z = this._z + (want - this._z) * k;
+    if (Math.abs(z - want) < 0.003) z = want;
+    let tx = TABLE.L / 2, ty = TABLE.W / 2;
+    if (want > 1 && aiming) {
+      const c = f.engine.cue, g = f.guide, a = f.aimPose ? f.aimPose.angle : 0, ex = g && g.end ? g.end.x : c.x + Math.cos(a) * 0.8, ey = g && g.end ? g.end.y : c.y + Math.sin(a) * 0.8;
+      tx = c.x + (ex - c.x) * 0.5; ty = c.y + (ey - c.y) * 0.5;
+      const v = this.overlay.base, hw = (v.width / 2) / (v.s * want), hh = (v.height / 2) / (v.s * want);     // visible half-extent in metres
+      tx = Math.min(Math.max(tx, Math.min(hw * 0.75, TABLE.L / 2)), Math.max(TABLE.L - hw * 0.75, TABLE.L / 2));
+      ty = Math.min(Math.max(ty, Math.min(hh * 0.75, TABLE.W / 2)), Math.max(TABLE.W - hh * 0.75, TABLE.W / 2));
+    }
+    const fk = want > 1 ? k : 1 - Math.exp(-dt * 6);
+    const fr = this._zf;
+    if (want === 1 && z === 1) { fr.x = TABLE.L / 2; fr.y = TABLE.W / 2; } else { fr.x += (tx - fr.x) * fk; fr.y += (ty - fr.y) * fk; }
+    if (z !== this._z || want > 1 || this._z !== 1) {
+      const t = (z - 1) / (this.zoomMax - 1);                                       // glide the focus in as the zoom grows
+      this._z = z;
+      this.overlay.setZoom(z, TABLE.L / 2 + (fr.x - TABLE.L / 2) * Math.min(1, t * 1.6), TABLE.W / 2 + (fr.y - TABLE.W / 2) * Math.min(1, t * 1.6));
+      this.world.setOverheadFrame(this.overlay.view);
+    }
+  }
+
   toWorld(x, y) { return this.overlay.toWorld(x, y); }
   toClient(x, y) { return this.overlay.toClient(x, y); }
 
   draw(f) {
     const w = this.world;
     const inPlay = w.state.view === 'gameplay' && !w.state.anim;
+    if (inPlay || this._z !== 1) this._tickZoom(f, inPlay);
     if (f.aimPose) w.setAimPose(f.aimPose.x, f.aimPose.y, f.aimPose.angle);
     if (w.state.view === 'aim3d') w.setAimGuide(f.guide3d || null, f.engine, f.spinPath, !!f.hiGuides);
     // table contents mirror the engine

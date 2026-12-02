@@ -1164,7 +1164,7 @@ export class Game {
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
-      guide, spinPath, aimPose, guide3d: this.view3d ? guide : null, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
+      canZoom: this.phase === 'aim' && humanAim && !this.view3d, guide, spinPath, aimPose, guide3d: this.view3d ? guide : null, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,
