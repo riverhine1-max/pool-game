@@ -805,7 +805,7 @@ const flow = {
     this.busy = false;
   },
   async focusChapter(i) {
-    if (this.busy || i < 0 || i >= CHAPTERS.length) return; this.busy = true;
+    if (this.busy || i < 0 || i >= CHAPTERS.length || !$('campaign-screen').classList.contains('on')) return; this.busy = true;
     audio.play('tick'); $('camp-card').classList.remove('show');
     campMode = 'focus'; campSel = i;
     const name = 'campaign' + (i + 1);
@@ -1238,7 +1238,7 @@ function refreshMenuCampaign() {
 const wallVia = (name) => { const a = world.persp.position, b = VIEWS[name].pos; return [(a.x + b[0]) / 2, Math.max(a.y, b[1]) + 0.12, (a.z + b[2]) / 2 - 0.6]; };
 function buildCampHits() {
   const box = $('camp-hits'); if (box.children.length) return;
-  CHAPTERS.forEach((ch, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'camp-hit'; b.dataset.i = i; b.setAttribute('aria-label', `Chapter ${i + 1}: ${ch.title}`); b.addEventListener('click', () => flow.focusChapter(i)); box.appendChild(b); });
+  CHAPTERS.forEach((ch, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'camp-hit'; b.dataset.i = i; b.setAttribute('aria-label', `Chapter ${i + 1}: ${ch.title}`); b.addEventListener('click', () => { if ($('campaign-screen').classList.contains('on')) flow.focusChapter(i); }); box.appendChild(b); });
 }
 function placeCampHits() {
   if (!world || !$('campaign-screen').classList.contains('on')) { campHitsRaf = 0; return; }

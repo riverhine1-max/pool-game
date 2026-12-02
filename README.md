@@ -261,3 +261,6 @@ After the strike the stick no longer rides along with the cue ball. It is anchor
 
 ## Career board layout
 The Career board's content was taller than the board and ran into the BACK button. Its type and tiles are now sized in the board's own container units so the content fits the body at every window size (checked from 800x600 to 1920x1080 and wide and tall windows).
+
+## Fixed: camera jumping to the campaign wall in a match
+The wall's invisible chapter click targets (`.camp-hit`) kept `pointer-events: auto` even after the wall screen was closed, so clicking where a frame used to be (to place the cue ball or aim) during a campaign match sent the camera flying back to the wall with the match HUD still up. The targets now only take clicks while the wall is on screen, and `focusChapter` ignores calls when it is not.
