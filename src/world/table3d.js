@@ -193,6 +193,15 @@ export function buildTable() {
       .replace('#include <map_fragment>', `#include <map_fragment>
         { float fd = length(vec2(vFeltXZ.x / ${(L / 2).toFixed(3)}, vFeltXZ.y / ${(W / 2).toFixed(3)} * 1.08));
           diffuseColor.rgb *= mix(1.0, 0.70, smoothstep(0.42, 1.12, fd));
+          // the lamps are up and to the left, so the cloth beside the top and left cushions sits in a soft shadow and reads as a clear edge; the same
+          // shadow is drawn beside the right and bottom cushions so the edge of the cloth is as easy to see on every side
+          { float dr = ${(L / 2).toFixed(3)} - vFeltXZ.x, db = ${(W / 2).toFixed(3)} - vFeltXZ.y;
+            float kr = step(0.0, dr) * (1.0 - smoothstep(0.0, 0.042, dr)), kb = step(0.0, db) * (1.0 - smoothstep(0.0, 0.034, db));
+            diffuseColor.rgb *= 1.0 - 0.34 * kr - 0.24 * kb;
+            // and a deeper green along every side, so the edge of the cloth against the cushion reads clearly all the way round
+            float de = min(min(${(L / 2).toFixed(3)} - abs(vFeltXZ.x), ${(W / 2).toFixed(3)} - abs(vFeltXZ.y)), 1.0);
+            float band = step(0.0, de) * (1.0 - smoothstep(0.0, 0.08, de));
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.86, 0.78), band); }
           diffuseColor.rgb += vec3(1.0, 0.93, 0.78) * 0.035 * (1.0 - smoothstep(0.0, 0.75, fd)); }`);
   };
   const brass = new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });

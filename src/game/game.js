@@ -56,7 +56,7 @@ export class Game {
     this.power = 0; this.charging = false;
     this.chargeT = 0; this.chargeSource = null; this.touchAiming = false; this.lastMouseAngle = null;
     this.mouseWorld = { x: 1, y: 0.6 };
-    this.aim = 0; this.fine = 0; this.view3d = false;
+    this.aim = 0; this.aimShown = 0; this.fine = 0; this.view3d = false;
     this.ghost = null;
     this.calledPocket = null; this.autoCall = true;
     this.cueAlpha = 1; this.cueGap = 0.012; this.cuePull = 0;
@@ -314,6 +314,8 @@ export class Game {
       this.ghost = null;
     }
     this.aim = this._defaultAim();
+    if (this.phase === 'aim' && this.humanTurn() && this.mouseWorld) { const a = this._angleTo(this.mouseWorld.x, this.mouseWorld.y); if (a !== null) this.aim = a; }      // the stick comes up pointing where the pointer already is, not at a default it then has to jump from
+    this.aimShown = this.aim; this.cueAlpha = 0; this.cueRamp = true;                                                                                                    // and fades in rather than appearing
     // Second Chance: when the turn passes, hold the next player back for a few seconds so the rewind can be used
     if (this.rewind && this.rewind.player !== this.owner && !this.rewindHold && !this.hold) { this.rewindHold = true; this.rewindT = REWIND_WINDOW; }
     this.hud.turn(this, { intro });
@@ -443,6 +445,7 @@ export class Game {
     this.rules.ballInHand = null; this.ghost = null;
     this.phase = 'aim';
     this.aim = this._defaultAim();
+    this.aimShown = this.aim; this.cueAlpha = 0; this.cueRamp = true;
     this.lastMouseAngle = null;
     this.audio.play('place');
     this.hud.turn(this, {});
@@ -567,7 +570,7 @@ export class Game {
     this.hud.powers(this);
 
     this.phase = 'striking';
-    this.strikeT = 0;
+    this.strikeT = 0; this.cueAlpha = 1; this.cueRamp = false; this.aimShown = this.aim;
     if (human) this.settings.set('shots', (this.settings.get('shots') || 0) + 1);
     this._pending = { angle: a, power: p, offsetX: ox, offsetY: oy, miscue, speed: powerToSpeed(p) };
     this.charging = false;
@@ -633,8 +636,17 @@ export class Game {
     this._draw();
   }
 
+  /** The aim the player sees follows the pointer through a short ease, so quick or close-in mouse moves glide instead of jumping. */
+  _tickAim(dt) {
+    if (this.aimShown == null || !(this.phase === 'aim' && this.humanTurn())) this.aimShown = this.aim;
+    else { let d = this.aim - this.aimShown; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; this.aimShown += Math.abs(d) < 0.0004 ? d : d * (1 - Math.exp(-dt * 24)); }
+    if (this.phase === 'aim' && this.cueRamp && this.cueAlpha < 1) this.cueAlpha = Math.min(1, this.cueAlpha + dt / 0.28);          // the stick fades in at the start of a turn
+    if (this.cueAlpha >= 1) this.cueRamp = false;
+  }
+
   _update(dt) {
     if (!this.engine) return;
+    this._tickAim(dt);
     if (this.phase === 'rewinding') { this._tickRewind(); return; }
     if (this.phase === 'replay') { this._tickReplay(dt); return; }
     if (this.view3d && (this.phase === 'place' || this.over || this.matchOver)) { this.view3d = false; if (this.events.onView3dOff) this.events.onView3dOff(); }       // placing the cue ball needs the overhead
@@ -944,7 +956,7 @@ export class Game {
       const pulse = 0.5 + 0.5 * Math.sin(t * 5);
       g.save(); g.lineWidth = 2 * v.dpr;
       if (ps.armed === 'ghost') {
-        const c = eng.cue, dx = Math.cos(this.aim), dy = Math.sin(this.aim), tg = ps.target;
+        const c = eng.cue, dx = Math.cos(this.aimShown), dy = Math.sin(this.aimShown), tg = ps.target;
         if (tg != null && eng.byId[tg] && !eng.byId[tg].pocketed) {
           const b = eng.byId[tg];                                                   // the ball the cue ball will pass through: a violet ring
           const bx = v.X(b.x), by = v.Y(b.y), br = R * v.s * 1.5;                       // the ball the cue ball will pass through: a glowing ring with turning rune dashes
@@ -975,7 +987,7 @@ export class Game {
         g.lineWidth = 1.6 * v.dpr;
         for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(190,120,255,${0.8 - i * 0.3})`; g.beginPath(); g.ellipse(cx, cy, rr * (1.55 + i * 0.25), rr * (0.7 + i * 0.1), t * (1.8 + i) + i, 0, Math.PI * 2); g.stroke(); }
       } else if (ps.armed === 'curve') {
-        const c = eng.cue, st = powerStats('curve', ps.get('curve') ? ps.get('curve').tier : 1), cp = curvePath(eng.balls, c.x, c.y, this.aim, { bendDeg: st.bendDeg, dir: ps.dir }, TABLE.L, TABLE.W);
+        const c = eng.cue, st = powerStats('curve', ps.get('curve') ? ps.get('curve').tier : 1), cp = curvePath(eng.balls, c.x, c.y, this.aimShown, { bendDeg: st.bendDeg, dir: ps.dir }, TABLE.L, TABLE.W);
         g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
         g.strokeStyle = 'rgba(190,255,80,.22)'; g.lineWidth = 7 * v.dpr; g.beginPath(); cp.pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke();
         g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(225,255,150,.95)'; g.lineWidth = 2.4 * v.dpr; g.setLineDash([10 * v.dpr, 7 * v.dpr]); g.lineDashOffset = -t * 36 * v.dpr;
@@ -1000,7 +1012,7 @@ export class Game {
         }
       } else if (ps.armed === 'explosion') {
         const c = eng.cue; flameStar(g, v.X(c.x), v.Y(c.y), R * v.s, t, 0.55 + 0.25 * pulse);
-        { const gd = computeGuide(eng, this.aim), ob = gd && gd.type === 'ball' ? eng.byId[gd.ballId] : null;       // the blast reach, drawn around the ball the cue ball will hit first
+        { const gd = computeGuide(eng, this.aimShown), ob = gd && gd.type === 'ball' ? eng.byId[gd.ballId] : null;       // the blast reach, drawn around the ball the cue ball will hit first
           if (ob) { const st = powerStats('explosion', ps.get('explosion') ? ps.get('explosion').tier : 1); g.save(); g.strokeStyle = `rgba(255,150,60,${0.5 + 0.2 * pulse})`; g.lineWidth = 1.6 * v.dpr; g.setLineDash([10 * v.dpr, 8 * v.dpr]); g.beginPath(); g.arc(v.X(ob.x), v.Y(ob.y), (st.radius + 2 * R) * v.s, 0, Math.PI * 2); g.stroke(); g.restore(); } }
         if (fx) fx.emberAura(c.x, c.y, dt);
       }
@@ -1326,13 +1338,13 @@ export class Game {
     // Easy: the full guide in every arena. Normal: as generous as the arena allows. Hard: a short line only.
     const style = assist === 'easy' ? 'pro' : assist === 'hard' ? (this.practice || this.twoPlayer ? 'line' : 'short') : (rank[cap] >= rank.pro ? 'pro' : cap);
     if (humanAim && this.phase === 'aim' && style !== 'off') {
-      guide = computeGuide(eng, this.aim);
+      guide = computeGuide(eng, this.aimShown);
       { const gp = this.powers[this.owner - 1]; if (gp && ((gp.armed === 'ghost' && gp.target != null) || gp.armed === 'curve')) guide = null; }       // Ghost Shot draws its own dashed line through the ball
-      if (guide && style === 'short') { const c = eng.cue, L = 0.55; guide = { ...guide, type: 'none', end: { x: c.x + Math.cos(this.aim) * L, y: c.y + Math.sin(this.aim) * L }, bounce: null, deflect: null }; }
+      if (guide && style === 'short') { const c = eng.cue, L = 0.55; guide = { ...guide, type: 'none', end: { x: c.x + Math.cos(this.aimShown) * L, y: c.y + Math.sin(this.aimShown) * L }, bounce: null, deflect: null }; }
     }
     // Spin preview: with english / follow / draw dialled in, show where the cue ball goes after it hits the first ball
     const spinPath = guide && style === 'pro' && humanAim && this.phase === 'aim' ? this._spinPath() : null;
-    const aimPose = (this.phase === 'aim' || this.phase === 'striking') && !eng.cue.pocketed ? { x: eng.cue.x, y: eng.cue.y, angle: this.aim } : null;      // the 3D aim camera follows this
+    const aimPose = (this.phase === 'aim' || this.phase === 'striking') && !eng.cue.pocketed ? { x: eng.cue.x, y: eng.cue.y, angle: this.aimShown } : null;      // the 3D aim camera follows this
     const legal = this.rules.targets(this.owner);
     const placing = this.phase === 'place' && this.humanTurn();
     const needsCall = this.rules.needsCall(this.rules.current) && this.phase === 'aim';
@@ -1342,7 +1354,7 @@ export class Game {
       time: this.time,
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
-      cue: showCue ? { visible: true, angle: this.aim, at: this.phase === 'rolling' ? this._cueAt : null, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
+      cue: showCue ? { visible: true, angle: this.aimShown, at: this.phase === 'rolling' ? this._cueAt : null, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
       canZoom: this.phase === 'aim' && humanAim && !this.view3d, guide, spinPath, aimPose, guide3d: this.view3d ? guide : null, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,
