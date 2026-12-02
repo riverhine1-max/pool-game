@@ -80,7 +80,16 @@ export class HUD {
     put($('status'), L + tw * 0.27, B - wood);
     { const sb = $(document.body.classList.contains('challenge') ? 'chal-hud' : 'scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
     const pw = $('power-hud');
-    if (pw) { const mL = L; pw.style.left = (mL > 78 ? Math.round(mL / 2) : 28) + 'px'; pw.style.top = Math.round(cy + 76) + 'px'; }
+    if (pw) {
+      const mL = L; pw.style.left = (mL > 78 ? Math.round(mL / 2) : 28) + 'px';
+      // the stack of power buttons shrinks to fit the room under the spin pad (Practice shows all four)
+      const n = Math.max(1, pw.querySelectorAll('.pw').length), top = Math.round(cy + 76), avail = innerHeight - top - 14;
+      const each = (avail - 10 * (n - 1)) / n - 14;                          // 14px for the small label under each button
+      const k = Math.max(0.55, Math.min(1, each / 54));
+      pw.style.setProperty('--pws', k.toFixed(3));
+      const used = n * (54 * k + 14) + (n - 1) * 10 * k;
+      pw.style.top = Math.round(Math.min(top, innerHeight - used - 10)) + 'px';
+    }
     if (document.body.classList.contains('rail-ui')) {
       const pad = Math.max(30, Math.min(70, Math.round(rail - 6)));
       rs.setProperty('--pad', pad + 'px');

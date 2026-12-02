@@ -902,3 +902,38 @@ body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .engli
 .d-pane { top: 32.8%; height: 45.6%; }
 .dboard .d-date { top: 19.8%; font-size: 2.2cqw; } .dboard .d-tabs { top: 26%; height: 6%; }
 .d-pane { top: 33%; height: 45.4%; }
+
+/* ---------------------------------------------------------------- 12. QA fixes */
+/* Settings: every tab shows all its rows at once (no hidden rows behind a scroll); related toggles sit two to a row */
+.s-pane .s-row { height: 20%; }
+#pane-audio .s-row { height: 25%; }
+#pane-display .s-row.calm { height: 25%; margin: 0; }
+#pane-display .s-row.two { height: 17%; }
+#pane-display .s-row:not(.calm):not(.two) { height: 20.5%; }
+#pane-access .s-row.balls { height: 22%; } #pane-access .s-row.prev { height: 25%; } #pane-access .s-row.two { height: 22%; }
+.s-row.calm > label small { font-size: 1.85cqw; margin-top: .2cqw; }
+.s-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; align-items: center; }
+.s-row.two .cell { display: flex; align-items: center; justify-content: space-between; gap: 1.2cqw; min-width: 0; }
+.s-row.two .cell + .cell { padding-left: 2.4cqw; border-left: 1px solid rgba(201,162,74,.28); }
+.s-row.two .cell label:first-child { white-space: nowrap; font-size: 2.35cqw; font-weight: 500; letter-spacing: .12em; color: #eadfc6; text-shadow: 0 .15cqw .3cqw rgba(0,0,0,.85); }
+.s-row.two .switch { transform: none; flex: none; }
+#settings-screen.floating .s-pane { top: 32%; height: 47%; }
+
+/* Choose Your Game: the two cards sit inside the board's brass frame, evenly */
+.sel-card { width: 40.6%; }
+#card-8 { left: 8%; } #card-9 { left: 51.4%; }
+
+/* Career: the power chips sit in a tidy two-by-two grid inside the panel */
+.car-powers { display: grid; grid-template-columns: 1fr 1fr; gap: .9vh .8vw; }
+.car-powers .cp { white-space: nowrap; min-width: 0; padding: .6vh .6vw; }
+.car-stats.small small { letter-spacing: .1em; white-space: nowrap; }
+
+/* scoreboard: names scale with the width as well as the height, and never spill out of their column */
+.pl .nm { font-size: clamp(18px, min(4.6vh, 3.3vw), 46px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#scoreboard { width: min(46vw, 760px); }
+
+/* the power buttons shrink to fit the space under the spin pad (the size comes from hud.layout) */
+.pw { width: calc(54px * var(--pws, 1)); height: calc(54px * var(--pws, 1)); }
+.pw::before { -webkit-mask: radial-gradient(circle, transparent calc(20px * var(--pws, 1)), #000 calc(21px * var(--pws, 1))); mask: radial-gradient(circle, transparent calc(20px * var(--pws, 1)), #000 calc(21px * var(--pws, 1))); }
+.pw svg, .pw img { transform: scale(var(--pws, 1)); }
+#power-hud { gap: calc(10px * var(--pws, 1)); }
