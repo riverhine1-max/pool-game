@@ -436,6 +436,7 @@ export class World {
   cut(name) {
     this._setCeilings(true);
     for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity; });
+    this._restoreFade();
     this.room.dress.visible = name !== 'gameplay';
     this.state = { view: name, cur: this._viewState(name), anim: null };
     this._stage(name);
@@ -455,7 +456,7 @@ export class World {
       const a = this.state.cur, b = this._viewState(name);
       const d = Math.max(0.001, duration);
       const out = orbit && a.ortho && !b.ortho;      // leaving the overhead on a reverse orbit (the win / lose shot)
-      if (!out) this.room.dress.visible = true;       // keep the room until the overhead camera has landed
+      if (!out) { this._dressFade(1); this.room.dress.visible = true; }       // keep the room until the overhead camera has landed
       this._stage(name, this.state.view);
       if (out) {
         // the view's own props (menu balls, display cue, the winning ball and cue) arrive late in the move, so none of them sits on the overhead table
@@ -479,6 +480,23 @@ export class World {
         this.state.anim.orbit = { rev: true, Ta: Tb, Tb: a.target.clone(), dirA: Bp.sub(Tb).normalize(), da: db, fa: b.fov, fb: a.fov, ha: 2 * db * Math.tan((b.fov * Math.PI) / 360), H: (this.overhead.top - this.overhead.bottom) || 1.6, upA: b.up.clone(), upB: a.up.clone(), roll: b.roll || 0 };
       }
     });
+  }
+
+  /** Back to fully opaque (dressing, balls, cue) without changing what is shown. */
+  _restoreFade() { this._dressFade(1); this.balls.setFade(1); const v = this.cue.group.visible; this.cue.setOpacity(1); this.cue.group.visible = v; }
+
+  /** Fade the room's dressing as one (so it dissolves into the overhead painting instead of switching off). a = 1 restores it. */
+  _dressFade(a, venue = this.room) {
+    if (!venue || venue._dfA === a) return; venue._dfA = a; venue.dfa = a;
+    if (!venue._dfList) {
+      const skip = new Set(), grab = (g) => g.traverse((o) => skip.add(o));
+      (venue.fades || []).forEach(grab); (venue.hanging || []).forEach(grab);
+      if (this.campaign && venue === this.venues.walnut) grab(this.campaign.group);
+      const set = new Set();
+      venue.dress.traverse((o) => { if (skip.has(o) || !o.material || o.isLight) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) set.add(m); });
+      venue._dfList = [...set].map((m) => { m.userData.dfBase = m.opacity; m.userData.dfT = m.transparent; return m; });
+    }
+    for (const m of venue._dfList) { m.opacity = m.userData.dfBase * a; m.transparent = a < 0.999 ? true : m.userData.dfT; }
   }
 
   /** The ceiling is hidden whenever the camera can rise above it (during the move to the overhead). */
@@ -594,7 +612,7 @@ export class World {
     if (k >= 1) {
       const done = an.resolve;
       this.state = { view: this.state.view, cur: b, anim: null };
-      this._stage(this.state.view);
+      this._stage(this.state.view); this._restoreFade();
       this.room.dress.visible = this.state.view !== 'gameplay';
       this._applyCamera(b);                       // hand over (to the ortho camera when the view is overhead)
       this._syncFloor();
@@ -626,17 +644,17 @@ export class World {
       const fade = 1 - Math.min(1, Math.max(0, (k - 0.55) / 0.3));
       const fadeE = 1 - Math.min(1, Math.max(0, (k - 0.3) / 0.3));          // big overhead structure (a canopy's beams) clears the table sooner
       for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * (f.userData.fadeEarly ? fadeE : fade); });
-      this.room.dress.visible = k < 0.9;
+      { const g = Math.min(1, Math.max(0, (k - 0.55) / 0.33)); this._dressFade(1 - g * g * (3 - 2 * g)); this.room.dress.visible = k < 0.9; }       // the dressing dissolves into the painted floor, gone before it is hidden
     } else {
       this._syncFloor(Math.max(0, 1 - k / 0.3));       // the painted floor lifts away as the camera drops
       const fade = Math.min(1, Math.max(0, (k - 0.45) / 0.3));
       const fadeE = Math.min(1, Math.max(0, (k - 0.7) / 0.3));
       for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = (m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity) * (f.userData.fadeEarly ? fadeE : fade); });
-      this.room.dress.visible = k > 0.12;
+      { const g = Math.min(1, Math.max(0, (k - 0.1) / 0.3)); this._dressFade(g * g * (3 - 2 * g)); this.room.dress.visible = k > 0.1; }
       // the view's props arrive last, growing into place as the camera settles, while the match balls leave the table
       const g = Math.min(1, Math.max(0, (k - 0.5) / 0.3)), eb = g * g * (3 - 2 * g);
       for (const r of this._outProps || []) { r.o.visible = g > 0; r.o.scale.copy(r.s).multiplyScalar(0.2 + 0.8 * eb); }
-      const late = k > 0.58 && this.state.view !== 'aim3d'; if (late) { this.balls.group.visible = false; this.cue.group.visible = false; }
+      if (this.state.view !== 'aim3d') { const g2 = Math.min(1, Math.max(0, (k - 0.4) / 0.25)), fb = 1 - g2 * g2 * (3 - 2 * g2); { const cv = this.cue.group.visible; this.balls.setFade(fb); this.cue.setOpacity(fb); this.cue.group.visible = cv && fb > 0.02; this.balls.group.visible = this.balls.group.visible && fb > 0.01; } }       // the match balls and cue melt away as the winning pair arrives
       this._setCeilings(k > 0.85);
     }
     this.persp.near = d > 6 ? d - 4 : 0.02;
@@ -647,6 +665,7 @@ export class World {
     if (k >= 1) {
       const done = an.resolve;
       this.state = { view: this.state.view, cur: b, anim: null };
+      this._restoreFade();
       this._stage(this.state.view); this.persp.near = 0.02;
       if (rev) { this.room.dress.visible = true; this._setCeilings(true); for (const r of this._outProps || []) r.o.scale.copy(r.s); this._outProps = null; for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity; }); }
       else this.room.dress.visible = false;

@@ -224,7 +224,7 @@ function neonSign(v, d, w, h, draw, pos, { breathe = 0.22, speed = 1.1, phase = 
   const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); s.position.set(...pos); d.add(s);
   const halo = glowPlane(w * 1.9, h * 2.2, [255, 70, 140], 0.28); halo.position.set(pos[0], pos[1], pos[2] + 0.004); d.add(halo);
-  (v.ticks || (v.ticks = [])).push((dt, t, calm) => { const k = 1 - (1 - 0.4 * calm.ck) * breathe * (0.5 + 0.5 * Math.sin(t * speed + phase)); m.color.setScalar(k * 1.1); halo.material.opacity = 0.28 * k; });
+  (v.ticks || (v.ticks = [])).push((dt, t, calm) => { const k = 1 - (1 - 0.4 * calm.ck) * breathe * (0.5 + 0.5 * Math.sin(t * speed + phase)); m.color.setScalar(k * 1.1); halo.material.opacity = 0.28 * k * (v.dfa == null ? 1 : v.dfa); });
   return s;
 }
 
@@ -444,7 +444,7 @@ function buildRooftop() {
     hg.position.set(x, FLOOR_Y, z); d.add(hg);
     const halo = glowPlane(2.6, 2.6, [255, 140, 50], 0.34); halo.position.set(x, FLOOR_Y + 2.0, z); halo.userData.heater = true; d.add(halo); heaterMats.push(halo.material);
   }
-  v.ticks.push((dt, t, calm) => { heaterMats.forEach((m, i) => { const f = 0.88 + 0.12 * (0.6 * Math.sin(t * 8 + i * 3) + 0.4 * Math.sin(t * 13.7 + i)); if (m.isMeshBasicMaterial && m.map) m.opacity = 0.34 * f * (1 - 0.4 * calm.ck); else m.color.setRGB(1.6 * f, 0.7 * f, 0.25 * f); }); });
+  v.ticks.push((dt, t, calm) => { heaterMats.forEach((m, i) => { const f = 0.88 + 0.12 * (0.6 * Math.sin(t * 8 + i * 3) + 0.4 * Math.sin(t * 13.7 + i)); if (m.isMeshBasicMaterial && m.map) m.opacity = 0.34 * f * (1 - 0.4 * calm.ck) * (v.dfa == null ? 1 : v.dfa); else m.color.setRGB(1.6 * f, 0.7 * f, 0.25 * f); }); });
   // glass canopy over the table: dark steel beams and a rain-streaked pane that fades with the other overhead things
   const canopy = new THREE.Group();
   canopy.add(box(5.6, 0.09, 0.09, std(0x14161c, 0.4, 0.8), 0.2, 2.75, -1.35)); canopy.add(box(5.6, 0.09, 0.09, std(0x14161c, 0.4, 0.8), 0.2, 2.75, 1.25));

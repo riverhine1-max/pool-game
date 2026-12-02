@@ -85,6 +85,12 @@ export class Balls3D {
     m.color.setRGB(Math.max(0, cr), Math.max(0, cg), Math.max(0, cb)); m.emissive.setRGB(Math.min(1, er), Math.min(1, eg), Math.min(1, eb));
   }
 
+  /** Fade every ball together (the match balls melt away as the winning pair arrives in the results shot). a = 1 restores them. */
+  setFade(a) {
+    if (this._fade === a) return; this._fade = a;
+    for (const mesh of this.meshes) { const m = mesh.material; m.transparent = a < 0.999; m.opacity = a; }
+  }
+
   /** Mirror the engine: positions, orientations, pocket drop animations, placement ghost. */
   sync(engine, { pocketAnims = [], time = 0, ghost = null } = {}) {
     const q = this._q || (this._q = new THREE.Quaternion());
