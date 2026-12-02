@@ -56,7 +56,7 @@ export class Game {
     this.power = 0; this.charging = false;
     this.chargeT = 0; this.chargeSource = null; this.touchAiming = false; this.lastMouseAngle = null;
     this.mouseWorld = { x: 1, y: 0.6 };
-    this.aim = 0; this.fine = 0;
+    this.aim = 0; this.fine = 0; this.view3d = false;
     this.ghost = null;
     this.calledPocket = null; this.autoCall = true;
     this.cueAlpha = 1; this.cueGap = 0.012; this.cuePull = 0;
@@ -342,7 +342,7 @@ export class Game {
   /** Advance the simulation without drawing (used by automated tests on slow renderers). */
   fastForward(seconds, step = 1 / 30) { for (let t = 0; t < seconds; t += step) { this.time += step; this._update(step); } }
 
-  stop() { if (this._rp) { this._rp = null; if (this.replayUI) this.replayUI.hide(); } this._rec = null; this.effects = []; this.flashT0 = null; if (this.audio) this.audio.quiet = false; this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
+  stop() { this.view3d = false; if (this._rp) { this._rp = null; if (this.replayUI) this.replayUI.hide(); } this._rec = null; this.effects = []; this.flashT0 = null; if (this.audio) this.audio.quiet = false; this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
 
   _scheduleAI() {
     if (this.hold || this.rewindHold) return;
@@ -480,6 +480,9 @@ export class Game {
   }
 
   nudgeAim(delta) { if (this.canAct && !this.charging) this.aim += delta; }
+
+  /** 3D aim view: sideways pointer movement turns the aim (to the right turns the view right). Shift = fine. */
+  aimDrag(dx, fine = false) { if (this.canAct && !this.charging) this.aim -= dx * (fine ? 0.00035 : 0.0022); }
 
   /** Set the power directly (power meter / keyboard) and move the cue back to match. */
   setPower(p) {
@@ -626,6 +629,7 @@ export class Game {
     if (!this.engine) return;
     if (this.phase === 'rewinding') { this._tickRewind(); return; }
     if (this.phase === 'replay') { this._tickReplay(dt); return; }
+    if (this.view3d && (this.phase === 'place' || this.over || this.matchOver)) { this.view3d = false; if (this.events.onView3dOff) this.events.onView3dOff(); }       // placing the cue ball needs the overhead
     if (this.rewindHold) { this.rewindT -= dt; this.hud.rewind(this); if (this.rewindT <= 0) this.endRewindWindow(); }
     const ph = this.phase;
 
@@ -1149,6 +1153,7 @@ export class Game {
     }
     // Spin preview: with english / follow / draw dialled in, show where the cue ball goes after it hits the first ball
     const spinPath = guide && style === 'pro' && humanAim && this.phase === 'aim' ? this._spinPath() : null;
+    const aimPose = (this.phase === 'aim' || this.phase === 'striking') && !eng.cue.pocketed ? { x: eng.cue.x, y: eng.cue.y, angle: this.aim } : null;      // the 3D aim camera follows this
     const legal = this.rules.targets(this.owner);
     const placing = this.phase === 'place' && this.humanTurn();
     const needsCall = this.rules.needsCall(this.rules.current) && this.phase === 'aim';
@@ -1159,7 +1164,7 @@ export class Game {
       dt: this._dt,
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aim, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
-      guide, spinPath, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
+      guide, spinPath, aimPose, guide3d: this.view3d ? guide : null, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
       legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,

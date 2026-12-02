@@ -303,6 +303,14 @@ export class World {
       const fov = 3, D = H / (2 * Math.tan((fov * Math.PI) / 360));
       return { pos: new THREE.Vector3(cx, D, cz), target: new THREE.Vector3(cx, 0, cz), fov, up: new THREE.Vector3(0, 0, -1), focus: 5, aperture: 0, maxblur: 0, dof: false, ortho: true };
     }
+    if (name === 'aim3d') {
+      // behind the cue ball, a little above the cloth, looking down the aim line: the ball and the cue stay in the bottom of the frame
+      const p = this._aimPose || { x: TABLE.L * 0.25, y: TABLE.W / 2, angle: 0 };
+      const c = planToThree(p.x, p.y, R), ahead = planToThree(p.x + Math.cos(p.angle), p.y + Math.sin(p.angle), R).sub(c).setY(0).normalize();
+      const pos = c.clone().addScaledVector(ahead, -0.52).add(new THREE.Vector3(0, 0.215, 0));
+      const target = c.clone().addScaledVector(ahead, 0.95); target.y = R * 0.4;
+      return { pos, target, fov: 44, up: new THREE.Vector3(0, 1, 0), focus: 1.2, aperture: 0, maxblur: 0, dof: false, ortho: false, roll: 0 };
+    }
     const flip = name === 'results' && this.resultsFlip ? -1 : 1;
     const fl = (a) => [a[0] * flip, a[1], a[2] * flip];
     return { pos: V3(fl(v.pos)), target: V3(fl(v.target)), fov: v.fov, up: new THREE.Vector3(0, 1, 0), focus: v.focus, aperture: v.aperture, maxblur: v.maxblur, dof: true, ortho: false, roll: v.roll || 0 };
@@ -367,8 +375,9 @@ export class World {
   /** Show what belongs to the view; during a camera move, the props of both the view being left and the one being entered. */
   _stage(name, from = null) {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
-    this.balls.group.visible = has('gameplay', 'entrance', 'card');
-    this.cue.group.visible = has('gameplay') && !!this._cueWanted;
+    this.balls.group.visible = has('gameplay', 'entrance', 'card', 'aim3d');
+    this.cue.group.visible = has('gameplay', 'aim3d') && !!this._cueWanted;
+    if (this.aimGuide) this.aimGuide.visible = has('aim3d');
     this.menuBalls.one.visible = this.menuBalls.nine.visible = has('menu', 'menuStart', 'players', 'career', 'cues');
     this.loadBall.visible = this.loadLamp.visible = has('loading');
     this.pickerProps.visible = has('picker');
@@ -451,6 +460,54 @@ export class World {
     this.fxLight.intensity = p.peak * (1 - k) * (1 - k);
   }
 
+  // -------------------------------------------------------------------------------- the 3D aim view
+  /** Where the cue ball is and which way it is aimed (plan coordinates): the 3D aim camera sits behind it. */
+  setAimPose(x, y, angle) { this._aimPose = { x, y, angle }; }
+
+  _buildAimGuide() {
+    const g = new THREE.Group(); g.name = 'aim-guide'; g.visible = false; g.renderOrder = 5;
+    const mat = (color, op) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false });
+    const box = (m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); o.visible = false; o.renderOrder = 5; g.add(o); return o; };
+    this._ag = {
+      line: box(mat(0xffffff, 0.88)), obj: box(mat(0xffe19a, 0.95)), cueDef: box(mat(0xffffff, 0.55)),
+      ghost: new THREE.Mesh(new THREE.SphereGeometry(R * 0.99, 28, 18), mat(0xffffff, 0.2)), ring: new THREE.Mesh(new THREE.RingGeometry(R * 0.55, R * 0.75, 40), mat(0xffffff, 0.75)),
+      spin: Array.from({ length: 36 }, () => box(mat(0x7ae8ff, 0.95))),
+    };
+    this._ag.ghost.visible = false; this._ag.ring.visible = false; this._ag.ring.rotation.x = -Math.PI / 2;
+    g.add(this._ag.ghost, this._ag.ring);
+    this.scene.add(g); this.aimGuide = g;
+  }
+
+  /** A thin bar between two world points. */
+  _bar(mesh, a, b, thick) {
+    const len = a.distanceTo(b); if (len < 1e-4) { mesh.visible = false; return; }
+    mesh.visible = true; mesh.position.copy(a).add(b).multiplyScalar(0.5); mesh.scale.set(thick, thick, len); mesh.lookAt(b);
+  }
+
+  /** The exact aim, drawn in the 3D scene: the line to the first contact, the ghost ball, where the object ball will go, and the spin path. */
+  setAimGuide(gd, eng, spinPath, hi = false) {
+    if (!this.aimGuide) this._buildAimGuide();
+    const A = this._ag, th = hi ? 0.0075 : 0.0042;
+    if (!gd || !eng) { for (const k of ['line', 'obj', 'cueDef', 'ghost', 'ring']) A[k].visible = false; for (const s of A.spin) s.visible = false; return; }
+    const c = eng.cue, a = planToThree(c.x, c.y, R * 0.9), e = planToThree(gd.end.x, gd.end.y, R * 0.9);
+    this._bar(A.line, a, e, th);
+    if (gd.type === 'ball') {
+      A.ghost.visible = true; A.ghost.position.copy(planToThree(gd.ghost.x, gd.ghost.y, R));
+      A.ring.visible = false;
+      const ob = eng.byId[gd.ballId];
+      if (ob && gd.objDir) { const o0 = planToThree(ob.x, ob.y, R * 0.9), o1 = planToThree(ob.x + gd.objDir.x * 0.42, ob.y + gd.objDir.y * 0.42, R * 0.9); this._bar(A.obj, o0, o1, th * 1.2); } else A.obj.visible = false;
+      if (gd.cueDir && gd.cueLen > 0.04) { const g0 = planToThree(gd.ghost.x, gd.ghost.y, R * 0.9), g1 = planToThree(gd.ghost.x + gd.cueDir.x * 0.26 * Math.min(1, gd.cueLen * 1.3), gd.ghost.y + gd.cueDir.y * 0.26 * Math.min(1, gd.cueLen * 1.3), R * 0.9); this._bar(A.cueDef, g0, g1, th * 0.8); } else A.cueDef.visible = false;
+    } else {
+      A.ghost.visible = false; A.obj.visible = false; A.cueDef.visible = false;
+      A.ring.visible = true; A.ring.position.copy(planToThree(gd.end.x, gd.end.y, 0.002));
+    }
+    const sp = spinPath || [];
+    for (let i = 0; i < A.spin.length; i++) {
+      const p0 = sp[i], p1 = sp[i + 1];
+      if (p0 && p1 && i % 2 === 0) this._bar(A.spin[i], planToThree(p0.x, p0.y, R * 0.9), planToThree(p1.x, p1.y, R * 0.9), th * 1.1); else A.spin[i].visible = false;
+    }
+  }
+
   /** Cheer in the stands (only the World Championship Arena has a crowd). */
   cheer(fraction, dur) { if (this.calm.crowd) return; if (this.room && this.room.life) this.room.life.cheer(fraction, dur); }
   get crowdCheering() { return !!(this.room && this.room.life && this.room.life.cheering); }
@@ -459,6 +516,11 @@ export class World {
   update(dt) {
     this._tickPulse();
     if (this.room && this.room.life) this.room.life.update(dt, this.room.art.visible ? this.room.art.material.opacity * (this.calm.lights ? 0.3 : 1) : 0);
+    if (!this.state.anim && this.state.view === 'aim3d' && this._aimPose) {            // the camera follows the aim line as it is turned
+      const goal = this._viewState('aim3d'), cur = this.state.cur, k = 1 - Math.exp(-Math.min(dt, 0.05) * 14);
+      cur.pos.lerp(goal.pos, k); cur.target.lerp(goal.target, k);
+      this._applyCamera(cur);
+    }
     const an = this.state.anim;
     if (!an) return;
     an.t = (performance.now() - an.start) / 1000;      // wall clock: a 0.8 s move is 0.8 s at any frame rate
@@ -524,7 +586,7 @@ export class World {
       // the view's props arrive last, growing into place as the camera settles, while the match balls leave the table
       const g = Math.min(1, Math.max(0, (k - 0.5) / 0.3)), eb = g * g * (3 - 2 * g);
       for (const r of this._outProps || []) { r.o.visible = g > 0; r.o.scale.copy(r.s).multiplyScalar(0.2 + 0.8 * eb); }
-      const late = k > 0.58; if (late) { this.balls.group.visible = false; this.cue.group.visible = false; }
+      const late = k > 0.58 && this.state.view !== 'aim3d'; if (late) { this.balls.group.visible = false; this.cue.group.visible = false; }
       this._setCeilings(k > 0.85);
     }
     this.persp.near = d > 6 ? d - 4 : 0.02;

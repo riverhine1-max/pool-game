@@ -954,3 +954,10 @@ body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .engli
   .s-text { min-height: 20px; }
   .s-row.two .cell label:first-child { font-size: 2.1cqw; }
 }
+
+/* ---------------------------------------------------------------- 13. the 3D aim button */
+.v3d { position: fixed; z-index: 6; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(217,177,92,.85); cursor: pointer; background: radial-gradient(circle at 50% 35%, #2a2216, #0a0805 72%); color: #f3e7c9; font: 600 13px var(--font); letter-spacing: .08em; box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 4px 12px rgba(0,0,0,.55); transition: transform .15s, box-shadow .2s, opacity .2s; }
+.v3d:hover { transform: scale(1.08); box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 0 14px rgba(240,198,96,.6); }
+.v3d.on { color: #1b1204; background: linear-gradient(180deg, #f2dc98, #c99a40 55%, #a67a2b); border-color: #f6e3a4; }
+.v3d.off { opacity: .4; pointer-events: none; }
+body.challenge .v3d { }

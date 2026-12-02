@@ -91,6 +91,8 @@ export class Scene3D {
   draw(f) {
     const w = this.world;
     const inPlay = w.state.view === 'gameplay' && !w.state.anim;
+    if (f.aimPose) w.setAimPose(f.aimPose.x, f.aimPose.y, f.aimPose.angle);
+    if (w.state.view === 'aim3d') w.setAimGuide(f.guide3d || null, f.engine, f.spinPath, !!f.hiGuides);
     // table contents mirror the engine
     w.balls.sync(f.engine, { pocketAnims: f.pocketAnims || [], time: f.time || 0, ghost: inPlay ? f.ghostCue : null });
     w.balls.setCueFx(f.cueFx || {}, f.time || 0);
@@ -107,7 +109,7 @@ export class Scene3D {
 
   _cue(f) {
     const w = this.world, c = f.cue, eng = f.engine;
-    if (!c || !c.visible || !eng || !eng.cue || eng.cue.pocketed || w.state.view !== 'gameplay') { w.cue.group.visible = false; return; }
+    if (!c || !c.visible || !eng || !eng.cue || eng.cue.pocketed || (w.state.view !== 'gameplay' && w.state.view !== 'aim3d')) { w.cue.group.visible = false; return; }
     const ball = eng.cue;
     const dx = Math.cos(c.angle), dy = Math.sin(c.angle);
     const sx = dy, sy = -dx;

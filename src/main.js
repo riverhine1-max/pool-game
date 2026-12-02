@@ -181,6 +181,7 @@ function saveNow() {
 }
 function discardSave() { clearSave(); saved = null; refreshContinue(); }
 game.events.onTurnStart = saveNow;
+game.events.onView3dOff = () => flow.leaveAim3D();
 addEventListener('pagehide', saveNow);                    // closing the tab or the phone sleeping: save if the table is at rest (otherwise the last turn start is kept)
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
@@ -582,7 +583,7 @@ const flow = {
   },
 
   async openPause() {
-    if (!game.running || game.paused || currentView !== 'gameplay') return;
+    if (!game.running || game.paused || (currentView !== 'gameplay' && currentView !== 'aim3d')) return;
     game.paused = true; on('pause-screen', true);
   },
   closePause() { game.paused = false; on('pause-screen', false); },
@@ -594,7 +595,7 @@ const flow = {
     leaveChallenge();
     game.stop(); game.paused = false; hud.show(false);
     audio.setTrack('menu');                           // back to the menu track
-    const fromPlay = currentView === 'gameplay', swap = () => { if (world) world.setArena('walnut'); document.body.dataset.arena = 'walnut'; };
+    const fromPlay = currentView === 'gameplay' || currentView === 'aim3d', swap = () => { if (world) world.setArena('walnut'); document.body.dataset.arena = 'walnut'; };
     if (!fromPlay || reducedNow()) swap();
     flowState.twoPlayer = false;
     const menu = $('menu-screen');
@@ -677,6 +678,19 @@ const flow = {
     await move;
     this.busy = false;
   },
+
+  /** The 3D aim view: the camera drops from the overhead to behind the cue ball, looking down the aim line (button or V). */
+  async toggleAim3D() {
+    if (this.aim3dBusy || !game.running) return;
+    const turnOn = !game.view3d;
+    if (turnOn && !(game.canAct && currentView === 'gameplay')) { audio.play('deny'); return; }
+    if (!turnOn && currentView !== 'aim3d') { game.view3d = false; return; }
+    this.aim3dBusy = true; audio.play('tick');
+    game.view3d = turnOn; if (turnOn) game.cancelCharge();
+    try { await cam.go(turnOn ? 'aim3d' : 'gameplay', turnOn ? 1.15 : 1.0, turnOn ? { orbit: true } : {}); } finally { this.aim3dBusy = false; }
+    hud.layout(scene);
+  },
+  async leaveAim3D() { if (currentView === 'aim3d' && !this.aim3dBusy) { game.view3d = true; await this.toggleAim3D(); } },
 
   /** MAIN MENU -> CONTINUE: back to the saved match, at the start of the saved turn. */
   async continueMatch() {
@@ -761,6 +775,12 @@ function applyPlayModes() { game.setModes({ pool: false, wave: false }); }      
 $('menu-play').addEventListener('click', () => flow.menuToSelect());
 $('menu-two').addEventListener('click', () => flow.menuToPlayers());
 $('menu-continue').addEventListener('click', () => flow.continueMatch());
+$('view3d-btn').addEventListener('click', () => flow.toggleAim3D());
+setInterval(() => {                                          // the 3D button reads 3D / 2D and is dimmed whenever the aim view can't be used
+  const b = $('view3d-btn'); if (!b) return;
+  b.classList.toggle('on', !!game.view3d); b.classList.toggle('off', !game.view3d && !(game.canAct && currentView === 'gameplay'));
+  const t = game.view3d ? '2D' : '3D'; if (b.textContent !== t) b.textContent = t;
+}, 200);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
@@ -1038,10 +1058,20 @@ function renderCareer() {
 const canvas = scene.canvas;
 const pt = (e) => scene.toWorld(e.clientX, e.clientY);
 const opts = (e) => ({ shift: e.shiftKey, touch: e.pointerType !== 'mouse' });
-canvas.addEventListener('pointermove', (e) => { if (game.running && !game.paused) { const p = pt(e); game.pointerMove(p.x, p.y, opts(e)); } });
+let aim3dX = null;
+canvas.addEventListener('pointermove', (e) => {
+  if (!game.running || game.paused) return;
+  if (game.view3d) { const dx = e.pointerType === 'mouse' ? e.movementX : (aim3dX == null ? 0 : e.clientX - aim3dX); aim3dX = e.clientX; if (e.pointerType === 'mouse' || e.buttons) game.aimDrag(dx, e.shiftKey); return; }
+  const p = pt(e); game.pointerMove(p.x, p.y, opts(e));
+});
 canvas.addEventListener('pointerdown', (e) => {
   if (!game.running || game.paused) return;
   canvas.setPointerCapture(e.pointerId);
+  if (game.view3d) {                                         // 3D aim view: the mouse turns the aim by moving, holding the button charges, releasing shoots
+    aim3dX = e.clientX; game.audio.unlock();
+    if (e.button === 2) game.cancelCharge(); else if (e.pointerType === 'mouse' && game.canAct) game.chargeStart('mouse');
+    return;
+  }
   const p = pt(e); game.pointerMove(p.x, p.y, opts(e)); game.pointerDown(p.x, p.y, e.button, opts(e));
 });
 canvas.addEventListener('pointerup', (e) => game.pointerUp(opts(e)));
@@ -1072,6 +1102,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === ' ' || e.key === 'Enter') && game.phase === 'place') { game.acceptPlacement(); e.preventDefault(); }
   else if (e.key === ' ' && !e.repeat) { game.chargeStart('key'); e.preventDefault(); }
   else if (e.key === 'c' || e.key === 'C') game.chalkUp();
+  else if ((e.key === 'v' || e.key === 'V') && !e.repeat) { flow.toggleAim3D(); e.preventDefault(); }
   else if (['1', '2', '3', '4'].includes(e.key)) { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
   else if (e.key === 'r' || e.key === 'R') game.useRewind();
 });

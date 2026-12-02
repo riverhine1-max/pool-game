@@ -118,6 +118,9 @@ export class HUD {
         sho.style.right = 'auto';
         sho.style.top = Math.round(cy - (meter + 6 + 30) / 2) + 'px';
       }
+      // the 3D aim button sits just above the power meter
+      const b3 = $('view3d-btn'), sr = sho.getBoundingClientRect();
+      if (b3 && sr.width) { b3.style.left = Math.round(sr.left + sr.width / 2 - 20) + 'px'; b3.style.top = Math.max(8, Math.round(sr.top - 50)) + 'px'; }
     }
   }
 

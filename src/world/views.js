@@ -69,6 +69,12 @@ export const VIEWS = {
     focus: 3.3, aperture: 0.0004, maxblur: 0.004,
     light: { key: 2.8, fill: 0.55, kp: [3.2, 1.4, -0.2], kt: [4.2, 0.9, -2.6] },
   },
+  // the 3D aim view: behind the cue ball looking down the aim line (the position is computed from the live aim in world.js)
+  aim3d: {
+    pos: [-1.0, 0.25, 0.0], target: [0.5, 0.02, 0.0], fov: 44,
+    focus: 1.2, aperture: 0, maxblur: 0,
+    light: { key: 3.0, fill: 1.3, hemi: 0.95, env: 0.55, kp: [-0.9, 1.5, 0.1], kt: [0.3, 0, -0.2] },
+  },
   select: {
     // the board is 70% of the frame wide at this distance (the reference measurement)
     pos: [0, 0.55, 1.21], target: [0, 0.84, -1.62], fov: 34,
