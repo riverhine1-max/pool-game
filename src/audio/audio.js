@@ -11,6 +11,7 @@ const MUSIC_TRIM = { menu: 1.0, rookie: 0.78, hustler: 0.78, elite: 0.78, champ:
 const MAX_VOICES = 14;
 
 import { buildVenueBed } from './venuesound.js';
+import { VOICE } from './voicedata.js';
 
 export class AudioEngine {
   constructor(settings) {
@@ -134,6 +135,29 @@ export class AudioEngine {
     if (this.venue && (this.venue.id !== want || !on)) drop();
     if (want && on && !this.venue) { const b = buildVenueBed(c, this.noise, this.master, want); this.venue = { id: want, ...b }; b.out.gain.setTargetAtTime(0.85, t, 0.9); }
   }
+  // ---- spoken lines (the story scenes and the rivals' quotes): decoded on first use, played through the effects bus, music ducked underneath
+  get voiceOn() { return this.sfxOn && this.settings.get('voices') !== false; }
+  /** Length in seconds of a voice clip (0 when there is none), so the typed text can be paced to it. */
+  voiceLength(id) { return VOICE[id] ? VOICE[id].d : 0; }
+  async _voiceBuffer(id) {
+    this.voiceBufs = this.voiceBufs || {}; const v = VOICE[id]; if (!v || !this.ctx) return null;
+    if (!this.voiceBufs[id]) { const arr = await (await fetch(v.src)).arrayBuffer(); this.voiceBufs[id] = await this.ctx.decodeAudioData(arr); }
+    return this.voiceBufs[id];
+  }
+  /** Speak a clip. Resolves when it has finished (or was stopped, or voices are off or missing); `stopVoice()` cuts it. */
+  async playVoice(id) {
+    this.stopVoice();
+    if (!this.voiceOn || !this.ctx || this.ctx.state !== 'running') return false;
+    let buf; try { buf = await this._voiceBuffer(id); } catch { return false; }
+    if (!buf) return false;
+    const c = this.ctx, src = c.createBufferSource(); src.buffer = buf; const g = c.createGain(); g.gain.value = 1.15; src.connect(g); g.connect(this.master);
+    const token = {}; this._voice = { src, g, token }; src.start();
+    this.musicBus.gain.setTargetAtTime((this.musicOn ? this.musicVol : 0) * 0.35, c.currentTime, 0.12);                 // the music sinks under the voice
+    return new Promise((resolve) => { src.onended = () => { if (this._voice && this._voice.token === token) { this._voice = null; this._unduck(); } resolve(true); }; });
+  }
+  stopVoice() { const v = this._voice; if (!v) return; this._voice = null; try { v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); v.src.stop(this.ctx.currentTime + 0.1); } catch { /* ended */ } this._unduck(); }
+  _unduck() { if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(this.musicOn ? this.musicVol : 0, this.ctx.currentTime, 0.6); }
+
   /** One-off sounds a room's animation asks for (the bowling ball rolling, the pins crashing). */
   venueEvent(kind) { if (this.venue && this.sfxOn && !this.quiet) this.venue.event(kind); }
   /** Which track is audible right now (for tests and the credits line). */

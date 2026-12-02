@@ -904,6 +904,7 @@ const flow = {
     await sleep(reducedNow() ? 0 : 900);
     if (!replay && world) { world.campaign.stamp(i, () => { audio.play('place'); if (scene.shake) scene.shake(7, 0.45); }); await sleep(2300); }
     await move;
+    audio.playVoice('w' + i);                                // the rival's parting line, as the wall settles
     if (!replay && i < CHAPTERS.length - 1) {
       if (world) world.campaign.advance(i + 1);
       await sleep(1000); campSel = i + 1; if (world) world.campaign.focus(i + 1);
@@ -1048,7 +1049,7 @@ function syncSettings() {
   syncCalmMaster(); drawBallPreview();
   setRange('music-volume', 'music-val', Math.round(audio.musicVol * 100)); setRange('sfx-volume', 'sfx-val', Math.round(audio.sfxVol * 100));
   $('tips-toggle').checked = settings.get('tips') !== false;
-  $('ambience-toggle').checked = settings.get('ambience') !== false; $('mute-toggle').checked = audio.muted;
+  $('voices-toggle').checked = settings.get('voices') !== false; $('ambience-toggle').checked = settings.get('ambience') !== false; $('mute-toggle').checked = audio.muted;
   placePills(); requestAnimationFrame(updateMore);
 }
 // ---- Calm Mode, Accessibility: every control applies the moment it is changed and is saved
@@ -1120,6 +1121,7 @@ $('music-volume').addEventListener('input', (e) => { const v = +e.target.value; 
 $('sfx-volume').addEventListener('input', (e) => { const v = +e.target.value; settings.set('sfxVol', v / 100); setRange('sfx-volume', 'sfx-val', v); audio.applyVolumes(); hud.muteIndicator(); });
 $('sfx-volume').addEventListener('change', () => { audio.unlock(); audio.play('preview'); });                    // one quick preview when the slider is released (silent at zero or while muted)
 $('tips-toggle').addEventListener('change', (e) => { settings.set('tips', e.target.checked); hud._renderSlot(); });          // applies at once: tips vanish, results stay
+$('voices-toggle').addEventListener('change', (e) => { settings.set('voices', e.target.checked); audio.stopVoice(); });
 $('ambience-toggle').addEventListener('change', (e) => { settings.set('ambience', e.target.checked); audio.unlock(); audio.applyVolumes(); });
 $('mute-toggle').addEventListener('change', (e) => { settings.set('muteAll', e.target.checked); audio.unlock(); audio.applyVolumes(); hud.muteIndicator(); });
 $('settings-credits').addEventListener('click', () => { audio.play('tick'); on('credits-screen', true); });
@@ -1286,23 +1288,28 @@ async function playScene({ portrait, kicker, name, lines, race, emblem = false }
   pt.className = 'story-portrait' + (emblem ? ' emblem' : ''); pt.style.backgroundImage = portrait ? `url(${portrait})` : '';
   $('story-kicker').textContent = kicker; $('story-name').textContent = name; box.innerHTML = ''; $('story-race').textContent = race || ''; $('story-race').classList.remove('show');
   scr.classList.remove('story-screen-in'); on('story-screen', true); $('fade').classList.remove('on');
-  let skip = false; const onSkip = (e) => { if (e.type === 'keydown' && !['Space', 'Enter', 'Escape'].includes(e.code)) return; skip = true; e.preventDefault && e.preventDefault(); };
+  let skip = false; const onSkip = (e) => { if (e.type === 'keydown' && !['Space', 'Enter', 'Escape'].includes(e.code)) return; skip = true; audio.stopVoice(); e.preventDefault && e.preventDefault(); };
   addEventListener('pointerdown', onSkip); addEventListener('keydown', onSkip);
   const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); const iv = setInterval(() => { if (skip) { clearTimeout(t); clearInterval(iv); r(); } }, 40); setTimeout(() => clearInterval(iv), ms + 60); });
   try {
     await nextFrames(2); scr.classList.add('story-screen-in'); await wait(fast ? 0 : 1100);
-    for (const [who, text] of lines) {
+    for (const [who, text, vid] of lines) {
       const el = document.createElement('div'); el.className = 'story-line'; el.innerHTML = (who ? `<b>${who}</b>` : '') + '<span></span><i class="caret"></i>'; box.appendChild(el);
-      const span = el.querySelector('span');
-      for (let k = 1; k <= text.length; k++) { span.textContent = text.slice(0, k); if (skip || fast) { span.textContent = text; break; } if (k % 3 === 0) audio.play('tick'); await wait(26); }
-      el.querySelector('.caret').remove(); skip = false; await wait(fast ? 0 : 900);
+      const span = el.querySelector('span'), vlen = vid ? audio.voiceLength(vid) : 0;
+      let vdone = true; if (vlen && audio.voiceOn) { vdone = false; audio.playVoice(vid).then(() => { vdone = true; }); }          // the line is spoken while it types; the typing is paced to the clip
+      const per = vdone ? 26 : Math.max(14, (vlen * 1000 * 0.9) / Math.max(1, text.length));
+      if (fast) span.textContent = text;
+      else for (let k = 1; k <= text.length; k++) { span.textContent = text.slice(0, k); if (skip) { span.textContent = text; break; } if (vdone && k % 3 === 0) audio.play('tick'); await wait(per); }
+      span.textContent = text; while (!vdone && !skip) await wait(60);                                                                 // let the voice finish unless skipped
+      if (skip) audio.stopVoice();
+      el.querySelector('.caret').remove(); skip = false; await wait(fast ? 0 : 700);
     }
     if (race) { $('story-race').classList.add('show'); skip = false; await wait(fast ? 0 : 1400); }
   } finally { removeEventListener('pointerdown', onSkip); removeEventListener('keydown', onSkip); }
   $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 420); on('story-screen', false); scr.classList.remove('story-screen-in');
 }
-const playStory = (i, ch) => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${ch.hard ? ' · HARD MODE' : ''}`, name: ch.rival.toUpperCase(), lines: SCENES[i].concat(ch.hard ? [['', HARD_SCENE_TAG]] : []), race: `${ch.venue.toUpperCase()} · FIRST TO ${ch.raceTo}` });
-const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t) => ['', t]), race: '' });
+const playStory = (i, ch) => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${ch.hard ? ' · HARD MODE' : ''}`, name: ch.rival.toUpperCase(), lines: SCENES[i].map(([w, t], k) => [w, t, 's' + i + (k ? 'r' : 'n')]).concat(ch.hard ? [['', HARD_SCENE_TAG, 'hard']] : []), race: `${ch.venue.toUpperCase()} · FIRST TO ${ch.raceTo}` });
+const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t, k) => ['', t, 'e' + k]), race: '' });
 function refreshMenuCampaign() {
   const el = $('menu-campaign-sub'); if (!el) return;
   el.textContent = (campaign.hardMode ? 'HARD · ' : '') + (campaign.done ? 'COMPLETE' : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW');

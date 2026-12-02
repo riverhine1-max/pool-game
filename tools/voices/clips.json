@@ -1,0 +1,132 @@
+[
+ {
+  "id": "s0n",
+  "voice": "narrator",
+  "text": "The Walnut Room. Rain on the windows, and a rack waiting."
+ },
+ {
+  "id": "s0r",
+  "voice": "r0",
+  "text": "Sit down, kid. I'll go easy on you. Once."
+ },
+ {
+  "id": "s1n",
+  "voice": "narrator",
+  "text": "The Corner Bar. The jukebox thumps through the wall."
+ },
+ {
+  "id": "s1r",
+  "voice": "r1",
+  "text": "Call it in the air. I never need to."
+ },
+ {
+  "id": "s2n",
+  "voice": "narrator",
+  "text": "The Back Room. Smoke, green lamps and a roll of cash on the rail."
+ },
+ {
+  "id": "s2r",
+  "voice": "r2",
+  "text": "Money talks, friend. Let's hear what yours says."
+ },
+ {
+  "id": "s3n",
+  "voice": "narrator",
+  "text": "The Bowling Lounge. Pins crash next door; neon hums overhead."
+ },
+ {
+  "id": "s3r",
+  "voice": "r3",
+  "text": "Strikes are boring. I prefer a clean sweep."
+ },
+ {
+  "id": "s4n",
+  "voice": "narrator",
+  "text": "The Pro Hall. Silence, tiers of seats and a scoreboard."
+ },
+ {
+  "id": "s4r",
+  "voice": "r4",
+  "text": "Every shot is a theorem. Let me show you the proof."
+ },
+ {
+  "id": "s5n",
+  "voice": "narrator",
+  "text": "The Rooftop. The city glitters below; the wind is rising."
+ },
+ {
+  "id": "s5r",
+  "voice": "r5",
+  "text": "Straight shots are for people with no imagination."
+ },
+ {
+  "id": "s6n",
+  "voice": "narrator",
+  "text": "The World Championship Arena. The crowd is on its feet."
+ },
+ {
+  "id": "s6r",
+  "voice": "r6",
+  "text": "Seven years undefeated. Make it count."
+ },
+ {
+  "id": "hard",
+  "voice": "narrator",
+  "text": "Hard Mode. A tier tougher, and one rack longer."
+ },
+ {
+  "id": "e0",
+  "voice": "narrator",
+  "text": "The last frame is sealed. The wall is full."
+ },
+ {
+  "id": "e1",
+  "voice": "narrator",
+  "text": "Seven rivals, seven rooms, and a case of trophies that was empty this morning."
+ },
+ {
+  "id": "e2",
+  "voice": "narrator",
+  "text": "The League has a new champion."
+ },
+ {
+  "id": "e3",
+  "voice": "narrator",
+  "text": "But the rivals have been practising. The wall is open again: harder rivals, longer races, and rewards you have not seen."
+ },
+ {
+  "id": "w0",
+  "voice": "r0",
+  "text": "Keep that maple close, kid."
+ },
+ {
+  "id": "w1",
+  "voice": "r1",
+  "text": "Luck runs out. Skill doesn't."
+ },
+ {
+  "id": "w2",
+  "voice": "r2",
+  "text": "Fair."
+ },
+ {
+  "id": "w3",
+  "voice": "r3",
+  "text": "Come back when you've earned a seat."
+ },
+ {
+  "id": "w4",
+  "voice": "r4",
+  "text": "Your angles surprised me. That is rare."
+ },
+ {
+  "id": "w5",
+  "voice": "r5",
+  "text": "See you in the final."
+ },
+ {
+  "id": "w6",
+  "voice": "narrator",
+  "text": "The crowd rises. The Blast bows his head. The League has a new champion."
+ }
+]

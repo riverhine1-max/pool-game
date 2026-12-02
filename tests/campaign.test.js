@@ -125,3 +125,10 @@ test('challenges: each chapter has one objective that reads the match stats, pay
   for (const [cat, def] of Object.entries(LOOKS)) for (const o of def.options) { if (o.id === 'house') { assert.equal(o.earn || null, null); continue; } assert.ok(earned.has(cat + ':' + o.id), cat + ' ' + o.id + ' can be earned'); assert.ok(o.earn); }
   assert.equal(lookOption('rail', 'nope').id, 'house');
 });
+
+import { VOICE } from '../src/audio/voicedata.js';
+test('voices: every scene line, hard-mode tag, epilogue line and rival quote has a clip with a sensible length', () => {
+  const ids = [...SCENES.flatMap((_, i) => ['s' + i + 'n', 's' + i + 'r']), 'hard', ...EPILOGUE.map((_, k) => 'e' + k), ...CHAPTERS.map((_, i) => 'w' + i)];
+  for (const id of ids) { assert.ok(VOICE[id], 'missing clip ' + id); assert.ok(VOICE[id].d > 0.3 && VOICE[id].d < 12, id + ' length'); assert.ok(VOICE[id].src.startsWith('data:audio/mpeg;base64,')); }
+  assert.equal(Object.keys(VOICE).length, ids.length, 'no stray clips');
+});

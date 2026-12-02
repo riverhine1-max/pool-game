@@ -10,6 +10,7 @@ const DEFAULTS = {
   powersOn: false,       // Power Rules choice for matches against the computer (Powers Off first)
   tips: true,            // Settings > Gameplay > Show Gameplay Tips
   ambience: true,        // the quiet room tone
+  voices: true,          // the spoken lines in the story scenes and rival quotes
   muteAll: false,
   difficulty: 'medium',
   pool: false,
