@@ -19,6 +19,7 @@ import { COLORS } from '../render/fx.js';
 import { PowerSet } from './powers.js';
 import { Ledger } from '../progress/ledger.js';
 import { analyseShot, legalPots } from '../progress/shots.js';
+import { captureMatch, decodeState } from './savegame.js';
 import { powerStats, POWERS } from '../progress/data.js';
 
 const REWIND_WINDOW = 4.0;                      // seconds the rewind button is held out before the next player moves
@@ -183,6 +184,44 @@ export class Game {
     this.phase = 'resolve'; this.resolveT = 0.15;
   }
 
+  // ------------------------------------------------------------------ save & resume
+
+  /** The match as data, or null when there is nothing worth saving (Practice, a challenge, between racks, mid-shot). */
+  snapshotMatch() {
+    if (!this.running || !this.engine || !this.rules || this.challenge || this.mode === 'practice' || this.over || this.hold || this.matchOver) return null;
+    if (this.phase !== 'aim' && this.phase !== 'place') return null;
+    return captureMatch(this);
+  }
+
+  /** Rebuild a saved match: the same rack, score, rules, powers and XP so far, at the start of the saved turn. */
+  restoreMatch(d) {
+    this.challenge = null; this.hold = true; this.twoPlayer = !!d.twoPlayer;
+    this.powers = d.powers.map((p) => { const ps = new PowerSet(p.list); ps.restore(p.snap); return ps; });
+    this.practice = false; this.xpMatch = !!d.xp;
+    this.ledger = Object.assign(new Ledger(), { items: d.ledger.items || [], shot: d.ledger.shot || 0, oppPots: d.ledger.oppPots || 0, myPots: d.ledger.myPots || 0 });
+    this.matchStats = { ...freshStats(), ...(d.stats || {}) };
+    this.rewind = null; this.rewindHold = false; this.rewindAnim = null; this._shot = null; this._rp = null; this._rec = null;
+    this.effects = []; this.flashT0 = null; if (this.scene && this.scene.fx) this.scene.fx.clear();
+    this.mode = d.mode; this.difficulty = d.difficulty; this.raceTo = d.raceTo; this.score = [...d.score]; this.lastBreaker = d.lastBreaker || 1;
+    this.names = [...d.names];
+    this.paused = false; this.matchOver = false; this._seed = null;
+    this.engine = new Engine(TABLE, { trackOrientation: true });
+    for (const b of d.balls) {
+      const ball = this.engine.addBall(b.id, b.x, b.y);
+      ball.pocketed = !!b.pocketed; ball.pocket = b.pocket == null ? -1 : b.pocket;
+      if (b.qw != null) { ball.qw = b.qw; ball.qx = b.qx; ball.qy = b.qy; ball.qz = b.qz; }
+    }
+    const rules = decodeState(d.rules);
+    this.rules = Object.setPrototypeOf(rules, (d.mode === '9ball' ? NineBall : EightBall).prototype);
+    this.rng = mulberry32((Math.random() * 2 ** 32) >>> 0);
+    this._applyModeToEngine();
+    this.pocketAnims = []; this.calledPocket = null; this.power = 0; this.charging = false; this.cuePull = 0; this.cueAlpha = 1; this.shotEvents = []; this.over = null;
+    this.hud.reset(this);
+    this.beginTurn({ intro: false });
+    if (typeof d.aim === 'number' && isFinite(d.aim) && this.phase === 'aim' && this.humanTurn()) this.aim = d.aim;
+    if (!this.running) { this.running = true; this.lastTs = 0; requestAnimationFrame(this._loop); }
+  }
+
   /** Daily Challenge: set the puzzle up again for the next attempt. */
   retryChallenge() { this.newRack(1); this.hud.turn(this, {}); }
 
@@ -279,6 +318,7 @@ export class Game {
     if (this.rewind && this.rewind.player !== this.owner && !this.rewindHold && !this.hold) { this.rewindHold = true; this.rewindT = REWIND_WINDOW; }
     this.hud.turn(this, { intro });
     this.hud.powers(this); this.hud.rewind(this);
+    if (this.events.onTurnStart) this.events.onTurnStart();                 // Save & Resume: the table is at rest and it is somebody's turn
     if (this.owner === 2) this._scheduleAI();
   }
 
@@ -294,6 +334,7 @@ export class Game {
   /** The camera has landed: unlock input and let the opponent move if it is their turn. */
   release() {
     this.hold = false;
+    if (this.events.onTurnStart) this.events.onTurnStart();
     this.hud.turn(this, {});
     if (this.rules && this._aiTurn() && this.phase === 'aim') this._scheduleAI();
   }

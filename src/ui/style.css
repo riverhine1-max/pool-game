@@ -61,7 +61,12 @@ button { color: inherit; }
 .menu-col .rule { margin: 3.6vh 0 0 0; width: min(240px, 20vw); gap: 10px; justify-content: flex-start; margin-left: 4.5%; }
 .menu-list { display: flex; flex-direction: column; align-items: flex-start; margin-top: 6.5vh; gap: .5vh; }
 .menu-item { position: relative; background: none; border: 0; padding: .4vh 0 1.2vh 0; font-size: clamp(18px, 3.7vh, 38px); font-weight: 500; letter-spacing: .12em; color: #d8cfba; cursor: pointer; text-align: left; min-width: 19vw; text-shadow: 0 2px 10px rgba(0,0,0,.7); transition: color .2s, letter-spacing .25s; }
-.menu-item:first-of-type { color: var(--ivory); font-weight: 600; font-size: clamp(21px, 4.4vh, 44px); }
+#menu-play, #menu-continue { color: var(--ivory); font-weight: 600; font-size: clamp(21px, 4.4vh, 44px); }
+.menu-item.hidden { display: none; }
+.menu-list.has-save #menu-play { color: #d8cfba; font-weight: 500; font-size: clamp(18px, 3.7vh, 38px); }
+#menu-continue { display: inline-flex; align-items: center; gap: .9vw; }
+#menu-continue .new-tag::before { display: none; }
+#menu-continue .new-tag { color: #d9b15c; text-transform: none; }
 .menu-item:hover, .menu-item:focus-visible, .menu-item.hot { color: var(--brass-hi); outline: none; }
 .menu-list { position: relative; }
 #menu-underline { position: absolute; left: 0; top: 0; height: 2px; width: 10px; background: linear-gradient(90deg, #d9b15c, rgba(217,177,92,.15)); box-shadow: 0 0 10px rgba(217,177,92,.35); transform: translate3d(0, 0, 0); transition: transform .34s cubic-bezier(.3,.75,.2,1), width .34s cubic-bezier(.3,.75,.2,1); pointer-events: none; will-change: transform, width; }

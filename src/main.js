@@ -16,6 +16,7 @@ import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
 import { drawChallengeMini } from './ui/dailyart.js';
 import { ReplayUI } from './ui/replay.js';
+import { readSave, writeSave, clearSave, describeSave } from './game/savegame.js';
 import { Progress } from './progress/progress.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
@@ -163,6 +164,26 @@ function matchPowers({ practice, two, difficulty }) {
   return practice ? [all, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
 }
 
+// ------------------------------------------------------------------ Save & Resume
+let saved = readSave();                                   // the match in progress, if any (kept in memory so the menu never has to read storage again)
+function refreshContinue() {
+  const btn = $('menu-continue'); if (!btn) return;
+  saved = saved && Array.isArray(saved.balls) ? saved : null;
+  btn.classList.toggle('hidden', !saved); document.querySelector('.menu-list').classList.toggle('has-save', !!saved);
+  if (saved) { const a = arenaById(saved.arena || 'walnut'); $('menu-continue-sub').textContent = describeSave(saved, a && a.tier); }
+  requestAnimationFrame(() => moveUnderline(hotItem && !hotItem.classList.contains('hidden') ? hotItem : firstItem()));
+}
+/** Store the match at the start of a turn (the game only offers a snapshot when everything is at rest). */
+function saveNow() {
+  const snap = game.snapshotMatch(); if (!snap) return;
+  snap.arena = flowState.arena; snap.powersOn = flowState.powersOn;
+  if (writeSave(snap)) { saved = readSave(); refreshContinue(); }
+}
+function discardSave() { clearSave(); saved = null; refreshContinue(); }
+game.events.onTurnStart = saveNow;
+addEventListener('pagehide', saveNow);                    // closing the tab or the phone sleeping: save if the table is at rest (otherwise the last turn start is kept)
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
 // ------------------------------------------------------------------ Daily Challenge
 const DAILY_VIA = [1.5, 0.95, 1.9];                       // the camera swings round the south side of the main table on its way to the back table
 const daily = new DailyStore();
@@ -249,7 +270,8 @@ async function challengeOver(won) {
 
 // ------------------------------------------------------------------ main menu: dust under the lamp, gliding underline
 const items = [...document.querySelectorAll('.menu-item')];
-let hotItem = items[0];
+const firstItem = () => items.find((i) => !i.classList.contains('hidden')) || items[0];
+let hotItem = firstItem();
 function moveUnderline(el) {
   const u = $('menu-underline'); if (!u || !el) return;
   hotItem = el;
@@ -258,7 +280,7 @@ function moveUnderline(el) {
   items.forEach((i) => i.classList.toggle('hot', i === el));
 }
 for (const el of items) { el.addEventListener('mouseenter', () => moveUnderline(el)); el.addEventListener('focus', () => moveUnderline(el)); }
-document.querySelector('.menu-list').addEventListener('mouseleave', () => moveUnderline(items[0]));
+document.querySelector('.menu-list').addEventListener('mouseleave', () => moveUnderline(firstItem()));
 
 const dust = (() => {
   const c = $('dust'), g = c.getContext('2d');
@@ -580,13 +602,14 @@ const flow = {
     const dur = fromPlay ? 2.5 : 2.6, move = cam.go('menu', dur, { orbit: fromPlay });
     if (fromPlay && !reducedNow()) { await sleep(dur * 560); swap(); await sleep(dur * 200); }     // the old room is replaced while the camera is still high above it
     else await sleep(1000);
-    menu.classList.toggle('intro', !reducedNow()); on('menu-screen', true); moveUnderline(items[0]);
+    menu.classList.toggle('intro', !reducedNow()); on('menu-screen', true); moveUnderline(firstItem());
     await move;
     currentView = 'menu'; menu.classList.remove('intro');
     this.busy = false;
   },
 
   async matchOver(info) {
+    discardSave();                                         // a finished match is not resumable
     const winnerName = game.names[info.winner - 1];
     // the last ball drops, then the crowd (World Championship Arena only) gets to its feet before the camera leaves the table
     const crowd = !!(world && world.hasCrowd) && settings.get('calmCrowd') !== true;
@@ -624,7 +647,7 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.play('back'); on('daily-screen', false);
     const dur = 2.4, move = cam.go('menu', dur, { via: DAILY_VIA });
-    await sleep(reducedNow() ? 0 : dur * 620); on('menu-screen', true); moveUnderline(items[0]);
+    await sleep(reducedNow() ? 0 : dur * 620); on('menu-screen', true); moveUnderline(firstItem());
     await move; currentView = 'menu';
     this.busy = false;
   },
@@ -652,6 +675,26 @@ const flow = {
     const move = cam.go('daily', 2.6);
     await sleep(reducedNow() ? 0 : 1800); positionBoardUI(); on('daily-screen', true);
     await move;
+    this.busy = false;
+  },
+
+  /** MAIN MENU -> CONTINUE: back to the saved match, at the start of the saved turn. */
+  async continueMatch() {
+    if (this.busy) return;
+    const d = readSave(); if (!d) { saved = null; refreshContinue(); return; }
+    this.busy = true; audio.unlock(); audio.play('tick');
+    flowState.twoPlayer = !!d.twoPlayer; flowState.arena = d.arena || 'walnut'; flowState.powersOn = !!d.powersOn; flowState.mode = d.mode;
+    const arena = arenaById(flowState.arena);
+    on('menu-screen', false);
+    $('fade').classList.add('on'); await sleep(reducedNow() ? 200 : 350);
+    if (world) world.setArena(arena.id);
+    venueUI(arena); audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');
+    try { game.restoreMatch(d); } catch (e) { console.error(e); discardSave(); $('fade').classList.remove('on'); on('menu-screen', true); this.busy = false; return; }
+    applyPlayModes();
+    cam.cut('entrance'); await nextFrames(4);
+    $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 800);
+    await cam.go('gameplay', 1.6);                         // the same orbit up over the table as a new match
+    hud.show(true); hud.layout(scene); game.release();
     this.busy = false;
   },
 
@@ -717,6 +760,7 @@ function applyPlayModes() { game.setModes({ pool: false, wave: false }); }      
 // ------------------------------------------------------------------ menu / select / results buttons
 $('menu-play').addEventListener('click', () => flow.menuToSelect());
 $('menu-two').addEventListener('click', () => flow.menuToPlayers());
+$('menu-continue').addEventListener('click', () => flow.continueMatch());
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
@@ -1066,7 +1110,7 @@ async function menuIntro() {
   const animated = !reducedNow();
   menu.classList.toggle('intro', animated);
   on('menu-screen', true);
-  moveUnderline(items[0]);
+  moveUnderline(firstItem());
   if (world && animated) await world.goTo('menu', { duration: 2.8 });
   else cam.cut('menu');
   currentView = 'menu';
@@ -1087,14 +1131,14 @@ async function enterMenu() {
   if (cine) await cine.exiting;
   menu.classList.toggle('intro', animated);
   on('menu-screen', true);
-  moveUnderline(items[0]);
+  moveUnderline(firstItem());
   if (world && animated) await world.goTo('menu', { duration: 2.8 });
   else { cam.cut('menu'); }
   currentView = 'menu';
   menu.classList.remove('intro');
   if (cine) await cine.done;
   setTimeout(() => $('loading') && $('loading').remove(), 1200);
-  applyCalm(); applyAccess();
+  applyCalm(); applyAccess(); refreshContinue();
   window.__app.ready = true;
 }
 enterMenu();
