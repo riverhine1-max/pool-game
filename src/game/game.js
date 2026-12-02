@@ -4,6 +4,7 @@
 // The human is player 1, the opponent is player 2 (AI).
 
 import { Engine, powerToSpeed } from '../physics/engine.js';
+import { evaluateChallenge } from '../progress/daily.js';
 import { TABLE } from '../physics/table.js';
 import { R, CUE } from '../physics/constants.js';
 import { newRack, newRack9, mulberry32, RACK_SEED_8, RACK_SEED_9 } from '../rules/rack.js';
@@ -72,7 +73,8 @@ export class Game {
   // ------------------------------------------------------------------ lifecycle
 
   /** Begin a match (or practice session). */
-  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false } = {}) {
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false, challenge = null } = {}) {
+    this.challenge = challenge;                 // a Daily Challenge puzzle (played as a one-shot Practice table)
     this.hold = hold; this.twoPlayer = !!twoPlayer;
     // powers are chosen before the match and locked for its length
     if (powers) this.powers = [new PowerSet(powers[0] || []), new PowerSet(powers[1] || [])];
@@ -92,6 +94,98 @@ export class Game {
 
   start(difficulty) { this.startMatch({ difficulty }); }   // kept for the older entry points
 
+  // ------------------------------------------------------------------ shot replay
+
+  _snapFrame() {
+    const a = new Float32Array(16 * 7);
+    for (const b of this.engine.balls) { const o = b.id * 7; a[o] = b.x; a[o + 1] = b.y; a[o + 2] = b.qw; a[o + 3] = b.qx; a[o + 4] = b.qy; a[o + 5] = b.qz; a[o + 6] = b.pocketed ? 1 : 0; }
+    return a;
+  }
+
+  /** Is this shot worth a replay (Settings > Shot Replays)? Returns { title, sub } or null. */
+  _replayInfo(result, prevPlayer) {
+    const mode = this.settings.get('replays') || 'big';
+    const sh = this._shot, a = sh && sh.analysis;
+    if (mode === 'off' || !a || !this._rec || this.challenge || result.gameOver || result.cleared || result.foul) return null;
+    if (!(this.twoPlayer || prevPlayer === 1)) return null;                   // only your own shots (or either person in Two Players)
+    const n = a.pots.length;
+    const big = a.multi || a.bank || a.combo || n >= 2;
+    if (!(mode === 'all' ? n > 0 : big)) return null;
+    const title = a.multi === 'triple' ? 'TRIPLE POCKET' : a.multi === 'double' ? 'DOUBLE POCKET' : a.bank ? 'BANK SHOT' : a.combo ? 'COMBINATION' : 'NICE SHOT';
+    const xp = this.xpMatch && prevPlayer === 1 && a.xp ? ` · +${a.xp} XP` : '';
+    return { title: a.bank && a.multi ? `${title} · BANK` : title, sub: `${n} BALL${n === 1 ? '' : 'S'}${xp}` };
+  }
+
+  startReplay(info) {
+    const rec = this._rec, ui = this.replayUI;
+    if (!rec || !ui || !ui.root || rec.frames.length < 8) return false;
+    const hit = rec.events.find((e) => e.type === 'ball'), lastP = [...rec.events].reverse().find((e) => e.type === 'pocket');
+    const end = rec.frames[rec.frames.length - 1].t;
+    const t0 = Math.max(0, (hit ? hit.rt : 0) - 0.7), t1 = Math.min(end, Math.max(t0 + 1.5, (lastP ? lastP.rt : end) + 1.1));
+    this._rp = { rec, t0, t1, t: t0, speed: 0.5, paused: false, ended: false, endAt: 0, ei: 0, final: this.engine.balls.map((b) => ({ ...b })), info };
+    this.phase = 'replay'; this.audio.setRolling(0); this.hud.show(false); this.pocketAnims = []; this.effects = [];
+    ui.show(info, this);
+    this._applyReplay(t0, true);
+    return true;
+  }
+
+  /** Put the balls where they were `t` seconds into the shot. */
+  _applyReplay(t, reset = false) {
+    const r = this._rp, fr = r.rec.frames; let lo = 0, hi = fr.length - 1;
+    while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (fr[mid].t <= t) lo = mid; else hi = mid; }
+    const A = fr[lo], B = fr[Math.min(fr.length - 1, lo + 1)], k = B.t > A.t ? Math.max(0, Math.min(1, (t - A.t) / (B.t - A.t))) : 0;
+    for (const b of this.engine.balls) {
+      const o = b.id * 7;
+      b.x = A.s[o] + (B.s[o] - A.s[o]) * k; b.y = A.s[o + 1] + (B.s[o + 1] - A.s[o + 1]) * k;
+      let qw = A.s[o + 2] + (B.s[o + 2] - A.s[o + 2]) * k, qx = A.s[o + 3] + (B.s[o + 3] - A.s[o + 3]) * k, qy = A.s[o + 4] + (B.s[o + 4] - A.s[o + 4]) * k, qz = A.s[o + 5] + (B.s[o + 5] - A.s[o + 5]) * k;
+      const n = 1 / (Math.hypot(qw, qx, qy, qz) || 1); b.qw = qw * n; b.qx = qx * n; b.qy = qy * n; b.qz = qz * n;
+      b.vx = 0; b.vy = 0; b.pocketed = A.s[o + 6] > 0.5;
+    }
+    // sounds and pocket drops for the moments we have just passed
+    const evs = r.rec.events;
+    if (reset) { r.ei = evs.findIndex((e) => e.rt >= t); if (r.ei < 0) r.ei = evs.length; this.pocketAnims = []; return; }
+    while (r.ei < evs.length && evs[r.ei].rt <= t) {
+      const ev = evs[r.ei++];
+      if (ev.type === 'ball') this.audio.play('ball', { speed: (ev.speed || 1) * 0.8 });
+      else if (ev.type === 'rail') this.audio.play('rail', { speed: (ev.speed || 1) * 0.8 });
+      else if (ev.type === 'pocket') {
+        this.audio.play('pocket', { speed: ev.speed });
+        const b = this.engine.byId[ev.ball]; if (b) this.pocketAnims.push({ ball: { ...b }, x: ev.x, y: ev.y, pocket: ev.pocket, vx: ev.vx || 0, vy: ev.vy || 0, t0: this.time, dur: 0.5 / r.speed });
+      }
+    }
+  }
+
+  _tickReplay(dt) {
+    const r = this._rp; if (!r) return;
+    this.pocketAnims = this.pocketAnims.filter((a) => this.time - a.t0 < a.dur);
+    if (!r.paused && !r.ended) {
+      r.t = Math.min(r.t1, r.t + dt * r.speed);
+      this._applyReplay(r.t);
+      if (r.t >= r.t1) { r.ended = true; r.endAt = this.time; }
+    }
+    // after the last frame: hold a moment on the buttons, then carry on by itself (unless the person is using them)
+    if (r.ended && !r.paused && !this.replayUI.busy && this.time - r.endAt > 2.6) { this.replayFinish(); return; }
+    if (this.replayUI) this.replayUI.update({ k: (r.t - r.t0) / (r.t1 - r.t0), speed: r.speed, paused: r.paused, ended: r.ended });
+  }
+
+  replayAgain() { const r = this._rp; if (!r) return; r.t = r.t0; r.ended = false; r.paused = false; this._applyReplay(r.t, true); }
+  replayTogglePause() { const r = this._rp; if (!r) return; if (r.ended) { this.replayAgain(); return; } r.paused = !r.paused; }
+  replaySpeed() { const r = this._rp; if (!r) return; const s = [0.25, 0.5, 1]; r.speed = s[(s.indexOf(r.speed) + 1) % s.length]; }
+  replaySeek(k) { const r = this._rp; if (!r) return; r.t = r.t0 + k * (r.t1 - r.t0); r.ended = false; r.paused = true; this._applyReplay(r.t, true); }
+  replayStep(d) { const r = this._rp; if (!r) return; r.paused = true; r.ended = false; r.t = Math.max(r.t0, Math.min(r.t1, r.t + d / 30)); this._applyReplay(r.t, true); }
+
+  replayFinish() {
+    const r = this._rp; if (!r) return;
+    for (const sv of r.final) Object.assign(this.engine.byId[sv.id], sv);          // the table goes back exactly as the shot left it
+    this._rp = null; this._rec = null; this.pocketAnims = [];
+    if (this.replayUI) this.replayUI.hide();
+    this.hud.show(true);
+    this.phase = 'resolve'; this.resolveT = 0.15;
+  }
+
+  /** Daily Challenge: set the puzzle up again for the next attempt. */
+  retryChallenge() { this.newRack(1); this.hud.turn(this, {}); }
+
   /** Next rack of the same match: the breaker alternates. */
   nextRack() { this.newRack(this.lastBreaker === 1 ? 2 : 1); }
 
@@ -103,6 +197,11 @@ export class Game {
     this._seed = null;                                   // only the first rack of a match is fixed
     this.rng = rng;
     if (this.mode === '9ball') { this.engine = newRack9(TABLE, rng, { trackOrientation: true }); this.rules = new NineBall({ breaker }); }
+    else if (this.mode === 'practice' && this.challenge) {
+      const c = this.challenge; this.engine = new Engine(TABLE, { trackOrientation: true });
+      this.engine.addBall(0, c.cue[0], c.cue[1]); for (const [id, x, y] of c.balls) this.engine.addBall(id, x, y);
+      this.rules = new Practice(); this.rules.ballInHand = null;
+    }
     else if (this.mode === 'practice') { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new Practice(); this.rules.ballInHand = null; }
     else { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new EightBall({ breaker }); }
     this._applyModeToEngine();
@@ -116,7 +215,7 @@ export class Game {
     this.beginTurn({ intro: true });
   }
 
-  restartMatch() { this.startMatch({}); }
+  restartMatch() { this.startMatch({ challenge: this.challenge }); }
 
   /** Whose turn it is, and whether a person (not the computer) is taking it. */
   _aiTurn() { return !this.twoPlayer && this.mode !== 'practice' && this.rules.current === 2; }
@@ -202,7 +301,7 @@ export class Game {
   /** Advance the simulation without drawing (used by automated tests on slow renderers). */
   fastForward(seconds, step = 1 / 30) { for (let t = 0; t < seconds; t += step) { this.time += step; this._update(step); } }
 
-  stop() { this.effects = []; this.flashT0 = null; if (this.audio) this.audio.quiet = false; this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
+  stop() { if (this._rp) { this._rp = null; if (this.replayUI) this.replayUI.hide(); } this._rec = null; this.effects = []; this.flashT0 = null; if (this.audio) this.audio.quiet = false; this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
 
   _scheduleAI() {
     if (this.hold || this.rewindHold) return;
@@ -464,6 +563,7 @@ export class Game {
     this.shotEvents = [];
     this.phase = 'rolling';
     this.rollTime = 0;
+    this._rec = { frames: [{ t: 0, s: this._snapFrame() }], events: [] };       // every shot is recorded for the replay
     if (this.water) this.water.shotStarted();
   }
 
@@ -484,6 +584,7 @@ export class Game {
   _update(dt) {
     if (!this.engine) return;
     if (this.phase === 'rewinding') { this._tickRewind(); return; }
+    if (this.phase === 'replay') { this._tickReplay(dt); return; }
     if (this.rewindHold) { this.rewindT -= dt; this.hud.rewind(this); if (this.rewindT <= 0) this.endRewindWindow(); }
     const ph = this.phase;
 
@@ -535,8 +636,10 @@ export class Game {
       if (eng.settled) break;
     }
     // consume events: sounds, effects, pocket animation, and keep for the rules
+    if (this._rec) this._rec.frames.push({ t: this.rollTime, s: this._snapFrame() });
     for (const ev of eng.events) {
       this.shotEvents.push(ev);
+      if (this._rec && (ev.type === 'ball' || ev.type === 'rail' || ev.type === 'pocket')) this._rec.events.push({ ...ev, rt: this.rollTime });
       this._eventFx(ev);
     }
     eng.events.length = 0;
@@ -575,6 +678,12 @@ export class Game {
     eng.hooks = null; eng.powerField = null; eng.finishGhost();
     const result = this.rules.resolveShot({ events: this.shotEvents, calledPocket: called });
     this.lastResult = result;
+    if (this.challenge) {                          // a Daily Challenge shot: judge it, then the screen decides what comes next (another attempt, a win or a loss)
+      this.audio.setRolling(0); this.phase = 'resolve'; this.resolveT = 1e9;
+      const ev = evaluateChallenge(this.challenge, this.shotEvents);
+      if (this.events.onChallengeShot) this.events.onChallengeShot(ev, result);
+      return;
+    }
     this._scoreShot(result, prevPlayer);
 
     // 8 on the break: put it back on the table
@@ -610,6 +719,7 @@ export class Game {
       return;
     }
     if (result.foul) this.audio.play('foul');
+    { const info = this._replayInfo(result, prevPlayer); if (info && this.startReplay(info)) return; }
     this.phase = 'resolve';
     this.resolveT = result.foul || result.messages.length ? 1.15 : 0.45;
   }

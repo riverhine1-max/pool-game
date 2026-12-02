@@ -13,6 +13,9 @@ import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
+import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
+import { drawChallengeMini } from './ui/dailyart.js';
+import { ReplayUI } from './ui/replay.js';
 import { Progress } from './progress/progress.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
@@ -91,6 +94,7 @@ if (world) {
   scene.onQualityChange = () => { hud.layout(scene); };
 }
 window.__game = game; window.__world = world;
+game.replayUI = new ReplayUI();
 
 // ------------------------------------------------------------------ layout
 function applyMargins() {
@@ -100,11 +104,11 @@ function applyMargins() {
 }
 let settingsMode = 'board';                   // 'board': on the 3D walnut board (from the menu); 'floating': a panel over a paused match
 /** Fit an overlay exactly over the 3D walnut board (the board is a plane in the scene, so the screen position follows the camera). */
-function placeBoard(el) {
+function placeBoard(el, board = world && world.board, flip = 1) {
   if (!world) { Object.assign(el.style, { left: '15%', top: '22%', width: '70%', height: '58%' }); return; }
-  const { W, H } = world.board.userData.size, c = world.board.position;
-  const a = world.project(new c.constructor(c.x - W / 2, c.y + H / 2, c.z + 0.1));
-  const b = world.project(new c.constructor(c.x + W / 2, c.y - H / 2, c.z + 0.1));
+  const { W, H } = board.userData.size, c = board.position, dz = 0.1 * flip;        // flip = -1 for a board on the south wall (facing the other way)
+  const a = world.project(new c.constructor(c.x - flip * W / 2, c.y + H / 2, c.z + dz));
+  const b = world.project(new c.constructor(c.x + flip * W / 2, c.y - H / 2, c.z + dz));
   Object.assign(el.style, { left: a.x + 'px', top: a.y + 'px', width: (b.x - a.x) + 'px', height: (b.y - a.y) + 'px' });
 }
 /** The same board drawn as a panel in the middle of the screen (Settings opened from a paused match: no camera move). */
@@ -114,16 +118,17 @@ function floatBoard(el) {
 }
 function positionBoardUI() {
   placeBoard($('board-ui'));
+  if (world) placeBoard($('daily-board'), world.dailyBoard, -1);
   if (settingsMode === 'floating') floatBoard($('settings-board')); else placeBoard($('settings-board'));
   requestAnimationFrame(() => placePills());       // the pills follow the board's size
 }
-function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
+function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || currentView === 'daily' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayout, 80); });
 
 // ------------------------------------------------------------------ small helpers
 let currentView = 'menu';
 let renderOn = true;                         // the 3D view stops drawing while a fully opaque screen covers it
-const on = (id, v) => $(id).classList.toggle('on', v);
+const on = (id, v) => { $(id).classList.toggle('on', v); if (id === 'menu-screen') document.body.classList.toggle('menu-on', v); };
 async function blackout(fn) { $('fade').classList.add('on'); await sleep(300); await fn(); await sleep(60); $('fade').classList.remove('on'); }
 const cam = {
   cut(name) { currentView = name; if (world) world.cut(name); },
@@ -156,6 +161,89 @@ function matchPowers({ practice, two, difficulty }) {
   const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
   if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
   return practice ? [all, []] : two ? [[], []] : [mine, (AI_POWERS[difficulty] || []).map((p) => ({ ...p }))];
+}
+
+// ------------------------------------------------------------------ Daily Challenge
+const daily = new DailyStore();
+let chal = null;                                        // the challenge being played: { def, best }
+const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'], WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+const dots = (n, total) => Array.from({ length: total }, (_, i) => `<u class="${i < n ? '' : 'off'}"></u>`).join('');
+function refreshMenuDaily() {
+  $('menu-daily-new').classList.toggle('hidden', !daily.isFresh());
+  const st = daily.streak();
+  $('ms-streak').textContent = `STREAK ${st} DAY${st === 1 ? '' : 'S'}`;
+  $('ms-reset').textContent = `RESETS IN ${fmtClock(secondsToReset())}`;
+}
+setInterval(refreshMenuDaily, 1000); refreshMenuDaily();
+function renderDaily() {
+  const key = dayKey(), def = challengeFor(key), today = daily.day(key), left = daily.attemptsLeft(key), pv = daily.preview(key), now = new Date();
+  $('d-date').textContent = `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+  $('d-name').textContent = def.name; $('d-goal').textContent = def.goal;
+  $('d-stars').innerHTML = [1, 2, 3].map((i) => i <= def.stars ? '★' : '<span class="off">★</span>').join('');
+  drawChallengeMini($('d-mini'), def);
+  $('d-xp').textContent = `+${pv.base} XP`; $('d-bonus').textContent = `STREAK BONUS +${pv.pct}%`;
+  $('d-att-l').textContent = today.result ? 'TODAY IS DONE' : `ATTEMPTS: ${left} LEFT`; $('d-dots').innerHTML = dots(today.result ? 0 : left, ATTEMPTS);
+  const done = $('d-done'); done.classList.toggle('hidden', !today.result);
+  if (today.result === 'won') { $('d-done-t').textContent = 'COMPLETED'; $('d-done-s').textContent = `NEXT CHALLENGE IN ${fmtClock(secondsToReset())}`; }
+  else if (today.result === 'lost') { $('d-done-t').textContent = 'OUT OF ATTEMPTS'; $('d-done-s').textContent = `NEXT CHALLENGE IN ${fmtClock(secondsToReset())}`; }
+  const blocked = !!today.result || left === 0;
+  $('daily-start').classList.toggle('disabled', blocked); $('daily-start-t').textContent = blocked ? 'COME BACK TOMORROW' : 'START CHALLENGE';
+  $('d-week').innerHTML = daily.week(key).map((d) => `<div class="d-day ${d.won ? 'won' : ''} ${d.lost ? 'lost' : ''} ${d.today ? 'today' : ''} ${d.future ? 'future' : ''}"><span>${d.label}</span><u>${d.won ? '✓' : d.lost ? '✕' : ''}</u></div>`).join('');
+  $('d-hist').innerHTML = daily.history(14, key).map((h) => { const dt = new Date(h.key + 'T12:00:00'); return `<div class="d-row"><span>${WEEKDAYS[dt.getDay()].slice(0, 3)} ${dt.getDate()} ${MONTHS[dt.getMonth()].slice(0, 3)}</span><b>${h.name || '—'}</b><span class="res ${h.result || 'none'}">${h.result === 'won' ? 'SOLVED' : h.result === 'lost' ? 'MISSED' : h.played ? 'IN PROGRESS' : '—'}</span></div>`; }).join('');
+}
+function showDailyTab(name) {
+  for (const t of document.querySelectorAll('[data-dtab]')) { const o = t.dataset.dtab === name; t.classList.toggle('on', o); t.setAttribute('aria-selected', o); t.tabIndex = o ? 0 : -1; }
+  $('dpane-today').classList.toggle('on', name === 'today'); $('dpane-history').classList.toggle('on', name === 'history');
+}
+for (const t of document.querySelectorAll('[data-dtab]')) t.addEventListener('click', () => { if (!t.classList.contains('on')) audio.play('tick'); showDailyTab(t.dataset.dtab); });
+$('daily-back').addEventListener('click', () => flow.dailyToMenu());
+$('daily-start').addEventListener('click', () => flow.startDaily());
+function updateChalHud() {
+  if (!chal) return;
+  const d = chal.def, left = daily.attemptsLeft(), many = d.kind === 'pots';
+  $('ch-name').textContent = d.name; $('ch-goal').textContent = d.goal.toUpperCase();
+  const need = many ? d.n : 1;
+  $('ch-count').textContent = `${Math.min(chal.best, need)} / ${need}`;
+  $('ch-rings').innerHTML = Array.from({ length: need }, (_, i) => `<u class="${i < chal.best ? 'on' : ''}"></u>`).join('');
+  $('ch-att-n').textContent = left; $('ch-att-dots').innerHTML = dots(left, ATTEMPTS);
+  hud.layout(scene);
+}
+function leaveChallenge() {
+  document.body.classList.remove('challenge'); $('results-screen').classList.remove('chal-mode', 'chal-lost');
+  game.challenge = null; chal = null;
+}
+/** A challenge shot has been judged. */
+game.events.onChallengeShot = async (ev) => {
+  if (!chal) return;
+  const key = dayKey(); chal.best = Math.max(chal.best, ev.pots || 0);
+  daily.useAttempt(key); updateChalHud();
+  if (ev.ok) { hud.toast('SOLVED', 'good', chal.def.name); await sleep(1100); challengeOver(true); return; }
+  const left = daily.attemptsLeft(key);
+  if (left > 0) { hud.toast(ev.scratch ? 'SCRATCH' : 'NOT QUITE', 'foul', `ATTEMPT ${ATTEMPTS - left + 1} OF ${ATTEMPTS}`); await sleep(1500); if (chal) { game.retryChallenge(); updateChalHud(); } return; }
+  hud.toast('OUT OF ATTEMPTS', 'foul'); await sleep(1100); challengeOver(false);
+};
+async function challengeOver(won) {
+  if (!chal) return;
+  const key = dayKey(), def = chal.def;
+  const reward = won ? daily.win(key) : daily.lose(key);
+  progress.addXP(reward.total);
+  const pocketed = (game.lastResult && game.lastResult.pocketed) || [], pocket = pocketed.length ? pocketed[pocketed.length - 1].pocket : 4;
+  const lost = !won, scr = $('results-screen');
+  $('cp-kicker').textContent = 'CHALLENGE'; $('cp-title').textContent = won ? 'COMPLETE' : 'OUT OF ATTEMPTS';
+  $('cp-name').textContent = won ? def.name : 'COME BACK TOMORROW';
+  $('cp-xp').textContent = won ? `+${reward.base} XP` : `+${reward.total} XP FOR TRYING`; $('cp-sub').textContent = won ? `+${reward.bonus} STREAK BONUS` : '';
+  $('cp-days').textContent = `${reward.streak} DAY${reward.streak === 1 ? '' : 'S'}`;
+  $('cp-a').textContent = won ? "SEE TOMORROW'S" : 'TRY PRACTICE'; $('cp-b').textContent = 'MAIN MENU';
+  $('cp-a').onclick = () => (won ? flow.resultsToDaily() : (on('results-screen', false), leaveChallenge(), flow.startPlay({ mode: 'practice', practice: true })));
+  $('cp-b').onclick = () => flow.gameToMenu();
+  scr.classList.add('chal-mode'); scr.classList.toggle('chal-lost', lost);
+  hud.show(false); game.stop();
+  if (world) world.setResults({ kind: 8, pocket });
+  const dur = 2.7, move = cam.go('results', dur, { orbit: true });
+  if (reducedNow()) await move; else await sleep(dur * 780);
+  on('results-screen', true); audio.play(won ? 'win' : 'lose');
+  await move;
+  refreshMenuDaily();
 }
 
 // ------------------------------------------------------------------ main menu: dust under the lamp, gliding underline
@@ -480,6 +568,7 @@ const flow = {
   async gameToMenu() {
     if (this.busy) return; this.busy = true;
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
+    leaveChallenge();
     game.stop(); game.paused = false; hud.show(false);
     audio.setTrack('menu');                           // back to the menu track
     const fromPlay = currentView === 'gameplay', swap = () => { if (world) world.setArena('walnut'); document.body.dataset.arena = 'walnut'; };
@@ -517,6 +606,52 @@ const flow = {
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
+  },
+
+  // ---- Daily Challenge: a board on the south wall; the camera glides over from the menu and back
+  async menuToDaily() {
+    if (this.busy) return; this.busy = true;
+    audio.unlock(); audio.play('tick');
+    renderDaily(); on('menu-screen', false);
+    const move = cam.go('daily', 1.7);
+    await sleep(reducedNow() ? 0 : 1150);
+    positionBoardUI(); on('daily-screen', true);
+    await move;
+    this.busy = false;
+  },
+  async dailyToMenu() {
+    if (this.busy) return; this.busy = true;
+    audio.play('back'); on('daily-screen', false);
+    const move = cam.go('menu', 1.6);
+    await sleep(reducedNow() ? 0 : 1000); on('menu-screen', true); moveUnderline(items[0]);
+    await move; currentView = 'menu';
+    this.busy = false;
+  },
+  async startDaily() {
+    if (this.busy) return;
+    if (daily.attemptsLeft() === 0) return;
+    this.busy = true; audio.unlock(); audio.play('tick');
+    on('daily-screen', false);
+    const def = challengeFor();
+    flowState.twoPlayer = false; flowState.arena = 'walnut';
+    if (world) world.setArena('walnut'); venueUI(arenaById('walnut'));
+    audio.setTrack(ARENA_TRACK.walnut);
+    game.names = [settings.get('name1') || 'PLAYER 1', 'OPPONENT'];
+    game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], challenge: def });
+    applyPlayModes();
+    chal = { def, best: 0 }; document.body.classList.add('challenge'); updateChalHud();
+    await cam.go('gameplay', 1.7);                 // the same orbit up over the table as a match
+    hud.show(true); hud.layout(scene); game.release();
+    this.busy = false;
+  },
+  async resultsToDaily() {
+    if (this.busy) return; this.busy = true;
+    audio.play('tick'); on('results-screen', false); leaveChallenge(); game.stop();
+    renderDaily();
+    const move = cam.go('daily', 2.0);
+    await sleep(reducedNow() ? 0 : 1300); positionBoardUI(); on('daily-screen', true);
+    await move;
+    this.busy = false;
   },
 
   async rematch() {
@@ -581,6 +716,7 @@ function applyPlayModes() { game.setModes({ pool: false, wave: false }); }      
 // ------------------------------------------------------------------ menu / select / results buttons
 $('menu-play').addEventListener('click', () => flow.menuToSelect());
 $('menu-two').addEventListener('click', () => flow.menuToPlayers());
+$('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-career').addEventListener('click', () => flow.openCareer());

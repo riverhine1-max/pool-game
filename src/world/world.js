@@ -197,6 +197,7 @@ export class World {
     this.loadLamp.userData.glow[0].material.color.setRGB(1.0, 0.66, 0.26);       // a warm amber glow inside the shade
     this.pickerProps = buildPickerProps(); this.pickerProps.visible = false; this.props.add(this.pickerProps);
     this.board = buildSignBoard(); this.board.visible = false; this.scene.add(this.board);
+    this.dailyBoard = buildSignBoard(); this.dailyBoard.visible = false; this.dailyBoard.rotation.y = Math.PI; this.dailyBoard.position.set(-0.2, 0.93, 4.47); this.scene.add(this.dailyBoard);
     this._placeProps();
   }
 
@@ -376,6 +377,7 @@ export class World {
     this.resultBalls.nine.visible = !!((has('results') || keep) && this.resultKind === 9);
     this.resultCue.group.visible = has('results');
     this.board.visible = has('select');
+    this.dailyBoard.visible = has('daily');
   }
 
   /** Snap straight to a view. */

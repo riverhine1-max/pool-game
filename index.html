@@ -31,6 +31,7 @@
     <nav class="menu-list" aria-label="Main menu">
       <i id="menu-underline" aria-hidden="true"></i>
       <button id="menu-play" class="menu-item" type="button">PLAY</button>
+      <button id="menu-daily" class="menu-item daily" type="button">DAILY CHALLENGE<em id="menu-daily-new" class="new-tag">NEW TODAY</em></button>
       <button id="menu-two" class="menu-item" type="button">TWO PLAYERS</button>
       <button id="menu-practice" class="menu-item" type="button">PRACTICE</button>
       <button id="menu-cues" class="menu-item" type="button">CUE COLLECTION</button>
@@ -135,12 +136,43 @@
 </section>
 
 
+<div id="menu-streak" class="menu-streak" aria-live="off"><svg class="flame" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2c1 4-2 5.5-2 8.5 0 1.4.8 2.5 2 3 .2-1.5 1.2-2.4 2.2-3.6C15.8 12 17 13.7 17 16a5 5 0 0 1-10 0c0-2.4 1-4.2 2.3-6C10 8.2 11.8 6 12 2z" fill="#f1b14a"/></svg><i></i><div><b id="ms-streak">STREAK 0 DAYS</b><span id="ms-reset">RESETS IN 00:00:00</span></div></div>
+
+<!-- ============================== daily challenge (a board on the south wall) ============================== -->
+<section id="daily-screen" class="screen">
+  <div id="daily-board" class="sboard dboard" role="dialog" aria-label="Daily Challenge">
+    <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
+    <div class="board-title"><i></i><h1>DAILY CHALLENGE</h1><i></i></div>
+    <div id="d-date" class="d-date">TUESDAY, 2 DECEMBER</div>
+    <div class="s-tabs d-tabs" role="tablist" aria-label="Daily Challenge">
+      <button id="dtab-today" class="s-tab on" type="button" role="tab" data-dtab="today" aria-selected="true">TODAY</button><i aria-hidden="true"></i>
+      <button id="dtab-history" class="s-tab" type="button" role="tab" data-dtab="history" aria-selected="false" tabindex="-1">HISTORY</button>
+    </div>
+    <div id="dpane-today" class="d-pane on">
+      <div class="d-main">
+        <div class="d-card"><canvas id="d-mini" width="520" height="280" aria-label="The puzzle layout"></canvas>
+          <div class="d-info"><b id="d-name">THE DOUBLE DROP</b><i></i><span id="d-goal">Pocket 3 balls in a single shot</span><em id="d-stars" aria-label="Difficulty"></em></div>
+          <div id="d-done" class="d-done hidden"><b id="d-done-t">COMPLETED</b><span id="d-done-s"></span></div></div>
+        <div class="d-reward"><b id="d-xp">+120 XP</b><i></i><span id="d-bonus">STREAK BONUS +20%</span><i></i><span id="d-att-l">ATTEMPTS: 3 LEFT</span><div id="d-dots" class="d-dots"></div></div>
+      </div>
+      <div class="d-strip"><span class="d-strip-l">STREAK</span><div id="d-week" class="d-week"></div></div>
+    </div>
+    <div id="dpane-history" class="d-pane"><div id="d-hist" class="d-hist"></div></div>
+    <div class="board-btns"><button id="daily-back" class="bb back" type="button"><span>BACK</span></button><button id="daily-start" class="bb start" type="button"><span id="daily-start-t">START CHALLENGE</span></button></div>
+  </div>
+</section>
+
 <!-- ============================== gameplay HUD ============================== -->
 <div id="hud" class="hidden">
   <div id="scoreboard" aria-live="polite">
     <div class="pl active" id="p1"><span class="nm" id="name1">RIVER</span><span class="grp">OPEN TABLE</span><div class="tray" id="tray1"></div></div>
     <div class="midwrap"><div class="mid"><span id="s1">0</span><i>–</i><span id="s2">0</span></div><div class="tray" id="tray-mid"></div></div>
     <div class="pl" id="p2"><span class="nm" id="name2">ALEX</span><span class="grp">OPEN TABLE</span><div class="tray" id="tray2"></div></div>
+  </div>
+  <div id="chal-hud" aria-live="polite">
+    <div class="ch-main"><span class="ch-ball"></span><i></i><div class="ch-txt"><b id="ch-name">THE DOUBLE DROP</b><span id="ch-goal">POCKET 3 BALLS IN ONE SHOT</span></div><i></i><div class="ch-prog"><em id="ch-count">0 / 3</em><span id="ch-rings"></span></div></div>
+    <div class="ch-att"><span>ATTEMPTS</span><b id="ch-att-n">3</b><i></i><span id="ch-att-dots"></span></div>
   </div>
   <div id="turn-card" aria-hidden="true"><div class="tc-face"><span class="tc-ball"></span><i></i><b class="tc-text">YOUR TURN</b></div></div>
   <div id="turn-ring" aria-hidden="true"></div>
@@ -179,7 +211,18 @@
 <!-- ============================== match results ============================== -->
 <section id="results-screen" class="screen">
   <div class="results-shade"></div>
-  <div class="results-panel">
+  <div id="chal-panel" class="results-panel chal-panel">
+    <svg id="cp-laurel" class="cp-laurel" viewBox="0 0 150 90" aria-hidden="true"><g fill="#d9b15c"><g id="cleafL"><ellipse cx="22" cy="56" rx="4" ry="9" transform="rotate(-25 22 56)"/><ellipse cx="24" cy="44" rx="4" ry="9" transform="rotate(-10 24 44)"/><ellipse cx="29" cy="33" rx="4" ry="9" transform="rotate(8 29 33)"/><ellipse cx="37" cy="24" rx="4" ry="9" transform="rotate(28 37 24)"/><ellipse cx="46" cy="18" rx="4" ry="8" transform="rotate(48 46 18)"/><ellipse cx="30" cy="62" rx="4" ry="8.5" transform="rotate(-48 30 62)"/><ellipse cx="40" cy="68" rx="4" ry="8" transform="rotate(-65 40 68)"/></g><use href="#cleafL" transform="translate(150 0) scale(-1 1)"/></g><g fill="none" stroke="#d9b15c" stroke-width="2.6" stroke-linecap="round"><path d="M36 66c-13-10-18-28-9-47M114 66c13-10 18-28 9-47"/></g><circle cx="75" cy="40" r="21" fill="#0e0e10" stroke="#d9b15c" stroke-width="1.8"/><circle cx="75" cy="40" r="9" fill="#f4efe2"/><text x="75" y="44.6" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111" font-family="Oswald, sans-serif">8</text></svg>
+    <div id="cp-kicker" class="cp-kicker">CHALLENGE</div>
+    <h2 id="cp-title">COMPLETE</h2>
+    <div id="cp-name" class="cp-name">THE DOUBLE DROP</div>
+    <div id="cp-badge" class="cp-badge"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#2a1d06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div id="cp-xp" class="cp-xp">+120 XP</div>
+    <div id="cp-sub" class="cp-sub">+24 STREAK BONUS</div>
+    <div id="cp-streak" class="cp-streak"><i></i><svg class="flame" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M12 2c1 4-2 5.5-2 8.5 0 1.4.8 2.5 2 3 .2-1.5 1.2-2.4 2.2-3.6C15.8 12 17 13.7 17 16a5 5 0 0 1-10 0c0-2.4 1-4.2 2.3-6C10 8.2 11.8 6 12 2z" fill="#f1b14a"/></svg><b id="cp-days">4 DAYS</b><i></i></div>
+    <div class="cp-btns"><button id="cp-a" class="cp-btn" type="button">SEE TOMORROW'S</button><button id="cp-b" class="cp-btn" type="button">MAIN MENU</button></div>
+  </div>
+  <div class="results-panel main-panel">
     <div class="res-brand"><i></i><span>EXPLODING POOL</span><i></i></div>
     <svg id="res-laurel" class="laurel" viewBox="0 0 150 90" aria-hidden="true">
       <g fill="#d9b15c" stroke="none">
@@ -308,6 +351,21 @@
     </div>
   </div>
 </section>
+
+<!-- ============================== shot replay ============================== -->
+<div id="replay-ui" class="hidden" aria-live="polite">
+  <div class="rp-top">
+    <div class="rp-tag"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.6 4.7M5 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><i></i><span>REPLAY</span></div>
+    <div class="rp-title"><b id="rp-t">TRICK SHOT</b><span id="rp-s">3 BALLS</span></div>
+  </div>
+  <div class="rp-keys" aria-hidden="true"><b>CONTROLS</b><div><kbd>SPACE</kbd><span>PLAY / PAUSE</span></div><div><kbd>&larr; &rarr;</kbd><span>FRAME STEP</span></div><div><kbd>R</kbd><span>REPLAY AGAIN</span></div><div><kbd>ESC</kbd><span>CONTINUE</span></div></div>
+  <div class="rp-bottom">
+    <button id="rp-speed" class="rp-speed" type="button" title="Change speed">0.5x</button>
+    <div class="rp-mid"><div id="rp-bar" class="rp-bar"><i id="rp-fill"></i><u id="rp-head"></u></div><span class="rp-hint">CLICK ANYWHERE TO SKIP</span></div>
+    <button id="rp-again" class="rp-btn" type="button">REPLAY AGAIN</button>
+    <button id="rp-cont" class="rp-btn" type="button">CONTINUE &rsaquo;</button>
+  </div>
+</div>
 
 <div id="card-zoom" aria-hidden="true"><img id="zoom-card" alt=""><img id="zoom-ent" alt=""></div>
 <div id="fade"></div>

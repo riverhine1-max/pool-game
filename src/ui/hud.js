@@ -77,7 +77,7 @@ export class HUD {
     const put = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
     this._tc = { x: cx, y: cy };                                // the turn card grows out of the middle of the table
     put($('status'), L + tw * 0.27, B - wood);
-    { const sb = $('scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
+    { const sb = $(document.body.classList.contains('challenge') ? 'chal-hud' : 'scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
     const pw = $('power-hud');
     if (pw) { const mL = L; pw.style.left = (mL > 78 ? Math.round(mL / 2) : 28) + 'px'; pw.style.top = Math.round(cy + 76) + 'px'; }
     if (document.body.classList.contains('rail-ui')) {
@@ -273,7 +273,8 @@ export class HUD {
     const nm = game.names[who - 1];
     const two = game.twoPlayer, mine = (w) => !two && w === 1;     // "YOUR shot" only makes sense against the computer
     let text;
-    if (game.mode === 'practice') text = game.phase === 'place' ? 'PLACE THE CUE BALL' : 'PRACTICE';
+    if (game.challenge) text = 'DAILY CHALLENGE — TAKE YOUR SHOT';
+    else if (game.mode === 'practice') text = game.phase === 'place' ? 'PLACE THE CUE BALL' : 'PRACTICE';
     else if (game.phase === 'place') text = r.ballInHand && r.ballInHand.kitchen ? 'PLACE THE CUE BALL BEHIND THE HEAD STRING' : 'BALL IN HAND — PLACE THE CUE BALL';
     else if (r.phase === 'break') text = `BREAK — ${nm}`;
     else if (game.humanTurn() && r.needsCall(who)) text = two ? `${nm}: CALL THE 8-BALL — CLICK A POCKET` : 'CALL THE 8-BALL — CLICK A POCKET';

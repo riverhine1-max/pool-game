@@ -242,6 +242,23 @@ export function buildRoom() {
   const pic2 = buildPicture(1.0, 0.8, 'lone'); pic2.position.set(-4.0, 0.9, -2.66); dress.add(pic2);
   const second = buildSecondTable(); second.position.set(4.3, FLOOR_Y + 0.82, -1.0); dress.add(second);
 
+  // --- the south wall: the Daily Challenge board hangs here (the camera glides over from the main menu)
+  {
+    const X0 = -0.2, flipY = Math.PI;
+    const trimS = new THREE.Mesh(new THREE.BoxGeometry(16, 0.05, 0.04), new THREE.MeshStandardMaterial({ color: 0x7a5a2c, metalness: 0.9, roughness: 0.4 })); trimS.position.set(1, 0.5, 4.58); dress.add(trimS);
+    const panelS = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.5), new THREE.MeshStandardMaterial({ map: woodTexture({ w: 1024, h: 256, base: '#2a1209', dark: '#0e0402', light: '#5a2a12', seed: 71, repeat: [4, 1] }), roughness: 0.5 })); panelS.rotation.y = flipY; panelS.position.set(1, 0.25, 4.59); dress.add(panelS);
+    for (const sx of [-1.7, 1.7]) {
+      const sc = buildSconce(); sc.rotation.y = flipY; sc.position.set(X0 + sx, 1.48, 4.57); dress.add(sc);
+      const gp = glowPlane(1.9, 1.7, [255, 160, 70], 0.5); gp.rotation.y = flipY; gp.position.set(X0 + sx, 1.1, 4.56); dress.add(gp);
+    }
+    { const gp = glowPlane(3.4, 1.9, [255, 150, 60], 0.28); gp.rotation.y = flipY; gp.position.set(X0, 0.95, 4.56); dress.add(gp); }
+    const plantS = buildPlant(1.0); plantS.position.set(X0 - 2.35, FLOOR_Y, 4.25); dress.add(plantS);
+    const rackS = buildCueRack(5); rackS.rotation.y = flipY; rackS.position.set(X0 + 2.3, FLOOR_Y + 0.55, 4.57); dress.add(rackS);
+    const picS = buildPicture(0.85, 1.05, 'rack'); picS.rotation.y = flipY; picS.position.set(X0 - 3.2, 0.95, 4.57); dress.add(picS);
+    const sideS = buildSideTable(); sideS.position.set(X0 + 3.1, FLOOR_Y, 4.15); dress.add(sideS);
+    const sofaS = buildSofa(); sofaS.rotation.y = flipY; sofaS.position.set(X0 - 4.3, FLOOR_Y, 4.15); dress.add(sofaS);
+  }
+
   // warm washes on the panelling around the lamps
   for (const [x, w] of [[-1.2, 2.4], [1.2, 2.4], [-0.75, 1.4]]) { const gp = glowPlane(w, 1.7, [255, 160, 70], 0.55); gp.position.set(x, 1.0, -2.66); dress.add(gp); }
   { const gp = glowPlane(4.2, 2.4, [255, 150, 60], 0.28); gp.position.set(0.2, 0.8, -2.66); dress.add(gp); }
@@ -251,6 +268,17 @@ export function buildRoom() {
   for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sprite); s.position.set(6 + Math.random() * 2, -0.3 + Math.random() * 2.2, -4 + Math.random() * 6); s.scale.setScalar(0.05 + Math.random() * 0.1); dress.add(s); }
 
   return { group: g, dress, floorBase, art, life, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
+}
+
+/** A brass wall sconce: backplate, arm, shade and a warm halo (faces +z; turn it to face the room). */
+export function buildSconce() {
+  const sc = new THREE.Group();
+  sc.add(box1(0.07, 0.34, 0.03, BRASS(), 0, 0, 0)); sc.add(box1(0.04, 0.04, 0.16, BRASS(), 0, 0.02, 0.09));
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.15, 0.22, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfa24a, metalness: 1, roughness: 0.3, side: THREE.DoubleSide, emissive: 0x3a2208, emissiveIntensity: 0.6 }));
+  shade.rotation.x = Math.PI / 2; shade.position.set(0, 0.0, 0.19); sc.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.2, 0.7), toneMapped: false })); bulb.position.set(0, 0.0, 0.2); sc.add(bulb);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })); halo.scale.setScalar(0.75); halo.position.set(0, 0, 0.22); sc.add(halo);
+  return sc;
 }
 
 /** What sits behind the Choose Difficulty cards: a walnut round table (its far edge), a brass ashtray and a wall sconce. */
