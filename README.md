@@ -187,3 +187,7 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
 ## Save & Resume
 - A match against the computer or a Two Players match is saved at the start of every turn (when the table is at rest), and when the tab is hidden or closed. It stores the ball positions and spin, rules, score, powers, XP so far and match stats (`src/game/savegame.js`).
 - The main menu then shows **CONTINUE** at the top with a one-line summary (e.g. "8-BALL · ROOKIE · 1 – 0"). It fades to the saved arena and orbits up into the match at the start of the saved turn. A finished match clears the save; Practice and Daily Challenges are never saved; starting a new match replaces it.
+
+## Opponent tuning and the spin preview
+- **Spin preview:** with follow, draw or side spin dialled in on the spin pad (and the Pro guide on), a dotted cyan line shows where the cue ball goes after it hits the first ball. It is a short simulation of a copy of the table, redone only when the aim, spin, charge or table changes.
+- **Opponent:** `tools/aimatch.mjs` plays headless AI-vs-AI racks to measure each difficulty. Breaks now come from the middle of the head string at ~95% power with a touch of follow (about 8% illegal, was ~30%). Strong opponents also check whether a miss would foul and whether a shot still works when the table is stepped another way, so they foul less. Medium and Easy racks are shorter (medium ~30 shots, was ~37; easy ~43, was ~49).
