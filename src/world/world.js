@@ -189,6 +189,7 @@ export class World {
     const ball = (id) => { const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: ballTexture(id), roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 })); m.castShadow = true; m.receiveShadow = true; return m; };
     this.menuBalls = { one: ball(1), nine: ball(9) };
     this.resultBalls = { eight: ball(8), nine: ball(9) };
+    this.resultKind = 8; this._resultsShown = true;      // the black 8 always sits on the menu table from the first launch (a match result swaps in the ball that ended it)
     this.displayCue = new Cue3D('maple');
     this.resultCue = new Cue3D('maple');
     this.props.add(this.menuBalls.one, this.menuBalls.nine, this.resultBalls.eight, this.resultBalls.nine, this.displayCue.group, this.resultCue.group);
