@@ -107,3 +107,76 @@ export function curvePath(balls, x, y, aim, { bendDeg, dir = -1, length = 1.1 },
   }
   return { pts, hit, heading: th };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Curve Shot, aimed at a ball: the cue ball leaves along the aim and follows a circular arc to the spot where it touches the
+// chosen ball, on the side that sends that ball toward its best pocket. The player still aims: the arc is recomputed from
+// whatever heading they choose, so a different aim gives a different curve (and a different cut on the ball).
+const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+
+/**
+ * The arc from (x, y), leaving at heading `aim`, that reaches the touching spot of `target` for the pocket it suits best.
+ * Returns { pocket, gx, gy, kappa, total, arrival, al, reach, arc }:
+ *   kappa    signed curvature in radians per metre (+ turns left, towards +angle)
+ *   total    how far it turns before going straight, in radians (capped at maxTurn: past that it falls short of the ball)
+ *   arrival  the heading it has on arrival (the line the target ball is sent along)
+ *   al       how well that line points at the pocket (1 = dead on)
+ */
+export function planCurve(target, pockets, x, y, aim, maxTurn) {
+  let best = null;
+  for (const p of pockets) {
+    const ux = p.x - target.x, uy = p.y - target.y, un = Math.hypot(ux, uy); if (un < 1e-6) continue;
+    const gx = target.x - (ux / un) * 2 * R, gy = target.y - (uy / un) * 2 * R, dx = gx - x, dy = gy - y, d = Math.hypot(dx, dy); if (d < 1e-4) continue;
+    const phi = wrapPi(Math.atan2(dy, dx) - aim); if (Math.abs(phi) > 1.45) continue;                  // the spot is behind, or far round the side
+    const kappa = Math.abs(phi) < 1e-4 ? 0 : (2 * Math.sin(phi)) / d, arc = Math.abs(phi) < 1e-4 ? d : (d * phi) / Math.sin(phi);
+    let total = 2 * phi; const reach = Math.abs(total) <= maxTurn; if (!reach) total = Math.sign(total) * maxTurn;
+    const arrival = aim + 2 * phi, al = Math.cos(wrapPi(arrival - Math.atan2(uy, ux))), sc = al * 3 + (reach ? 1 : -2) - d * 0.1;
+    if (!best || sc > best.sc) best = { sc, pocket: p, gx, gy, kappa, total: Math.abs(total), arrival, al, reach, arc };
+  }
+  return best;
+}
+
+/** The cue ball's route along such an arc until it touches a ball or a rail: { pts, hit, heading }. */
+export function arcPath(balls, x, y, aim, kappa, total, L, W, maxLen = 3.4) {
+  const pts = [{ x, y }], step = 0.012; let s = 0, hit = null, th = aim;
+  const sign = kappa < 0 ? -1 : 1, rate = Math.abs(kappa);
+  while (s < maxLen) {
+    th = aim + sign * Math.min(total, rate * s);
+    x += Math.cos(th) * step; y += Math.sin(th) * step; s += step;
+    if (x < R || x > L - R || y < R || y > W - R) break;
+    for (const b of balls) if (b.id !== 0 && !b.pocketed && Math.hypot(b.x - x, b.y - y) < 2 * R - 0.0015) { hit = b; break; }
+    pts.push({ x, y });
+    if (hit) break;
+  }
+  return { pts, hit, heading: th };
+}
+
+/**
+ * The easiest curved line to a ball: tries every heading within what the tier allows, keeps the ones whose arc reaches the ball
+ * without touching anything else, and prefers the straightest that still sends it toward a pocket. Returns { aim, plan } or null.
+ */
+export function autoCurve(balls, pockets, cue, target, maxTurn, L, W) {
+  const base = Math.atan2(target.y - cue.y, target.x - cue.x); let best = null;
+  for (let off = -maxTurn; off <= maxTurn; off += 0.012) {
+    const aim = base + off, plan = planCurve(target, pockets, cue.x, cue.y, aim, maxTurn); if (!plan || !plan.reach) continue;
+    const path = arcPath(balls, cue.x, cue.y, aim, plan.kappa, plan.total, L, W); if (!path.hit || path.hit.id !== target.id) continue;
+    const sc = plan.al * 3 - Math.abs(plan.total) * 0.9;
+    if (!best || sc > best.sc) best = { sc, aim, plan };
+  }
+  return best;
+}
+
+/** The engine field for an aimed Curve Shot: the heading turns at a fixed curvature (radians per metre) until `total` radians have been turned. Same interface as curveField. */
+export function curveArcField({ kappa, total }) {
+  let done = 0, ended = false; const sign = kappa < 0 ? -1 : 1, rate = Math.abs(kappa);
+  const f = (b, dt) => {
+    if (ended || b.id !== 0 || b.pocketed || done >= total) return null;
+    const sp = Math.hypot(b.vx, b.vy); if (sp < 0.12) return null;
+    const dth = Math.min(total - done, rate * sp * dt) * sign; done += Math.abs(dth); f.angle = done; f.active = true;
+    const c = Math.cos(dth), s = Math.sin(dth);
+    return [((b.vx * c - b.vy * s) - b.vx) / dt, ((b.vx * s + b.vy * c) - b.vy) / dt];
+  };
+  f.contact = (a, b) => { if (a.id === 0 || b.id === 0) { ended = true; f.ended = true; } };
+  f.angle = 0; f.active = false; f.ended = false; f.dir = sign;
+  return f;
+}

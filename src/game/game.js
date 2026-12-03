@@ -13,7 +13,7 @@ import { Practice } from '../rules/practice.js';
 import { EightBall, validPlacement, nearestPlacement, respotPosition } from '../rules/eightBall.js';
 import { computeGuide } from '../render/guide.js';
 import { AIClient } from '../ai/aiClient.js';
-import { explosionHook, pullField, curveField, curvePath } from '../physics/powers.js';
+import { explosionHook, pullField, curveField, curvePath, planCurve, arcPath, autoCurve, curveArcField } from '../physics/powers.js';
 import { flameStar, ghostCopies, pocketSwirl } from '../render/powerfx.js';
 import { COLORS } from '../render/fx.js';
 import { PowerSet } from './powers.js';
@@ -467,7 +467,7 @@ export class Game {
     if (!this.canAct) return;
     const ps = this.powers[this.owner - 1];
     if (button === 2) { this.cancelCharge(); if (ps.armed) { ps.disarm(); this.hud.powers(this); } return; }
-    if (ps.armed && ps.needsTarget() && this._pickTarget(ps, x, y)) return;
+    if (ps.armed && (ps.needsTarget() || ps.armed === 'curve') && this._pickTarget(ps, x, y)) return;
     // while the 8-ball must be called, clicking near a pocket picks it
     if (this.rules.needsCall(1)) {
       for (const p of TABLE.pockets) {
@@ -537,6 +537,11 @@ export class Game {
   _fire({ angle, power, offsetX, offsetY, fromAI = false }) {
     if (this.phase !== 'aim') return;
     const human = !fromAI;
+    if (human) {                                                       // a power that needs a pick cannot be fired half-chosen: the shot waits, nothing is spent
+      const p0 = this.powers[this.owner - 1];
+      const why = p0.armed === 'pull' && p0.target == null ? 'PICK A POCKET FIRST: CLICK ONE OF THE GLOWING POCKETS' : p0.armed === 'swap' && p0.targets.length < 2 ? 'PICK TWO BALLS FIRST' : p0.armed === 'shield' && !p0.targets.length ? 'PICK A BALL TO PROTECT FIRST' : null;
+      if (why) { this.audio.play('deny'); this.hud.toast(POWERS[p0.armed].name.toUpperCase(), 'warn', why); this.cancelCharge(); return; }
+    }
     let ox = offsetX, oy = offsetY;
     if (ox === undefined) { ox = this.english.x * CUE.maxOffset; oy = -this.english.y * CUE.maxOffset; }
     let a = angle, p = power, miscue = false;
@@ -564,7 +569,7 @@ export class Game {
     if (used && used.id === 'shield') { this.shield = { ids: used.targets.slice(), owner: this.owner, tier: used.tier, t0: this.time }; this.audio.play('shieldup'); if (this.scene.fx) for (const id of this.shield.ids) { const b = this.engine.byId[id]; if (b) this.scene.fx.shieldUp(b.x, b.y); } }
     this._shot = {
       player: this.owner, used, idx: this.ledger.beginShot(), snap, paths: Object.fromEntries(this.engine.balls.filter((x) => !x.pocketed).map((x) => [x.id, [{ x: x.x, y: x.y }]])),
-      targets: this.rules.targets(this.owner).slice(), openTable: this.rules.phase === 'open' || this.rules.phase === 'break', brk: this.rules.phase === 'break',
+      targets: this.rules.targets(this.owner).slice(), openTable: this.rules.phase === 'open' || this.rules.phase === 'break', brk: this.rules.phase === 'break', angle: a,
     };
     this.rewind = null; this.rewindHold = false; this.hud.rewind(this);
     if (used) this.hud.toast(POWERS[used.id].name.toUpperCase(), 'good');
@@ -982,8 +987,9 @@ export class Game {
         const sel = ps.target != null && TABLE.pockets[ps.target];
         for (const p of TABLE.pockets) {                                              // the chosen pocket is lit, the others are faint
           const on = sel && ps.target === p.index, px = v.X(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x))), py = v.Y(Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)));
-          g.strokeStyle = on ? 'rgba(210,130,255,.95)' : 'rgba(190,110,255,.22)'; g.setLineDash([]);
-          g.beginPath(); g.arc(px, py, 0.075 * v.s * (on ? 1.12 : 1), 0, Math.PI * 2); g.stroke();
+          const sug = !sel && ps.suggest === p.index;
+          g.strokeStyle = on ? 'rgba(210,130,255,.95)' : sug ? `rgba(255,214,120,${0.7 + 0.3 * pulse})` : `rgba(190,110,255,${sel ? 0.22 : 0.45 + 0.2 * pulse})`; g.lineWidth = (on || sug ? 2.4 : 1.6) * v.dpr; g.setLineDash(sug ? [6 * v.dpr, 5 * v.dpr] : []);       // until one is chosen every pocket invites a click, the best one in gold
+          g.beginPath(); g.arc(px, py, 0.085 * v.s * (on ? 1.12 : sug ? 1.1 : 1), 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
           if (on) {
             if (fx) fx.vortex(Math.min(TABLE.L - 0.02, Math.max(0.02, p.x)), Math.min(TABLE.W - 0.02, Math.max(0.02, p.y)), 0.42, dt, 34);
             const st = powerStats('pull', ps.get('pull') ? ps.get('pull').tier : 1);
@@ -995,13 +1001,18 @@ export class Game {
         g.lineWidth = 1.6 * v.dpr;
         for (let i = 0; i < 2; i++) { g.strokeStyle = `rgba(190,120,255,${0.8 - i * 0.3})`; g.beginPath(); g.ellipse(cx, cy, rr * (1.55 + i * 0.25), rr * (0.7 + i * 0.1), t * (1.8 + i) + i, 0, Math.PI * 2); g.stroke(); }
       } else if (ps.armed === 'curve') {
-        const c = eng.cue, st = powerStats('curve', ps.get('curve') ? ps.get('curve').tier : 1), cp = curvePath(eng.balls, c.x, c.y, this.aimShown, { bendDeg: st.bendDeg, dir: ps.dir }, TABLE.L, TABLE.W);
-        g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
-        g.strokeStyle = 'rgba(190,255,80,.22)'; g.lineWidth = 7 * v.dpr; g.beginPath(); cp.pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke();
-        g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(225,255,150,.95)'; g.lineWidth = 2.4 * v.dpr; g.setLineDash([10 * v.dpr, 7 * v.dpr]); g.lineDashOffset = -t * 36 * v.dpr;
-        g.beginPath(); cp.pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke(); g.setLineDash([]);
-        const e = cp.pts[cp.pts.length - 1]; g.strokeStyle = 'rgba(225,255,150,.9)'; g.lineWidth = 2 * v.dpr; g.beginPath(); g.arc(v.X(e.x), v.Y(e.y), R * v.s, 0, Math.PI * 2); g.stroke();
-        if (cp.hit) { g.strokeStyle = `rgba(190,255,80,${0.55 + 0.25 * pulse})`; g.beginPath(); g.arc(v.X(cp.hit.x), v.Y(cp.hit.y), R * v.s * 1.5, 0, Math.PI * 2); g.stroke(); }
+        const c = eng.cue, cv = this._curvePlan(ps);
+        g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+        if (cv) {
+          const { path: cp, target: tb, plan } = cv, ok = cp.hit && cp.hit.id === tb.id;
+          const line = (pts, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w * v.dpr; g.setLineDash(dash ? dash.map((d) => d * v.dpr) : []); g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(v.X(p.x), v.Y(p.y)) : g.moveTo(v.X(p.x), v.Y(p.y)))); g.stroke(); };
+          g.globalCompositeOperation = 'lighter'; line(cp.pts, ok ? 'rgba(190,255,80,.22)' : 'rgba(255,120,90,.2)', 7);
+          g.globalCompositeOperation = 'source-over'; g.lineDashOffset = -t * 36 * v.dpr; line(cp.pts, ok ? 'rgba(225,255,150,.95)' : 'rgba(255,170,140,.95)', 2.4, [10, 7]); g.setLineDash([]);
+          const e = cp.pts[cp.pts.length - 1]; g.strokeStyle = ok ? 'rgba(225,255,150,.9)' : 'rgba(255,170,140,.9)'; g.lineWidth = 2 * v.dpr; g.beginPath(); g.arc(v.X(e.x), v.Y(e.y), R * v.s, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = `rgba(190,255,80,${0.55 + 0.25 * pulse})`; g.lineWidth = 2 * v.dpr; g.beginPath(); g.arc(v.X(tb.x), v.Y(tb.y), R * v.s * 1.55, 0, Math.PI * 2); g.stroke();       // the ball it is curving to
+          if (cp.hit && cp.hit.id !== tb.id) { g.strokeStyle = 'rgba(255,120,90,.9)'; g.beginPath(); g.arc(v.X(cp.hit.x), v.Y(cp.hit.y), R * v.s * 1.5, 0, Math.PI * 2); g.stroke(); }           // something is in the way
+          if (ok) { const pk = plan.pocket; g.setLineDash([5 * v.dpr, 6 * v.dpr]); g.strokeStyle = 'rgba(225,255,150,.5)'; g.lineWidth = 1.5 * v.dpr; g.beginPath(); g.moveTo(v.X(tb.x), v.Y(tb.y)); g.lineTo(v.X(pk.x), v.Y(pk.y)); g.stroke(); g.setLineDash([]); }       // where it sends the ball
+        }
         g.restore();
         if (fx) fx.curveAura(c.x, c.y, dt);
       } else if (ps.armed === 'shield' || ps.armed === 'swap') {
@@ -1051,7 +1062,12 @@ export class Game {
     const legal = (id) => sh.brk || sh.targets.includes(id);
     if (u.id === 'explosion') { sh.hook = explosionHook({ radius: st.radius, peak: st.peak, isLegal: legal }); eng.hooks = { contact: sh.hook }; }
     else if (u.id === 'ghost') eng.ghost = { id: u.target, state: 'armed' };
-    else if (u.id === 'curve') { sh.curve = curveField({ bendDeg: st.bendDeg, dir: u.dir }); eng.powerField = sh.curve; eng.hooks = { contact: sh.curve.contact }; }
+    else if (u.id === 'curve') {
+      const t = u.target != null ? eng.byId[u.target] : null, c = eng.cue;
+      const plan = t && c && sh.angle != null ? planCurve(t, TABLE.pockets, c.x, c.y, sh.angle, (st.bendDeg * Math.PI) / 180) : null;
+      sh.curve = plan ? curveArcField({ kappa: plan.kappa, total: plan.total }) : curveField({ bendDeg: st.bendDeg, dir: u.dir });         // no ball chosen (the AI): the old steady bend
+      eng.powerField = sh.curve; eng.hooks = { contact: sh.curve.contact };
+    }
     else if (u.id === 'pull') { sh.field = pullField({ pocket: TABLE.pockets[u.target], radius: st.radius, bendDeg: st.bendDeg, pull: st.pull, maxBalls: st.maxBalls, eligible: (id) => id !== 0 && id !== 8 && id !== 9 && legal(id) }); eng.powerField = sh.field; }
   }
 
@@ -1149,9 +1165,9 @@ export class Game {
     if (!ps.has(id) || id === 'second') return false;
     if (this.rules.phase === 'break' && !ps.free) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', 'NO POWERS ON THE BREAK'); return false; }
     if (!ps.ready(id)) { this.audio.play('deny'); this.hud.toast(POWERS[id].name.toUpperCase(), 'warn', ps.why(id)); return false; }
-    if (id === 'curve' && ps.armed === 'curve' && ps.dir < 0) { ps.dir = 1; this.audio.play('tick'); this.hud.toast('CURVE SHOT', 'good', 'BENDS LEFT · PRESS AGAIN TO CANCEL'); this.hud.powers(this); return true; }
     ps.arm(id); this.audio.play('armed');
     if (ps.armed === 'shield') this._autoShield(ps);
+    if (ps.armed === 'curve') this._curvePick(ps, null);
     if (ps.armed) this.hud.toast(POWERS[id].name.toUpperCase(), 'good', id === 'ghost' ? 'PASSES THROUGH THE FIRST BALL IN YOUR LINE' : id === 'pull' ? 'BEST POCKET PICKED · CLICK ANOTHER TO CHANGE' : id === 'curve' ? 'BENDS RIGHT · PRESS AGAIN TO BEND LEFT' : id === 'shield' ? 'CLICK A BALL TO PROTECT IT' : id === 'swap' ? 'CLICK TWO BALLS TO SWAP THEM' : 'ON THE FIRST LEGAL CONTACT');
     this.hud.powers(this);
     return true;
@@ -1171,6 +1187,28 @@ export class Game {
     this.hud.toast('SWAP', 'good', 'THEY TRADED PLACES'); this.hud.powers(this);
   }
 
+  /** The curve the tier allows, in radians. */
+  _curveMax(ps) { return (powerStats('curve', ps.get('curve') ? ps.get('curve').tier : 1).bendDeg * Math.PI) / 180; }
+  /**
+   * Curve Shot: choose the ball to curve to (`id`), or with null the one that is easiest to reach, and swing the aim to the clearest
+   * route. The player can still move the aim afterwards: the arc is re-drawn from wherever they point.
+   */
+  _curvePick(ps, id) {
+    const eng = this.engine, c = eng.cue, max = this._curveMax(ps), legal = this.rules.targets(this.owner);
+    const ids = id != null ? [id] : eng.balls.filter((b) => b.id !== 0 && !b.pocketed && (this.rules.phase === 'break' || legal.includes(b.id))).map((b) => b.id);
+    let best = null;
+    for (const i of ids) { const b = eng.byId[i]; if (!b) continue; const r = autoCurve(eng.balls, TABLE.pockets, c, b, max, TABLE.L, TABLE.W); if (r && (!best || r.sc > best.sc)) best = { ...r, id: i }; }
+    if (best) { ps.target = best.id; this.aim = best.aim; this.audio.play('tick'); if (id != null) this.hud.powers(this); return true; }
+    ps.target = id; this.audio.play('deny'); this.hud.toast('CURVE SHOT', 'warn', id != null ? 'NO CLEAR CURVE TO THAT BALL: TRY ANOTHER, OR AIM BY HAND' : 'NO CLEAN CURVE FROM HERE: PICK A BALL AND AIM BY HAND'); this.hud.powers(this);
+    return false;
+  }
+  /** Curve Shot's current plan from the aim: { plan, path } for the chosen ball, or null. */
+  _curvePlan(ps, aim = this.aimShown) {
+    const t = ps.target != null ? this.engine.byId[ps.target] : null; if (!t || t.pocketed) return null;
+    const c = this.engine.cue, plan = planCurve(t, TABLE.pockets, c.x, c.y, aim, this._curveMax(ps)); if (!plan) return null;
+    return { plan, path: arcPath(this.engine.balls, c.x, c.y, aim, plan.kappa, plan.total, TABLE.L, TABLE.W), target: t };
+  }
+
   /** Pocket Pull: a click right on a pocket's mouth chooses that pocket by hand. Every other click (including one on a ball) just aims and charges the shot. */
   /** The ball under a click (not the cue ball), or null. */
   _ballAt(x, y) {
@@ -1185,6 +1223,7 @@ export class Game {
     ps.targets = best ? [best.id] : [];
   }
   _pickTarget(ps, x, y) {
+    if (ps.armed === 'curve') { const b = this._ballAt(x, y); if (!b) return false; this._curvePick(ps, b.id); return true; }
     if (ps.armed === 'shield' || ps.armed === 'swap') {
       const b = this._ballAt(x, y); if (!b) return false;
       const max = ps.armed === 'shield' ? (powerStats('shield', ps.get('shield') ? ps.get('shield').tier : 1).maxBalls || 1) : 2;
@@ -1196,7 +1235,7 @@ export class Game {
       return true;
     }
     if (ps.armed === 'pull') {
-      let best = null, bd = 0.07;
+      let best = null, bd = 0.14;
       for (const p of TABLE.pockets) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
       if (best) { ps.target = best.index; ps.manual = true; this.audio.play('tick'); this.hud.powers(this); return true; }
     }
@@ -1212,16 +1251,16 @@ export class Game {
     const ps = this.powers[this.owner - 1];
     if (!ps || !ps.armed || !ps.needsTarget() || ps.manual || ps.armed === 'shield' || ps.armed === 'swap') return;
     const g = computeGuide(this.engine, this.aim);
-    if (!g || g.type !== 'ball') { ps.target = null; return; }
+    if (!g || g.type !== 'ball') { if (ps.armed === 'pull') ps.suggest = null; else ps.target = null; return; }
     if (ps.armed === 'ghost') { ps.target = g.ballId; return; }
-    const o = this.engine.byId[g.ballId]; if (!o) { ps.target = null; return; }
+    const o = this.engine.byId[g.ballId]; if (!o) { ps.suggest = null; return; }
     let best = null, bs = -Infinity;
     for (const p of TABLE.pockets) {
       const dx = p.x - o.x, dy = p.y - o.y, dn = Math.hypot(dx, dy) || 1;
       const sc = (dx * g.objDir.x + dy * g.objDir.y) / dn - dn * 0.05;
       if (sc > bs) { bs = sc; best = p.index; }
     }
-    ps.target = best;
+    ps.suggest = best;                                      // Pocket Pull only suggests a pocket: the player has to click one before the shot can go
   }
 
   /** The first ball along a ray from (x, y) in direction (dx, dy), ignoring some ids: { id, t } where t is the distance at which a ball of the same size would touch it. */
@@ -1347,7 +1386,12 @@ export class Game {
     const style = assist === 'easy' ? 'pro' : assist === 'hard' ? (this.practice || this.twoPlayer ? 'line' : 'short') : (rank[cap] >= rank.pro ? 'pro' : cap);
     if (humanAim && this.phase === 'aim' && style !== 'off') {
       guide = computeGuide(eng, this.aimShown);
-      { const gp = this.powers[this.owner - 1]; if (gp && ((gp.armed === 'ghost' && gp.target != null) || gp.armed === 'curve')) guide = null; }       // Ghost Shot draws its own dashed line through the ball
+      { const gp = this.powers[this.owner - 1];
+        if (gp && gp.armed === 'ghost' && gp.target != null) guide = computeGuide(eng, this.aimShown, TABLE, null, [gp.target]);                     // through the ball it passes, on to whatever it meets next
+        else if (gp && gp.armed === 'curve') {                                                                                                   // from where the curve ends: the ball it sends, and where the cue ball goes
+          const cv = this._curvePlan(gp), e = cv && cv.path.pts[cv.path.pts.length - 1];
+          guide = cv && cv.path.hit && cv.path.hit.id === cv.target.id ? computeGuide(eng, cv.path.heading, TABLE, e) : null;
+        } }
       if (guide && style === 'short') { const c = eng.cue, L = 0.55; guide = { ...guide, type: 'none', end: { x: c.x + Math.cos(this.aimShown) * L, y: c.y + Math.sin(this.aimShown) * L }, bounce: null, deflect: null }; }
     }
     // Spin preview: with english / follow / draw dialled in, show where the cue ball goes after it hits the first ball

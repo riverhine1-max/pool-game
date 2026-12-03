@@ -31,8 +31,8 @@ export const POWERS = {
     tierLevels: [8, 14, 23], charge: [1, 1.12, 1.25],
   },
   curve: {
-    id: 'curve', name: 'Curve Shot', short: 'Once per match, after your first turn. The cue ball bends as it rolls, up to 16 / 22 / 30 degrees. Press the key again to switch sides.',
-    tierLevels: [5, 11, 19], bendDeg: [16, 22, 30], charge: [1, 1.12, 1.25],
+    id: 'curve', name: 'Curve Shot', short: 'Once per match, after your first turn. Pick a ball and the cue ball curves round anything in the way to hit it. Aim to change the curve. It can turn up to 35 / 50 / 70 degrees.',
+    tierLevels: [5, 11, 19], bendDeg: [35, 50, 70], charge: [1, 1.12, 1.25],
   },
   shield: {
     id: 'shield', name: 'Shield', short: 'Once per match, after your first turn. Click a ball: nothing can pocket it until your opponent\'s next shot is over. Covers 1 / 2 / 3 balls.',

@@ -7,15 +7,15 @@ import { TABLE } from '../physics/table.js';
 const TWO_R = 2 * R;
 
 /** Ray-cast the cue ball along `angle`. Returns null if the cue ball is not on the table. */
-export function computeGuide(engine, angle, table = TABLE) {
-  const cue = engine.cue;
+export function computeGuide(engine, angle, table = TABLE, from = null, skip = null) {
+  const cue = from ? { x: from.x, y: from.y, pocketed: false } : engine.cue;      // `from` starts the guide somewhere else (the end of a curved path); `skip` lists balls it passes through
   if (!cue || cue.pocketed) return null;
   const dx = Math.cos(angle), dy = Math.sin(angle);
 
   // nearest ball contact
   let tBall = Infinity, hitBall = null;
   for (const b of engine.balls) {
-    if (b.id === 0 || b.pocketed) continue;
+    if (b.id === 0 || b.pocketed || (skip && skip.includes(b.id))) continue;
     const px = b.x - cue.x, py = b.y - cue.y;
     const proj = px * dx + py * dy;
     if (proj <= 0) continue;

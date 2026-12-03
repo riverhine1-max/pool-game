@@ -149,9 +149,22 @@ test('Swap: too far apart for the tier, nothing happens and nothing is spent', (
 test('Curve Shot in a match: it bends the real shot and is spent', () => {
   const g = eightGame([{ id: 'curve', tier: 3 }], []); skipRest(g);
   setup(g, [[0, 0.6, 0.635], [1, 2.3, 1.0]]); g.rules.current = 1; g.owner = 1;
-  assert.equal(g.armPower('curve'), true); assert.equal(g.powers[0].dir, -1); g.armPower('curve'); assert.equal(g.powers[0].dir, 1, 'the second press flips the side');
+  assert.equal(g.armPower('curve'), true);
   shoot(g, 0, 3.4);
-  assert.ok(g._shot.used.id === 'curve' && g._shot.curve.angle > 0.4, 'the cue ball bent'); assert.equal(g.powers[0].ready('curve'), false);
+  assert.ok(g._shot.used.id === 'curve' && g._shot.curve.angle > 0.02, 'the cue ball bent'); assert.equal(g.powers[0].ready('curve'), false);
+});
+
+test('Curve Shot with a chosen ball: arming picks the easiest ball and aims at it; the cue ball curves round a blocker and hits it first', () => {
+  const g = eightGame([{ id: 'curve', tier: 3 }], []); skipRest(g);
+  setup(g, [[0, 0.5, 0.635], [8, 1.0, 0.635], [1, 2.2, 0.9], [9, 1.5, 1.0]]); g.rules.current = 1; g.owner = 1;
+  assert.equal(g.armPower('curve'), true);
+  assert.ok(g.powers[0].target != null, 'a ball was chosen for the player'); const t = g.powers[0].target;
+  const cv = g._curvePlan(g.powers[0], g.aim);
+  assert.ok(cv && cv.path.hit && cv.path.hit.id === t, 'the planned arc reaches the chosen ball without touching another');
+  const before = g.engine.balls.filter((b) => b.id !== 0).map((b) => [b.id, b.x, b.y]);
+  shoot(g, g.aim, 5);
+  const moved = (id) => { const b0 = before.find((r) => r[0] === id), b1 = g.engine.byId[id]; return Math.hypot(b1.x - b0[1], b1.y - b0[2]) > 0.02 || b1.pocketed; };
+  assert.ok(moved(t), 'the ball it curved to was struck'); assert.ok(!moved(8), 'and the blocker in the way was never touched');
 });
 
 test('Opponent: guards the 8 with Shield when the human is down to it, and trades balls with Swap without spoiling its own shot', () => {

@@ -197,3 +197,29 @@ test('PowerSet: Curve, Shield and Swap wait for the first turn; Shield and Swap 
   const used = ps.commit(); assert.equal(used.id, 'swap', 'the shot that follows counts as using Swap'); assert.equal(ps.canRewind(), false);
   ps.arm('curve'); assert.equal(ps.dir, -1); const c = ps.commit(); assert.equal(c.id, 'curve'); assert.equal(c.dir, -1);
 });
+
+// ---------------------------------------------------------------------------------------------- Curve Shot aimed at a ball
+import { planCurve, arcPath, autoCurve, curveArcField } from '../src/physics/powers.js';
+
+test('Curve Shot at a ball: the planned arc reaches the touching spot, and the real cue ball follows the preview', () => {
+  const target = { id: 1, x: 2.0, y: 0.9 }, cue = { x: 0.5, y: 0.5 };
+  const aim = Math.atan2(target.y - cue.y, target.x - cue.x) - 0.25;                    // aimed a little off: the arc bends it back
+  const plan = planCurve(target, TABLE.pockets, cue.x, cue.y, aim, (50 * Math.PI) / 180);
+  assert.ok(plan && plan.reach, 'reachable within the tier');
+  const balls = [{ id: 0, x: cue.x, y: cue.y }, { ...target }];
+  const path = arcPath(balls, cue.x, cue.y, aim, plan.kappa, plan.total, TABLE.L, TABLE.W);
+  assert.ok(path.hit && path.hit.id === 1, 'the preview arrives at the ball');
+  const e = mk([[0, cue.x, cue.y], [1, target.x, target.y]]); const f = curveArcField({ kappa: plan.kappa, total: plan.total }); e.powerField = f; e.hooks = { contact: f.contact };
+  e.cue.vx = Math.cos(aim) * 6; e.cue.vy = Math.sin(aim) * 6; e.runUntilSettled(10);
+  const first = e.events.find((ev) => ev.type === 'ball'); assert.ok(first && [first.a, first.b].includes(1), 'and so does the real ball');
+});
+
+test('Curve Shot at a ball: auto-aim finds a clear arc round a blocker, and says so when there is none', () => {
+  const target = { id: 1, x: 2.0, y: 0.635 }, blocker = { id: 2, x: 1.2, y: 0.635 }, cue = { x: 0.5, y: 0.635 };
+  const balls = [{ id: 0, ...cue }, target, blocker];
+  const r = autoCurve(balls, TABLE.pockets, cue, target, (50 * Math.PI) / 180, TABLE.L, TABLE.W);
+  assert.ok(r, 'a way round exists'); const p = arcPath(balls, cue.x, cue.y, r.aim, r.plan.kappa, r.plan.total, TABLE.L, TABLE.W); assert.equal(p.hit.id, 1, 'it hits the target, not the blocker');
+  assert.ok(Math.abs(r.plan.total) > 0.05, 'and it really bends');
+  const wall = [{ id: 0, ...cue }, target, ...[-0.1, -0.05, 0, 0.05, 0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5].map((o, i) => ({ id: 3 + i, x: 1.1, y: 0.635 + o }))];
+  assert.equal(autoCurve(wall, TABLE.pockets, cue, target, (16 * Math.PI) / 180, TABLE.L, TABLE.W), null, 'a wall of balls and a small tier: no clear curve');
+});

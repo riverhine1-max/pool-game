@@ -39,11 +39,19 @@ export class HUD {
 
     const pad = $('english-pad');
     let dragging = false;
-    const fromPointer = (e) => { const r = pad.getBoundingClientRect(), rad = Math.min(r.width, r.height) / 2 - 2; g.setEnglish((e.clientX - (r.left + r.width / 2)) / rad, (e.clientY - (r.top + r.height / 2)) / rad); this.english(g); };
-    pad.addEventListener('pointerdown', (e) => { dragging = true; pad.setPointerCapture(e.pointerId); fromPointer(e); });
+    // the pad's rectangle is read once per touch, not on every move; the dot sits dead centre within a small zone so it is easy to come back to plain
+    let rect = null;
+    const fromPointer = (e) => {
+      const rad = Math.min(rect.width, rect.height) / 2 - 2; let x = (e.clientX - (rect.left + rect.width / 2)) / rad, y = (e.clientY - (rect.top + rect.height / 2)) / rad;
+      if (Math.hypot(x, y) < 0.14) { x = 0; y = 0; }
+      g.setEnglish(x, y); this.english(g);
+    };
+    const reset = () => { pad.classList.add('ease'); g.setEnglish(0, 0); this.english(g); setTimeout(() => pad.classList.remove('ease'), 260); };
+    pad.addEventListener('pointerdown', (e) => { if (e.button === 2) { reset(); return; } dragging = true; rect = pad.getBoundingClientRect(); pad.setPointerCapture(e.pointerId); pad.classList.add('drag'); fromPointer(e); });
     pad.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
-    pad.addEventListener('pointerup', () => { dragging = false; });
-    pad.addEventListener('dblclick', () => { g.setEnglish(0, 0); this.english(g); });
+    const stop = () => { dragging = false; pad.classList.remove('drag'); };
+    pad.addEventListener('pointerup', stop); pad.addEventListener('pointercancel', stop);
+    pad.addEventListener('dblclick', reset); pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // power circles: click to arm (Second Chance is used from the rewind bar)
     $('power-hud').addEventListener('click', (e) => {
@@ -163,9 +171,10 @@ export class HUD {
       // the instruction sits right under the power's name: what to pick, and how many
       const pick = a === 'shield' ? `PICK ${sMax > 1 ? '1 TO ' + sMax : 'A'} BALL${sMax > 1 ? 'S' : ''} · ${ps.targets.length} CHOSEN`
         : a === 'swap' ? `PICK 2 BALLS · ${ps.targets.length} OF 2`
-        : a === 'pull' ? (ps.manual && got ? 'POCKET CHOSEN · CLICK ANOTHER TO CHANGE' : 'PICK A POCKET FOR THE BALL YOU HIT')
-        : a === 'ghost' ? 'AIM AT THE BALL IT PASSES THROUGH' : '';
-      const line = a === 'curve' ? `Bends ${ps.dir > 0 ? 'left' : 'right'}. Press the key again to switch sides, once more to cancel` : a === 'shield' ? `Click a ball to protect it. It cannot be pocketed until your opponent's next shot is over` : a === 'swap' ? 'Click two balls to trade their places' : a === 'pull' ? 'Or just aim: the best pocket is picked for you' : a === 'ghost' ? 'Aim at the first ball in your line: it will pass through' : POWERS[a].short;
+        : a === 'pull' ? (got ? 'POCKET CHOSEN · CLICK ANOTHER TO CHANGE' : 'CLICK A POCKET FIRST · THE GOLD ONE IS SUGGESTED')
+        : a === 'ghost' ? 'AIM AT THE BALL IT PASSES THROUGH'
+        : a === 'curve' ? (ps.target != null ? 'CURVING TO THE GLOWING BALL · CLICK ANOTHER TO CHANGE' : 'PICK A BALL TO CURVE TO') : '';
+      const line = a === 'curve' ? 'The cue ball curves round anything in the way. Move your aim to change the curve and the cut' : a === 'shield' ? `Click a ball to protect it. It cannot be pocketed until your opponent's next shot is over` : a === 'swap' ? 'Click two balls to trade their places' : a === 'pull' ? 'The ball you hit curves toward the pocket you pick. You cannot shoot until you have picked one' : a === 'ghost' ? 'Aim at the first ball in your line: it will pass through' : POWERS[a].short;
       tip.innerHTML = `<b>${POWERS[a].name.toUpperCase()}</b>${pick ? `<em>${pick}</em>` : ''}<span>${line}</span>`;
       tip.classList.remove('hidden');
     } else tip.classList.add('hidden');
@@ -187,12 +196,12 @@ export class HUD {
   // ------------------------------------------------------------------ small displays
 
   english(game) {
-    const { x, y } = game.english;
-    // the dot travels across the pad whatever size the pad is (it follows the screen size): to the pad's edge, never past it
-    const pad = $('english-pad'), dot = $('english-dot'), max = pad.clientWidth ? Math.max(0, pad.clientWidth / 2 - dot.offsetWidth / 2 - 2) : 31;
-    dot.style.transform = `translate(calc(-50% + ${x * max}px), calc(-50% + ${y * max}px))`;
+    const { x, y } = game.english, pad = $('english-pad'), off = Math.hypot(x, y);
+    // two CSS variables place the dot (no layout reads, no per-move style recalculation of the dot itself)
+    pad.style.setProperty('--x', x.toFixed(3)); pad.style.setProperty('--y', y.toFixed(3));
+    pad.classList.toggle('risk', off > 0.6);                                   // far from the centre the cue can slip: the pad warns before the shot, not after
     const h = x < -0.15 ? 'LEFT' : x > 0.15 ? 'RIGHT' : '', v = y < -0.15 ? 'TOP' : y > 0.15 ? 'DRAW' : '';
-    $('english-readout').textContent = !h && !v ? 'CENTER' : `${v} ${h}`.trim();
+    $('english-readout').textContent = !h && !v ? 'CENTER' : `${v} ${h}`.trim() + (off > 0.6 ? ' · RISK' : '');
   }
   power(game) { const p = Math.round(game.power * 100); $('power-fill').style.height = p + '%'; $('power-readout').textContent = p || ''; }
   chalk(game) {
