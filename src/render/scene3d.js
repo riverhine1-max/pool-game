@@ -135,7 +135,7 @@ export class Scene3D {
     const inPlay = w.state.view === 'gameplay' && !w.state.anim;
     if (inPlay || this._z !== 1) this._tickZoom(f, inPlay);
     if (f.aimPose) w.setAimPose(f.aimPose.x, f.aimPose.y, f.aimPose.angle);
-    if (w.state.view === 'aim3d') w.setAimGuide(f.guide3d || null, f.engine, f.spinPath, !!f.hiGuides);
+    if (w.state.view === 'aim3d') w.setAimGuide(f.guide3d || null, f.engine, f.spinPath, !!f.hiGuides, f.english || null);
     // table contents mirror the engine
     w.balls.sync(f.engine, { pocketAnims: f.pocketAnims || [], time: f.time || 0, ghost: inPlay ? f.ghostCue : null });
     w.balls.setCueFx(f.cueFx || {}, f.time || 0);

@@ -576,7 +576,7 @@ export class World {
   /** Where the cue ball is and which way it is aimed (plan coordinates): the 3D aim camera sits behind it. */
   setAimPose(x, y, angle) { this._aimPose = { x, y, angle }; }
   /** The 3D aim camera orbits the cue ball: `dh` raises or lowers it, `dd` moves it nearer or farther (both clamped; the follow-smoothing eases them). */
-  tuneAim3D(dh = 0, dd = 0) { const t = this._aim3dTune || (this._aim3dTune = { h: 0.215, d: 0.52 }); t.h = Math.min(0.62, Math.max(0.09, t.h + dh)); t.d = Math.min(0.95, Math.max(0.3, t.d + dd)); }
+  tuneAim3D(dh = 0, dd = 0) { const t = this._aim3dTune || (this._aim3dTune = { h: 0.215, d: 0.52 }); t.h = Math.min(0.95, Math.max(0.09, t.h + dh)); t.d = Math.min(1.4, Math.max(0.3, t.d + dd)); }
   resetAim3D() { this._aim3dTune = { h: 0.215, d: 0.52 }; }
 
   _buildAimGuide() {
@@ -586,9 +586,10 @@ export class World {
     this._ag = {
       line: box(mat(0xffffff, 0.88)), obj: box(mat(0xffe19a, 0.95)), cueDef: box(mat(0xffffff, 0.55)),
       ghost: new THREE.Mesh(new THREE.SphereGeometry(R * 0.99, 28, 18), mat(0xffffff, 0.2)), ring: new THREE.Mesh(new THREE.RingGeometry(R * 0.55, R * 0.75, 40), mat(0xffffff, 0.75)),
-      spin: Array.from({ length: 36 }, () => box(mat(0x7ae8ff, 0.95))),
+      spin: Array.from({ length: 64 }, () => box(mat(0x7ae8ff, 0.95))),
+      spinEnd: new THREE.Mesh(new THREE.SphereGeometry(R * 0.96, 24, 16), mat(0xffffff, 0.35)),
     };
-    this._ag.ghost.visible = false; this._ag.ring.visible = false; this._ag.ring.rotation.x = -Math.PI / 2;
+    this._ag.ghost.visible = false; this._ag.ring.visible = false; this._ag.spinEnd.visible = false; g.add(this._ag.spinEnd); this._ag.ring.rotation.x = -Math.PI / 2;
     g.add(this._ag.ghost, this._ag.ring);
     this.scene.add(g); this.aimGuide = g;
   }
@@ -600,10 +601,10 @@ export class World {
   }
 
   /** The exact aim, drawn in the 3D scene: the line to the first contact, the ghost ball, where the object ball will go, and the spin path. */
-  setAimGuide(gd, eng, spinPath, hi = false) {
+  setAimGuide(gd, eng, spinPath, hi = false, english = null) {
     if (!this.aimGuide) this._buildAimGuide();
     const A = this._ag, th = hi ? 0.0075 : 0.0042;
-    if (!gd || !eng) { for (const k of ['line', 'obj', 'cueDef', 'ghost', 'ring']) A[k].visible = false; for (const s of A.spin) s.visible = false; return; }
+    if (!gd || !eng) { for (const k of ['line', 'obj', 'cueDef', 'ghost', 'ring']) A[k].visible = false; for (const s of A.spin) s.visible = false; A.spinEnd.visible = false; return; }
     const c = eng.cue, a = planToThree(c.x, c.y, R * 0.9), e = planToThree(gd.end.x, gd.end.y, R * 0.9);
     this._bar(A.line, a, e, th);
     if (gd.type === 'ball') {
@@ -616,11 +617,15 @@ export class World {
       A.ghost.visible = false; A.obj.visible = false; A.cueDef.visible = false;
       A.ring.visible = true; A.ring.position.copy(planToThree(gd.end.x, gd.end.y, 0.002));
     }
-    const sp = spinPath || [];
+    // where the cue ball goes after it hits: one continuous ribbon (green = follow through, orange = draw back, blue = side), ending in a ghost ball
+    const sp = spinPath || [], ey = english ? english.y : 0, ex = english ? english.x : 0;
+    const col = Math.abs(ey) >= Math.abs(ex) * 0.8 ? (ey < 0 ? 0x7dffa8 : 0xffb347) : 0x7ae8ff;
     for (let i = 0; i < A.spin.length; i++) {
       const p0 = sp[i], p1 = sp[i + 1];
-      if (p0 && p1 && i % 2 === 0) this._bar(A.spin[i], planToThree(p0.x, p0.y, R * 0.9), planToThree(p1.x, p1.y, R * 0.9), th * 1.1); else A.spin[i].visible = false;
+      if (p0 && p1) { A.spin[i].material.color.setHex(col); this._bar(A.spin[i], planToThree(p0.x, p0.y, R * 0.9), planToThree(p1.x, p1.y, R * 0.9), th * 1.9); } else A.spin[i].visible = false;
     }
+    const last = sp.length > 1 ? sp[Math.min(sp.length, A.spin.length + 1) - 1] : null;
+    if (last) { A.spinEnd.visible = true; A.spinEnd.material.color.setHex(col); A.spinEnd.position.copy(planToThree(last.x, last.y, R)); } else A.spinEnd.visible = false;
   }
 
   /** The Trophy Room is built the first time it is needed (it is a lot of geometry). */

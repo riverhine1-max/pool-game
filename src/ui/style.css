@@ -1333,11 +1333,10 @@ body.rail-ui .english-pad .ep-l { display: none; }
 #p1 { padding-left: 1.7vw; } #p2 { padding-right: 1.7vw; }
 #res-title { overflow: visible; align-self: stretch; min-width: 0; }
 
-/* ---------------------------------------------------------------- the 3D view's own top / bottom spin slider (W / S) */
-#english3d { display: none; position: absolute; left: calc(100% + 10px); top: 4px; flex-direction: column; align-items: center; gap: 5px; padding: 8px 7px 6px; border: 1.5px solid rgba(217,177,92,.7); border-radius: 12px; background: linear-gradient(180deg, rgba(30,20,12,.94), rgba(8,6,5,.95)); box-shadow: 0 8px 22px rgba(0,0,0,.55); }
+/* ---------------------------------------------------------------- the 3D view's own spin control: a real 3D cue ball with the strike marker (W S A D or drag) */
+#english3d { display: none; position: absolute; left: calc(100% + 10px); top: 0; flex-direction: column; align-items: center; gap: 4px; padding: 8px 8px 6px; border: 1.5px solid rgba(217,177,92,.7); border-radius: 14px; background: linear-gradient(180deg, rgba(30,20,12,.94), rgba(8,6,5,.95)); box-shadow: 0 8px 22px rgba(0,0,0,.55); }
 body.aim3d #english3d { display: flex; }
-#english3d b { font-size: 10px; letter-spacing: .2em; color: #e6c36a; font-weight: 600; }
-#english3d span { font-size: 9px; letter-spacing: .2em; color: rgba(244,234,210,.65); }
-.e3d-track { position: relative; width: 22px; height: clamp(70px, 14vh, 130px); border-radius: 11px; background: linear-gradient(180deg, #f4efe0, #cfc7b2 48%, #8c8374); box-shadow: inset 0 0 0 2px rgba(0,0,0,.55); cursor: ns-resize; touch-action: none; }
-.e3d-track::before { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 2px; background: rgba(0,0,0,.4); }
-#e3d-dot { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8d86, #d8271f 70%); box-shadow: 0 0 0 1.5px rgba(70,8,6,.8), 0 0 8px rgba(255,80,60,.6); pointer-events: none; }
+#english3d b { font-size: 10px; letter-spacing: .24em; color: #e6c36a; font-weight: 600; }
+#english3d canvas { width: clamp(96px, 17vh, 150px); height: clamp(96px, 17vh, 150px); cursor: crosshair; touch-action: none; border-radius: 50%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
+#english3d em { font-style: normal; font-size: 10px; letter-spacing: .12em; color: #f4ead2; text-align: center; max-width: 150px; line-height: 1.25; }
+#english3d span { font-size: 9px; letter-spacing: .2em; color: rgba(244,234,210,.6); }

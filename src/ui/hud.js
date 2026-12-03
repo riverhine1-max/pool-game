@@ -5,7 +5,7 @@ import { BORDER } from '../world/dims.js';
 import { powerIcon } from './icons.js';
 import { POWERS, powerStats } from '../progress/data.js';
 import { ballArt, initial, fitText, ballFor } from './faces.js';
-import { ballStill } from '../world/ballshow.js';
+import { ballStill, englishBall } from '../world/ballshow.js';
 
 const BALL_CSS = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#16161a' };
 const $ = (id) => document.getElementById(id);
@@ -48,9 +48,6 @@ export class HUD {
       if (Math.hypot(x, y) < 0.14) { x = 0; y = 0; }
       g.setEnglish(x, y); this.english(g);
     };
-    { const tr = $('e3d-track'); if (tr) { const setY = (e) => { const r = tr.getBoundingClientRect(); g.setEnglish(g.english.x, Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1))); this.english(g); }; let dragging = false;
-      tr.addEventListener('pointerdown', (e) => { dragging = true; tr.setPointerCapture(e.pointerId); setY(e); e.preventDefault(); e.stopPropagation(); });
-      tr.addEventListener('pointermove', (e) => { if (dragging) setY(e); }); tr.addEventListener('pointerup', () => { dragging = false; }); tr.addEventListener('dblclick', () => { g.setEnglish(g.english.x, 0); this.english(g); }); } }
     const reset = () => { pad.classList.add('ease'); g.setEnglish(0, 0); this.english(g); setTimeout(() => pad.classList.remove('ease'), 260); };
     pad.addEventListener('pointerdown', (e) => { if (e.button === 2) { reset(); return; } dragging = true; rect = pad.getBoundingClientRect(); pad.setPointerCapture(e.pointerId); pad.classList.add('drag'); fromPointer(e); });
     pad.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
@@ -145,7 +142,7 @@ export class HUD {
   coach(game) {
     const touch = document.body.classList.contains('touch');
     let t = '';
-    if (game.view3d && game.canAct && !game.charging) { this.tip(document.pointerLockElement ? 'Mouse locked: move to turn, up / down to tilt · wheel zooms · Esc frees it' : 'Click the table to lock the mouse and turn freely (or push it to a screen edge)'); return; }
+    if (game.view3d && game.canAct && !game.charging) { this.tip(document.pointerLockElement ? 'Mouse locked: move to turn, up / down to tilt · scroll or ↑ ↓ moves out and up · Esc frees it' : 'Click the table to lock the mouse and turn freely (or push it to a screen edge)'); return; }
     if (game.phase === 'place' && game.humanTurn()) t = touch ? 'Tap to place the cue ball' : 'Click to place the cue ball · Space keeps it here';
     else if (game.canAct) {
       if (game.charging) t = 'Release to shoot';
@@ -209,7 +206,22 @@ export class HUD {
     pad.classList.toggle('risk', off > 0.6);                                   // far from the centre the cue can slip: the pad warns before the shot, not after
     const h = x < -0.15 ? 'LEFT' : x > 0.15 ? 'RIGHT' : '', v = y < -0.15 ? 'TOP' : y > 0.15 ? 'DRAW' : '';
     $('english-readout').textContent = !h && !v ? 'CENTER' : `${v} ${h}`.trim() + (off > 0.6 ? ' · RISK' : '');
-    const dot = $('e3d-dot'); if (dot) dot.style.top = ((y + 1) * 50).toFixed(1) + '%';                 // the 3D view's own top / bottom slider
+    if (this._eb) this._eb.set(x, y);                                                                         // the 3D view's cue ball
+    const note = $('e3d-note'); if (note) { const ay = Math.abs(y), ax = Math.abs(x); note.textContent = off < 0.12 ? 'CENTER · ROLLS STRAIGHT' : ay >= ax * 0.8 ? (y < 0 ? 'TOP · FOLLOWS THROUGH' : 'BOTTOM · DRAWS BACK') + (ax > 0.25 ? (x < 0 ? ' · LEFT' : ' · RIGHT') : '') : (x < 0 ? 'LEFT SIDE' : 'RIGHT SIDE'); }
+  }
+  /** Show or hide the 3D cue ball that goes with the 3D aim view (drag on it to place the strike). */
+  english3d(on, game) {
+    if (!on) { if (this._eb) { this._eb.stop(); this._eb = null; } return; }
+    const cv = $('e3d-ball'); if (!cv || this._eb) return;
+    this._eb = englishBall(cv); if (!this._eb) return;
+    if (!cv._wired) {
+      cv._wired = true; let drag = false;
+      const at = (e) => { const r = cv.getBoundingClientRect(), s = r.width * 0.44; game.setEnglish(((e.clientX - (r.left + r.width / 2)) / s), ((e.clientY - (r.top + r.height / 2)) / s)); this.english(game); };
+      cv.addEventListener('pointerdown', (e) => { drag = true; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } at(e); e.preventDefault(); e.stopPropagation(); });
+      cv.addEventListener('pointermove', (e) => { if (drag) at(e); }); cv.addEventListener('pointerup', () => { drag = false; });
+      cv.addEventListener('dblclick', () => { game.setEnglish(0, 0); this.english(game); });
+    }
+    this.english(game);
   }
   power(game) { const p = Math.round(game.power * 100); $('power-fill').style.height = p + '%'; $('power-readout').textContent = p || ''; }
   chalk(game) {

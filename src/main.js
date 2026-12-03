@@ -767,7 +767,7 @@ const flow = {
     if (turnOn && !(game.canAct && currentView === 'gameplay')) { audio.play('deny'); return; }
     if (!turnOn && currentView !== 'aim3d') { game.view3d = false; return; }
     this.aim3dBusy = true; audio.play('tick');
-    game.view3d = turnOn; if (turnOn) { game.cancelCharge(); if (world) world.resetAim3D(); lock3d(); } else unlock3d();       // the mouse is locked while aiming in 3D, so it can keep turning without leaving the screen
+    game.view3d = turnOn; if (turnOn) { game.cancelCharge(); if (world) world.resetAim3D(); lock3d(); hud.english3d(true, game); } else { unlock3d(); hud.english3d(false, game); }       // the mouse is locked while aiming in 3D, so it can keep turning without leaving the screen
     hud.coach(game);
     try { await cam.go(turnOn ? 'aim3d' : 'gameplay', turnOn ? 1.15 : 1.0, turnOn ? { orbit: true } : {}); } finally { this.aim3dBusy = false; }
     hud.layout(scene);
@@ -1062,7 +1062,7 @@ setInterval(() => {                                          // the 3D button re
   const b = $('view3d-btn'); if (!b) return;
   b.classList.toggle('on', !!game.view3d); b.classList.toggle('off', !game.view3d && !(game.canAct && currentView === 'gameplay'));
   const t = game.view3d ? '2D' : '3D'; if (b.textContent !== t) b.textContent = t;
-  document.body.classList.toggle('aim3d', !!game.view3d);
+  document.body.classList.toggle('aim3d', !!game.view3d); if (!game.view3d && hud._eb) hud.english3d(false, game);
   canvas.style.cursor = game.view3d ? (document.pointerLockElement ? 'none' : 'crosshair') : '';
 }, 200);
 $('zoom-btn').addEventListener('click', () => toggleZoom());
@@ -1608,7 +1608,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerup', (e) => game.pointerUp(opts(e)));
 canvas.addEventListener('pointercancel', (e) => game.pointerUp(opts(e)));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) return; e.preventDefault(); if (game.view3d && world) { world.tuneAim3D(0, Math.sign(e.deltaY) * 0.045); return; } game.nudgeAim(Math.sign(e.deltaY) * (e.shiftKey ? 0.0008 : 0.004)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) return; e.preventDefault(); if (game.view3d && world) { const k = Math.max(-90, Math.min(90, e.deltaY)); world.tuneAim3D(k * 0.0005, k * 0.001); return; }          /* scroll (wheel or trackpad): out and up, or back in and down */
+  game.nudgeAim(Math.sign(e.deltaY) * (e.shiftKey ? 0.0008 : 0.004)); }, { passive: false });
 
 addEventListener('keydown', (e) => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;
@@ -1642,7 +1643,8 @@ addEventListener('keydown', (e) => {
   }
   if (!game.running || game.paused) return;
   const fine = e.shiftKey ? 0.0006 : 0.003;
-  if (e.key === 'ArrowLeft') { game.nudgeAim(fine); e.preventDefault(); }
+  if (game.view3d && world && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown')) { const d = (e.key === 'ArrowUp' || e.key === 'PageUp') ? -1 : 1; world.tuneAim3D(d * -0.02, d * -0.045); e.preventDefault(); }          // 3D view: Up = out and above, Down = back in
+  else if (e.key === 'ArrowLeft') { game.nudgeAim(fine); e.preventDefault(); }
   else if (e.key === 'ArrowRight') { game.nudgeAim(-fine); e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && game.phase === 'place') { game.acceptPlacement(); e.preventDefault(); }
   else if (e.key === ' ' && !e.repeat) { game.chargeStart('key'); e.preventDefault(); }
