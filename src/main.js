@@ -964,8 +964,10 @@ const flow = {
   async trophyFocusSlot(s) {
     if (this.busy) return; this.busy = true;
     audio.play('tick'); trophyFocus = s; const room = world.trophyRoom, c = room.centerArr(s), n = room.normalArr(s.wall);
-    const flip = (trophyFlip = !trophyFlip), name = flip ? 'troomFocusA' : 'troomFocusB', pos = [c[0] + n[0] * 2.4, c[1] + n[1] * 2.4 + 0.1, c[2] + n[2] * 2.4];
-    VIEWS[name] = { pos, target: c, fov: 38, focus: 2.4, aperture: 0.0006, maxblur: 0.006, light: { key: 3.6, fill: 0.9, hemi: 0.8, env: 1.0, kp: [pos[0], 4.4, pos[2]], kt: c } };
+    // frame the trophy by its own size: it should fill about half the picture's height, in the upper part (the info card takes the lower part), however big or small it is
+    const hgt = Math.max(0.5, (s.trophy.userData.height || 1)), vis = hgt / 0.46, dist = Math.max(1.7, Math.min(4.2, vis / 0.689 + 0.4)), tgt = [c[0], c[1] - 0.23 * vis, c[2]];
+    const flip = (trophyFlip = !trophyFlip), name = flip ? 'troomFocusA' : 'troomFocusB', pos = [tgt[0] + n[0] * dist, tgt[1] + n[1] * dist + 0.05, tgt[2] + n[2] * dist];
+    VIEWS[name] = { pos, target: tgt, fov: 38, focus: dist, aperture: 0.0006, maxblur: 0.006, light: { key: 3.6, fill: 0.9, hemi: 0.8, env: 1.0, kp: [pos[0], 4.4, pos[2]], kt: tgt } };
     hideTrophyCard(); await cam.go(name, reducedNow() ? 0.3 : 1.5);
     const info = trophyInfo(s); $('tr-card-title').textContent = s.earned ? info.title : '? ? ?  ·  ' + (s.kind === 'match' ? 'LOCKED' : 'LOCKED');
     $('tr-card-state').textContent = s.earned ? 'EARNED' : 'NOT YET EARNED'; $('tr-card-state').classList.toggle('locked', !s.earned); $('tr-card-how').textContent = s.earned ? info.how.replace(/^(WIN|PASS|CLEAR)/, 'EARNED BY: $1') : info.how;
@@ -975,9 +977,16 @@ const flow = {
   async trophyUnfocus() { if (this.busy || !trophyFocus) return; this.busy = true; hideTrophyCard(); trophyFocus = null; await cam.go('troom' + trophyWall, reducedNow() ? 0.3 : 1.4); this.busy = false; },
   async closeTrophyRoom() {
     if (this.busy) return; this.busy = true;
-    audio.play('back'); hideTrophyCard(); on('trophy-screen', false); cancelAnimationFrame(trHitsRaf); trHitsRaf = 0; trophyFocus = null;
-    await cam.go('troomEntry', reducedNow() ? 0.3 : 1.3);                                             // turn to the doorway
-    await cam.go('trophyDoor', reducedNow() ? 0.3 : 2.8);                                             // and fly back out through it
+    audio.play('back'); hideTrophyCard(); on('trophy-screen', false); cancelAnimationFrame(trHitsRaf); trHitsRaf = 0;
+    // 1. turn to face the door wall, a quarter turn at a time, the short way round (from the north wall: east, then south)
+    const hops = { S: [], E: ['S'], W: ['S'], N: ['E', 'S'] }[trophyWall] || [];
+    if (trophyFocus) { trophyFocus = null; if (!hops.length) await cam.go('troomS', reducedNow() ? 0.3 : 1.4); }       // out of a close-up: the next move (or this one) starts from the wall
+    for (const w of hops) await cam.go('troom' + w, reducedNow() ? 0.3 : 1.7);
+    // 2. through the doorway and out, still facing the way we are going
+    await sleep(reducedNow() ? 0 : 150);
+    await cam.go('trophyOutA', reducedNow() ? 0.3 : 3.4);
+    // 3. turn round, slowly, to look back at the door (via facing south), then the doors close
+    await cam.go('trophyOutB', reducedNow() ? 0.3 : 1.3); await cam.go('trophyDoor', reducedNow() ? 0.3 : 1.3);
     audio.play('place'); await world.animateDoor(0, reducedNow() ? 0.05 : 1.2);
     const back = cam.go('career', reducedNow() ? 0.3 : 2.0, { via: [-2.9, 1.1, 2.1] });
     await sleep(reducedNow() ? 0 : 1300); positionBoardUI(); on('career-screen', true);

@@ -128,6 +128,7 @@ export function buildTrophyRoom(portraits = []) {
     const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.9, toneMapped: false })); bulb.rotation.z = Math.PI / 2; bulb.position.set(0, tall / 2 - 0.045, 0.2); bay.add(bulb); void lamp;
     // the trophy
     const trophy = s.kind === 'match' ? buildMatchTrophy(s.mode, s.chapter) : s.kind === 'rival' ? buildRivalTrophy(s.chapter) : buildGrandSlam();
+    { const maxH = tall - 0.34, hh = trophy.userData.height || 1; if (hh > maxH) { trophy.scale.multiplyScalar(maxH / hh); trophy.userData.height = maxH; } }      // never taller than its niche
     const holder = new THREE.Group(); holder.position.set(0, shelfY + 0.03, 0.3); holder.add(trophy); bay.add(holder);
     // the plaque under the niche
     const plaqueC = document.createElement('canvas'); plaqueC.width = 512; plaqueC.height = 128; const plaqueT = new THREE.CanvasTexture(plaqueC); plaqueT.colorSpace = THREE.SRGBColorSpace; plaqueT.anisotropy = 8;
@@ -150,9 +151,10 @@ export function buildTrophyRoom(portraits = []) {
 
   // ---- the doorway in the south wall (the passage from the Career wall's door arrives here): a gilt frame and arch
   { const wg = wallGroups.S, frame = new THREE.Group(); wg.add(frame);
-    box(frame, brass, 1.4, 0.1, 0.22, 0, 2.2, 0.1); box(frame, brass, 0.09, 2.15, 0.22, -0.625, 1.075, 0.1); box(frame, brass, 0.09, 2.15, 0.22, 0.625, 1.075, 0.1);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 10, 28, Math.PI), brass); arch.position.set(0, 2.25, 0.12); frame.add(arch);
-    const lintel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.2), lit(new THREE.MeshBasicMaterial({ map: canvasTex(512, 96, (c) => { c.fillStyle = '#120806'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#c9a24a'; c.lineWidth = 4; c.strokeRect(6, 6, 500, 84); c.fillStyle = '#e8c466'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 44px "Cinzel", Georgia, serif'; c.letterSpacing = '8px'; c.fillText('THE LEAGUE', 256, 50); }), toneMapped: false }))); lintel.position.set(0, 2.78, 0.1); frame.add(lintel); }
+    box(frame, brass, 0.1, 2.15, 0.2, -0.63, 1.075, 0.1); box(frame, brass, 0.1, 2.15, 0.2, 0.63, 1.075, 0.1);                  // the two posts
+    box(frame, brass, 1.36, 0.1, 0.2, 0, 2.2, 0.1); box(frame, brass, 1.5, 0.06, 0.26, 0, 2.3, 0.12); box(frame, brass, 1.62, 0.04, 0.3, 0, 2.35, 0.14);      // the lintel and a stepped cornice
+    const key = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.1, 6), brass); key.position.set(0, 2.2, 0.22); key.rotation.x = Math.PI / 2; frame.add(key);
+    const lintel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.2), lit(new THREE.MeshBasicMaterial({ map: canvasTex(512, 96, (c) => { c.fillStyle = '#120806'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#c9a24a'; c.lineWidth = 4; c.strokeRect(6, 6, 500, 84); c.fillStyle = '#e8c466'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 44px "Cinzel", Georgia, serif'; c.letterSpacing = '8px'; c.fillText('THE LEAGUE', 256, 50); }), toneMapped: false }))); lintel.position.set(0, 2.62, 0.08); frame.add(lintel); }
 
   // ---- state and animation
   const api = {
@@ -205,6 +207,7 @@ export function buildTrophyRoom(portraits = []) {
           if (k > 1.9) { s.reveal = null; s.glint.scale.setScalar(1); s.trophy.scale.setScalar(s.baseScale); s.trophy.rotation.y = 0; }
         }
         if (s.trophy.userData.ball && s.earned) s.trophy.userData.ball.rotation.y += dt * 0.25;
+        if (s.trophy.userData.spin && s.earned) { s.trophy.userData.spin.rotation.y += dt * 0.7; s.trophy.userData.spin.rotation.x += dt * 0.3; }
       }
     },
   };

@@ -62,22 +62,26 @@ function cup(m, tier) {
   for (const sx of [-1, 1]) { const hd = new THREE.Mesh(new THREE.TorusGeometry(0.14 * s, 0.022, 10, 26, Math.PI * 1.3), m.metal); hd.position.set(sx * 0.21 * s, h + 0.62, 0); hd.rotation.z = sx > 0 ? -Math.PI * 0.65 : Math.PI - Math.PI * 0.65; hd.scale.set(1, 1.2, 1); g.add(hd); }
   const band = torus(0.205 * s, 0.01, m.metal); band.position.y = h + 0.66; g.add(band);
   if (tier >= 2) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * s, 0.07 * s, 0.012, 24), m.gem); e.rotation.x = Math.PI / 2; e.position.set(0, h + 0.64, 0.205 * s); g.add(e); }
-  if (tier === 6) { const crown = new THREE.Group(); for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.1, 8), m.metal); sp.position.set(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12); crown.add(sp); const gm = gemStud(m, 0.014); gm.position.set(Math.cos(a) * 0.12, 0.11, Math.sin(a) * 0.12); crown.add(gm); } crown.position.y = h + 0.82; g.add(crown); }
+  if (tier === 6) {                                              // the champion's cup wears a crown on its rim: a band with seven upright points, each tipped with a gem
+    const crown = new THREE.Group(), rr = 0.212 * s; const band = torus(rr, 0.014, m.metal); crown.add(band);
+    for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 8), m.metal); sp.position.set(Math.cos(a) * rr, 0.045, Math.sin(a) * rr); crown.add(sp); const gm = gemStud(m, 0.014); gm.position.set(Math.cos(a) * rr, 0.1, Math.sin(a) * rr); crown.add(gm); }
+    crown.position.y = h + 0.82; g.add(crown);
+  }
   ornaments(g, m, Math.min(tier, 3), h + 0.04, 0.16);
   g.userData.top = h + 0.95; return g;
 }
 function wreathBall(id, radius, m, tier) {
-  const g = ballOn(id, radius * 0.85, m, tier), cy = g.userData.ballY, R = radius * 1.55;
+  const g = ballOn(id, radius * 0.78, m, tier), cy = g.userData.ballY, R = radius * 1.7;
   const leafGeo = new THREE.SphereGeometry(1, 12, 8);
-  for (const s of [-1, 1]) for (let row = 0; row < 2; row++) for (let k = 0; k < 9; k++) {
-    const th = -1.25 + ((k + row * 0.5) / 9) * 2.45, rr = R * (row ? 0.92 : 1.04), x = s * rr * Math.cos(th), y = cy + rr * Math.sin(th) * 0.98 - 0.04;
-    const leaf = new THREE.Mesh(leafGeo, m.metal); leaf.scale.set(0.034, 0.1, 0.012); leaf.position.set(x, y, row ? -0.03 : 0.02);
-    leaf.rotation.z = -Math.atan2(s * -Math.sin(th), Math.cos(th)) + s * (row ? -0.45 : 0.45); leaf.rotation.y = s * 0.35; g.add(leaf);
+  for (const s of [-1, 1]) for (let row = 0; row < 2; row++) for (let k = 0; k < 10; k++) {
+    const th = -1.2 + ((k + row * 0.5) / 10) * 2.62, rr = R * (row ? 0.94 : 1.04), x = s * rr * Math.cos(th), y = cy + rr * Math.sin(th) * 0.98 - 0.03;
+    const leaf = new THREE.Mesh(leafGeo, m.metal); leaf.scale.set(0.022, 0.062, 0.008); leaf.position.set(x, y, row ? -0.02 : 0.015);
+    leaf.rotation.z = -Math.atan2(s * -Math.sin(th), Math.cos(th)) + s * (row ? -0.5 : 0.5); leaf.rotation.y = s * 0.3; g.add(leaf);
   }
-  for (const s of [-1, 1]) { const pts = []; for (let k = 0; k <= 14; k++) { const th = -1.3 + (k / 14) * 2.5; pts.push(new THREE.Vector3(s * R * 0.98 * Math.cos(th), cy + R * 0.96 * Math.sin(th) - 0.04, -0.005)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.008, 6), m.metal)); }
-  const bow = torus(0.05, 0.016, m.metal, 0); bow.position.set(0, cy - R * 0.98, 0.04); g.add(bow);
-  if (tier >= 4) { const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.045), m.metal); star.position.set(0, cy + R * 1.18, 0); star.scale.set(1, 1.5, 0.6); g.add(star); }
-  g.userData.top = cy + R * 1.3; return g;
+  for (const s of [-1, 1]) { const pts = []; for (let k = 0; k <= 14; k++) { const th = -1.28 + (k / 14) * 2.72; pts.push(new THREE.Vector3(s * R * 0.99 * Math.cos(th), cy + R * 0.97 * Math.sin(th) - 0.03, -0.004)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.006, 6), m.metal)); }
+  const bow = torus(0.04, 0.012, m.metal, 0); bow.position.set(0, cy - R * 0.99, 0.03); g.add(bow);                 // the ribbon where the stems cross at the bottom
+  const tip = gemStud(m, tier >= 4 ? 0.026 : 0.018); tip.position.set(0, cy + R * 0.99, 0); g.add(tip);              // and a gem where the tips meet at the top
+  g.userData.top = cy + R * 1.1; return g;
 }
 
 /** One of the 35 match trophies. mode: 'eight' | 'nine' | 'challenge' | 'eightHard' | 'nineHard'; chapter: 0..6. */
@@ -96,15 +100,27 @@ export function buildRivalTrophy(i) {
   else if (i === 3) { const pin = lathe([[0.001, h], [0.06, h], [0.07, h + 0.08], [0.085, h + 0.24], [0.07, h + 0.42], [0.04, h + 0.54], [0.036, h + 0.62], [0.05, h + 0.72], [0.057, h + 0.82], [0.045, h + 0.9], [0.001, h + 0.92]], gold, 36); g.add(pin); const r = torus(0.04, 0.01, m.gem, Math.PI / 2); r.position.y = h + 0.66; g.add(r); g.userData.top = h + 0.95; }
   else if (i === 4) { const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 36, 28), new THREE.MeshStandardMaterial({ color: 0x2a7ac8, roughness: 0.18, metalness: 0.3, emissive: 0x0a2a58, emissiveIntensity: 0.9 })); orb.position.y = h + 0.3; g.add(orb); const ring = torus(0.26, 0.014, gold, 1.2); ring.position.y = h + 0.3; ring.rotation.y = 0.3; g.add(ring); const ring2 = torus(0.24, 0.01, gold, 0.4); ring2.position.y = h + 0.3; g.add(ring2); const st = lathe([[0.001, h], [0.1, h], [0.04, h + 0.08], [0.03, h + 0.12]], gold); g.add(st); g.userData.top = h + 0.58; }
   else if (i === 5) { const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xaad8ff, emissiveIntensity: 0.9, roughness: 0.3 })); head.position.set(0.12, h + 0.44, 0); g.add(head); const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 20), new THREE.MeshStandardMaterial({ color: 0x7ad8ff, emissive: 0x2a88c8, emissiveIntensity: 0.9, transparent: true, opacity: 0.85 })); tail.rotation.z = Math.PI / 2 + 0.6; tail.position.set(-0.12, h + 0.3, 0); g.add(tail); const st = lathe([[0.001, h], [0.07, h], [0.02, h + 0.1], [0.02, h + 0.24]], gold); g.add(st); g.userData.top = h + 0.65; }
-  else { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 40, 30), gold); ball.position.y = h + 0.3; g.add(ball); const disc = new THREE.Mesh(new THREE.CircleGeometry(0.08, 28), new THREE.MeshStandardMaterial({ color: 0x14110c, roughness: 0.4 })); disc.position.set(0, h + 0.31, 0.215); g.add(disc); const crown = new THREE.Group(); for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.1, 8), gold); sp.position.set(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12); crown.add(sp); } crown.position.y = h + 0.5; g.add(crown); g.userData.top = h + 0.7; }
+  else {                                                       // the champion's crown on a velvet cushion
+    const cush = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.09, 32), new THREE.MeshStandardMaterial({ color: 0x7a1020, roughness: 0.8 })); cush.position.y = h + 0.05; g.add(cush);
+    const crown = new THREE.Group(), rr = 0.17; const band = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr * 0.95, 0.12, 40, 1, true), gold); band.material = gold.clone(); band.material.side = THREE.DoubleSide; band.position.y = 0.06; crown.add(band);
+    for (const y of [0.0, 0.12]) { const r = torus(rr * (y ? 1 : 0.95), 0.014, gold); r.position.y = y; crown.add(r); }
+    for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, x = Math.cos(a) * rr, z = Math.sin(a) * rr; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 8), gold); sp.position.set(x, 0.2, z); crown.add(sp); const orb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), m.gem); orb.position.set(x, 0.3, z); crown.add(orb); const gm = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), m.gem); gm.position.set(Math.cos(a + 0.45) * rr, 0.08, Math.sin(a + 0.45) * rr); crown.add(gm); }
+    crown.position.y = h + 0.1; g.add(crown); g.userData.top = h + 0.5; }
   g.scale.setScalar(1.4); g.userData.height = g.userData.top * 1.4; g.userData.kind = 'rival'; return g;
 }
 
-/** The Grand Slam: a champion's golden eight in a laurel, on a tall obsidian column. Earned by winning all 35 matches. */
+/** The Grand Slam: a golden eight spinning inside a gyroscope of three gold rings, on a tall obsidian column, with a crown of rays. Earned by winning all 35 matches. */
 export function buildGrandSlam() {
-  const m = mats(6), g = wreathBall(8, 0.2, m, 6), col = lathe([[0, -0.5], [0.24, -0.5], [0.22, -0.42], [0.16, -0.38], [0.16, -0.04], [0.2, 0], [0, 0]], m.base); g.add(col);
-  g.traverse((o) => { if (o.userData.ball) o.material = new THREE.MeshStandardMaterial({ color: 0xffd25a, metalness: 1, roughness: 0.14, envMapIntensity: 2, emissive: 0x6a4608, emissiveIntensity: 0.8 }); });
-  g.scale.setScalar(1.35); g.userData.height = (g.userData.top + 0.1) * 1.35; g.userData.kind = 'grand'; return g;
+  const m = mats(6), g = new THREE.Group(), col = lathe([[0, 0], [0.26, 0], [0.24, 0.08], [0.17, 0.14], [0.15, 0.5], [0.2, 0.56], [0.27, 0.6], [0, 0.6]], m.base); g.add(col);
+  const trim = torus(0.2, 0.012, m.metal); trim.position.y = 0.56; g.add(trim);
+  const cy = 0.6 + 0.42, gold = new THREE.MeshStandardMaterial({ color: 0xffd25a, metalness: 1, roughness: 0.14, envMapIntensity: 2, emissive: 0x6a4608, emissiveIntensity: 0.8 });
+  const eight = new THREE.Mesh(new THREE.SphereGeometry(0.2, 40, 30), gold); eight.position.y = cy; g.add(eight);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.075, 28), new THREE.MeshStandardMaterial({ color: 0x14110c, roughness: 0.4 })); disc.position.set(0, cy + 0.01, 0.198); g.add(disc);
+  const rings = new THREE.Group(); rings.position.y = cy; g.add(rings);
+  for (const [r, rx, ry, t] of [[0.34, 0, 0, 0.016], [0.3, Math.PI / 2, 0, 0.014], [0.26, Math.PI / 4, Math.PI / 3, 0.012]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 56), m.metal); ring.rotation.set(rx, ry, 0); rings.add(ring); }
+  for (let k = 0; k < 9; k++) { const a = (k / 8) * Math.PI, ray = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.18, 8), m.metal); ray.position.set(Math.cos(a) * 0.52, cy + Math.sin(a) * 0.52, -0.06); ray.rotation.z = a - Math.PI / 2; g.add(ray); }      // a fan of rays behind
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2, gm = gemStud(m, 0.022); gm.position.set(Math.cos(a) * 0.19, 0.56, Math.sin(a) * 0.19); g.add(gm); }
+  g.userData.top = cy + 0.62; g.userData.spin = rings; g.scale.setScalar(1.25); g.userData.height = g.userData.top * 1.25; g.userData.kind = 'grand'; return g;
 }
 
 /** Turn a trophy into its black shadow (or back). The original materials are kept on each mesh. */
