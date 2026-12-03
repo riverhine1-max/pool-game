@@ -48,6 +48,9 @@ export class HUD {
       if (Math.hypot(x, y) < 0.14) { x = 0; y = 0; }
       g.setEnglish(x, y); this.english(g);
     };
+    { const tr = $('e3d-track'); if (tr) { const setY = (e) => { const r = tr.getBoundingClientRect(); g.setEnglish(g.english.x, Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1))); this.english(g); }; let dragging = false;
+      tr.addEventListener('pointerdown', (e) => { dragging = true; tr.setPointerCapture(e.pointerId); setY(e); e.preventDefault(); e.stopPropagation(); });
+      tr.addEventListener('pointermove', (e) => { if (dragging) setY(e); }); tr.addEventListener('pointerup', () => { dragging = false; }); tr.addEventListener('dblclick', () => { g.setEnglish(g.english.x, 0); this.english(g); }); } }
     const reset = () => { pad.classList.add('ease'); g.setEnglish(0, 0); this.english(g); setTimeout(() => pad.classList.remove('ease'), 260); };
     pad.addEventListener('pointerdown', (e) => { if (e.button === 2) { reset(); return; } dragging = true; rect = pad.getBoundingClientRect(); pad.setPointerCapture(e.pointerId); pad.classList.add('drag'); fromPointer(e); });
     pad.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
@@ -206,6 +209,7 @@ export class HUD {
     pad.classList.toggle('risk', off > 0.6);                                   // far from the centre the cue can slip: the pad warns before the shot, not after
     const h = x < -0.15 ? 'LEFT' : x > 0.15 ? 'RIGHT' : '', v = y < -0.15 ? 'TOP' : y > 0.15 ? 'DRAW' : '';
     $('english-readout').textContent = !h && !v ? 'CENTER' : `${v} ${h}`.trim() + (off > 0.6 ? ' · RISK' : '');
+    const dot = $('e3d-dot'); if (dot) dot.style.top = ((y + 1) * 50).toFixed(1) + '%';                 // the 3D view's own top / bottom slider
   }
   power(game) { const p = Math.round(game.power * 100); $('power-fill').style.height = p + '%'; $('power-readout').textContent = p || ''; }
   chalk(game) {

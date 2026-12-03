@@ -1062,6 +1062,7 @@ setInterval(() => {                                          // the 3D button re
   const b = $('view3d-btn'); if (!b) return;
   b.classList.toggle('on', !!game.view3d); b.classList.toggle('off', !game.view3d && !(game.canAct && currentView === 'gameplay'));
   const t = game.view3d ? '2D' : '3D'; if (b.textContent !== t) b.textContent = t;
+  document.body.classList.toggle('aim3d', !!game.view3d);
   canvas.style.cursor = game.view3d ? (document.pointerLockElement ? 'none' : 'crosshair') : '';
 }, 200);
 $('zoom-btn').addEventListener('click', () => toggleZoom());
@@ -1595,7 +1596,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (!game.running || game.paused) return;
-  canvas.setPointerCapture(e.pointerId);
+  if (!document.pointerLockElement) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the browser refused (a locked or already released pointer): the events still arrive */ } }          // a locked mouse cannot be captured, and does not need to be
   if (game.view3d) {                                         // 3D aim view: the mouse turns the aim by moving, holding the button charges, releasing shoots
     aim3dX = e.clientX; game.audio.unlock();
     if (e.pointerType === 'mouse' && canvas.requestPointerLock && !lockBlocked && !document.pointerLockElement && e.button === 0) { lock3d(); return; }          // the click that locks the mouse does not start a shot
@@ -1645,6 +1646,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight') { game.nudgeAim(-fine); e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && game.phase === 'place') { game.acceptPlacement(); e.preventDefault(); }
   else if (e.key === ' ' && !e.repeat) { game.chargeStart('key'); e.preventDefault(); }
+  else if (game.view3d && /^[wWsSaAdD]$/.test(e.key)) { const st = e.shiftKey ? 0.03 : 0.1, k = e.key.toLowerCase(); game.nudgeEnglish(k === 'a' ? -st : k === 'd' ? st : 0, k === 'w' ? -st : k === 's' ? st : 0); e.preventDefault(); }       // 3D view: W / S = top / draw, A / D = left / right
   else if (e.key === 'c' || e.key === 'C') game.chalkUp();
   else if ((e.key === 'z' || e.key === 'Z') && !e.repeat && !game.view3d) { toggleZoom(); e.preventDefault(); }
   else if ((e.key === 'v' || e.key === 'V') && !e.repeat) { flow.toggleAim3D(); e.preventDefault(); }

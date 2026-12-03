@@ -545,6 +545,9 @@ export class Game {
     this.english = { x, y };
   }
 
+  /** Step the spin by a little (the 3D view's keys): dy < 0 is top / follow, dy > 0 is bottom / draw. */
+  nudgeEnglish(dx, dy) { if (!this.canAct) return; this.setEnglish(this.english.x + dx, this.english.y + dy); this.hud.english(this); }
+
   chalkUp() { this.chalk = 100; this.audio.play('chalk'); this.hud.chalk(this); }
 
   // ------------------------------------------------------------------ shooting
