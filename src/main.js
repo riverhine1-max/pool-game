@@ -24,7 +24,6 @@ import { readSave, writeSave, clearSave, describeSave } from './game/savegame.js
 import { Progress } from './progress/progress.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
-import { loadTitleArt, playTitleCinematic } from './ui/titlecine.js';
 import { CampaignProgress, MODES, MODE_LABEL, UNLOCKED_BY, isHard, gameMode } from './progress/campaign.js';
 import { CHAPTERS, chapterFor, SCENES, EPILOGUE, HARD_SCENE_TAG } from './campaign/chapters.js';
 import { VIEWS } from './world/views.js';
@@ -50,7 +49,6 @@ addEventListener('pageshow', () => audio.unlock());
 
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
-const titleArtReady = loadTitleArt().catch(() => null);        // decoded while the loading screen shows
 
 const progress = new Progress();
 const campaign = new CampaignProgress();
@@ -1522,14 +1520,8 @@ async function enterMenu() {
   await nextFrames(3);                                    // a couple of frames of the first room before the reveal
   const menu = $('menu-screen');
   const animated = !reducedNow();
-  const art = await titleArtReady;
-  const params = new URLSearchParams(location.search);
-  // the opening: the title, the 8-ball breaking through it, then straight into the menu's own entrance
-  const cine = world && animated && art && !params.has('nointro') ? playTitleCinematic({ art, audio }) : null;
-  window.__cine = cine;
   if (world) world.canvas.style.visibility = '';          // the live scene (already showing the menu's first frame) is revealed under the loading still
-  $('loading').classList.add('done');                     // crossfade: loading out, the title (or the menu) in
-  if (cine) await cine.exiting;
+  $('loading').classList.add('done');                     // the loading screen fades straight into the menu's own entrance (no title animation in between)
   menu.classList.toggle('intro', animated);
   on('menu-screen', true);
   moveUnderline(firstItem());
@@ -1537,7 +1529,6 @@ async function enterMenu() {
   else { cam.cut('menu'); }
   currentView = 'menu';
   menu.classList.remove('intro');
-  if (cine) await cine.done;
   setTimeout(() => $('loading') && $('loading').remove(), 1200);
   applyCalm(); applyAccess(); refreshContinue();
   window.__app.ready = true;
