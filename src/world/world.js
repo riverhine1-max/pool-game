@@ -588,11 +588,8 @@ export class World {
       ghost: new THREE.Mesh(new THREE.SphereGeometry(R * 0.99, 28, 18), mat(0xffffff, 0.2)), ring: new THREE.Mesh(new THREE.RingGeometry(R * 0.55, R * 0.75, 40), mat(0xffffff, 0.75)),
       spin: Array.from({ length: 64 }, () => box(mat(0x7ae8ff, 0.95))),
       spinEnd: new THREE.Mesh(new THREE.SphereGeometry(R * 0.96, 24, 16), mat(0xffffff, 0.35)),
-      objSeg: Array.from({ length: 28 }, () => box(mat(0xffe19a, 0.9))), cueSeg: Array.from({ length: 16 }, () => box(mat(0xffffff, 0.55))), railSeg: Array.from({ length: 30 }, () => box(mat(0xffffff, 0.6))),
-      pockRing: new THREE.Mesh(new THREE.RingGeometry(R * 1.0, R * 1.3, 40), mat(0x78ff96, 0.9)), endRing: new THREE.Mesh(new THREE.RingGeometry(R * 0.82, R * 1.0, 40), mat(0xffffff, 0.9)),
     };
-    this._ag.ghost.visible = false; this._ag.ring.visible = false; this._ag.spinEnd.visible = false; g.add(this._ag.spinEnd);
-    for (const k of ['pockRing', 'endRing']) { this._ag[k].visible = false; this._ag[k].rotation.x = -Math.PI / 2; g.add(this._ag[k]); } this._ag.ring.rotation.x = -Math.PI / 2;
+    this._ag.ghost.visible = false; this._ag.ring.visible = false; this._ag.spinEnd.visible = false; g.add(this._ag.spinEnd); this._ag.ring.rotation.x = -Math.PI / 2;
     g.add(this._ag.ghost, this._ag.ring);
     this.scene.add(g); this.aimGuide = g;
   }
@@ -607,7 +604,7 @@ export class World {
   setAimGuide(gd, eng, spinPath, hi = false, english = null) {
     if (!this.aimGuide) this._buildAimGuide();
     const A = this._ag, th = hi ? 0.0075 : 0.0042;
-    if (!gd || !eng) { for (const k of ['line', 'obj', 'cueDef', 'ghost', 'ring']) A[k].visible = false; for (const s of A.spin) s.visible = false; A.spinEnd.visible = false; for (const k of ['objSeg', 'cueSeg', 'railSeg']) for (const m of A[k]) m.visible = false; A.pockRing.visible = A.endRing.visible = false; return; }
+    if (!gd || !eng) { for (const k of ['line', 'obj', 'cueDef', 'ghost', 'ring']) A[k].visible = false; for (const s of A.spin) s.visible = false; A.spinEnd.visible = false; return; }
     const c = eng.cue, a = planToThree(c.x, c.y, R * 0.9), e = planToThree(gd.end.x, gd.end.y, R * 0.9);
     this._bar(A.line, a, e, th);
     if (gd.type === 'ball') {
@@ -620,12 +617,6 @@ export class World {
       A.ghost.visible = false; A.obj.visible = false; A.cueDef.visible = false;
       A.ring.visible = true; A.ring.position.copy(planToThree(gd.end.x, gd.end.y, 0.002));
     }
-    // the traced paths: the object ball's way (rails, other balls, pockets), the cue ball's line after contact, and a kick shot's way round the table
-    const poly = (pool, tr, thick, op) => { const pts = tr ? tr.pts : []; for (let i = 0; i < pool.length; i++) { const p0 = pts[i], p1 = pts[i + 1]; if (p0 && p1) { pool[i].material.opacity = op * (1 - 0.55 * (i / Math.max(1, pts.length - 1))); this._bar(pool[i], planToThree(p0.x, p0.y, R * 0.9), planToThree(p1.x, p1.y, R * 0.9), thick); } else pool[i].visible = false; } };
-    const mark = (tr, ghostStyle) => { const e = tr && tr.end, last = tr && tr.pts[tr.pts.length - 1]; if (!e || !last) return; if (e.type === 'pocket') { A.pockRing.visible = true; A.pockRing.position.copy(planToThree(last.x, last.y, 0.003)); } else if (e.type === 'ball') { A.endRing.visible = true; A.endRing.position.copy(planToThree(last.x, last.y, 0.003)); } };
-    A.pockRing.visible = A.endRing.visible = false;
-    poly(A.objSeg, gd.type === 'ball' ? gd.objPath : null, th * 1.5, 0.95); poly(A.cueSeg, gd.type === 'ball' && gd.cueLen > 0.04 ? gd.cuePath : null, th * 0.9, 0.6); poly(A.railSeg, gd.type === 'rail' ? gd.railPath : null, th * 1.1, 0.7);
-    if (gd.type === 'ball') { mark(gd.objPath); A.obj.visible = false; A.cueDef.visible = false; } else mark(gd.railPath);
     // where the cue ball goes after it hits: one continuous ribbon (green = follow through, orange = draw back, blue = side), ending in a ghost ball
     const sp = spinPath || [], ey = english ? english.y : 0, ex = english ? english.x : 0;
     const col = Math.abs(ey) >= Math.abs(ex) * 0.8 ? (ey < 0 ? 0x7dffa8 : 0xffb347) : 0x7ae8ff;

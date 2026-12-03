@@ -247,27 +247,3 @@ test('power curve gives fine control at the low end and a ~9 m/s break at the to
   assert.ok(powerToSpeed(1) > 9 && powerToSpeed(1) < 10);
   assert.ok(powerToSpeed(0.5) > powerToSpeed(0.4));
 });
-
-test('aim guide traces: pockets, rails and the ball a kick finds', async () => {
-  const { traceBall, computeGuide } = await import('../src/render/guide.js');
-  const { Engine } = await import('../src/physics/engine.js');
-  const { TABLE } = await import('../src/physics/table.js');
-  const { R } = await import('../src/physics/constants.js');
-  const e = new Engine(TABLE); e.addBall(0, 0.6, 0.6);
-  // straight down the middle toward the foot rail: one bounce back, no pocket
-  let t = traceBall(e, 1.0, TABLE.W / 2, 1, 0, { skip: [0], maxRails: 1, maxLen: 9 });
-  assert.ok(t.pts.length >= 3); assert.ok(Math.abs(t.pts[1].x - (TABLE.L - R)) < 1e-9, 'first bounce at the foot rail');
-  assert.equal(t.end.type, 'rail');
-  // aimed at the corner pocket along the diagonal
-  t = traceBall(e, 0.4, 0.4, -1, -1, { maxRails: 0 }); const d = Math.SQRT1_2;
-  t = traceBall(e, 0.4, 0.4, -d, -d, { maxRails: 0 });
-  assert.equal(t.end.type, 'pocket'); assert.equal(t.end.pocket, 0);
-  // a ball in the way ends the line
-  e.addBall(5, 1.5, TABLE.W / 2);
-  t = traceBall(e, 0.6, TABLE.W / 2, 1, 0, { skip: [0] });
-  assert.equal(t.end.type, 'ball'); assert.equal(t.end.ballId, 5);
-  // the guide attaches the paths
-  e.cue.x = 0.6; e.cue.y = TABLE.W / 2;
-  const g = computeGuide(e, 0); assert.equal(g.type, 'ball'); assert.ok(g.objPath.pts.length >= 2); assert.ok(g.cuePath === null || g.cuePath.pts.length >= 2);
-  const k = computeGuide(e, Math.PI / 2); assert.equal(k.type, 'rail'); assert.ok(k.railPath.pts.length >= 3, 'a kick shot is traced round the table');
-});

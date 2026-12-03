@@ -180,45 +180,36 @@ export class Scene {
         g.beginPath(); g.moveTo(ex - k, ey - k); g.lineTo(ex + k, ey + k); g.moveTo(ex + k, ey - k); g.lineTo(ex - k, ey + k); g.stroke();
       }
       if (style === 'pro') {
-        // where the object ball goes (round rails, to the ball it meets, or into a pocket), the cue ball's line after contact, the contact point and the cut
-        if (gd.objPath) this._path(g, v, gd.objPath, '255,225,150', 0.96, 0.5, 2.1 * HW);
-        if (gd.cuePath && gd.cueLen > 0.04) this._path(g, v, gd.cuePath, '255,255,255', 0.7, 0.12, 1.3 * HW, true);
-        const kx = v.X(gd.ghost.x + gd.objDir.x * R), ky = v.Y(gd.ghost.y + gd.objDir.y * R), ks = rr * 0.42;      // the contact point on the object ball
-        g.strokeStyle = 'rgba(255,225,150,0.95)'; g.lineWidth = Math.max(1, 1.3 * v.dpr) * HW;
-        g.beginPath(); g.moveTo(kx - ks, ky); g.lineTo(kx + ks, ky); g.moveTo(kx, ky - ks); g.lineTo(kx, ky + ks); g.stroke();
-        const deg = Math.acos(Math.max(-1, Math.min(1, gd.cutCos))) * 180 / Math.PI;
-        if (deg >= 1) {                                                                                           // the cut angle, off to the side of the ghost ball
-          const sg = (gd.dx * gd.objDir.y - gd.dy * gd.objDir.x) > 0 ? -1 : 1, lx = ex + (-gd.dy) * sg * rr * 2.4, ly = ey - gd.dx * sg * rr * 2.4;
-          g.font = `600 ${Math.round(11 * v.dpr)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.lineWidth = 3 * v.dpr; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.strokeText(Math.round(deg) + '°', lx, ly); g.fillStyle = 'rgba(255,240,200,0.95)'; g.fillText(Math.round(deg) + '°', lx, ly);
+        // object-ball direction (solid, tapering) and cue-ball tangent (thinner)
+        const olen = 0.34 * v.s * (0.55 + 0.45 * Math.max(0, gd.cutCos));
+        const ox = v.X(gd.objDir ? gd.ghost.x + gd.objDir.x * 2 * R : 0), oy = v.Y(gd.ghost.y + gd.objDir.y * 2 * R);
+        const dx = gd.objDir.x, dy = -gd.objDir.y;
+        const og = g.createLinearGradient(ox, oy, ox + dx * olen, oy + dy * olen);
+        og.addColorStop(0, 'rgba(255,225,150,0.95)'); og.addColorStop(1, 'rgba(255,225,150,0)');
+        g.strokeStyle = og; g.lineWidth = Math.max(1.4, 2 * v.dpr) * HW;
+        g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + dx * olen, oy + dy * olen); g.stroke();
+        if (gd.cueLen > 0.04) {
+          const clen = 0.24 * v.s * Math.min(1, gd.cueLen * 1.3);
+          const ccx = gd.cueDir.x, ccy = -gd.cueDir.y;
+          const cg = g.createLinearGradient(ex, ey, ex + ccx * clen, ey + ccy * clen);
+          cg.addColorStop(0, 'rgba(255,255,255,0.7)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+          g.strokeStyle = cg; g.lineWidth = Math.max(1, 1.2 * v.dpr) * HW;
+          g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + ccx * clen, ey + ccy * clen); g.stroke();
         }
       }
     } else {
       g.fillStyle = 'rgba(255,255,255,0.8)';
       g.beginPath(); g.arc(ex, ey, 2.2 * v.dpr, 0, Math.PI * 2); g.fill();
-      if (style === 'pro' && gd.railPath) this._path(g, v, gd.railPath, '255,255,255', 0.6, 0.35, 1.4 * HW, false, true);
+      if (style === 'pro' && gd.bounce) {
+        const blen = 0.3 * v.s;
+        const bx = gd.bounce.x, by = -gd.bounce.y;
+        const bg = g.createLinearGradient(ex, ey, ex + bx * blen, ey + by * blen);
+        bg.addColorStop(0, 'rgba(255,255,255,0.45)'); bg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.strokeStyle = bg; g.lineWidth = Math.max(1, 1.2 * v.dpr) * HW;
+        g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + bx * blen, ey + by * blen); g.stroke();
+      }
     }
     g.restore();
-  }
-
-  /**
-   * A traced path as a polyline that fades along its length, with a dot at each rail bounce and a mark where it ends: a green ring for a pocket,
-   * a ring for the ball it meets (a ghost ball when it is the cue ball's own line, `ghost`), nothing for an open end.
-   */
-  _path(g, v, tr, rgb, a0, a1, w, thin = false, ghost = false) {
-    const pts = tr.pts; if (!pts || pts.length < 2) return;
-    let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    let run = 0; g.lineCap = 'round'; g.lineWidth = Math.max(1, w * v.dpr);
-    for (let i = 1; i < pts.length; i++) {
-      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y), x0 = v.X(pts[i - 1].x), y0 = v.Y(pts[i - 1].y), x1 = v.X(pts[i].x), y1 = v.Y(pts[i].y);
-      const ga = g.createLinearGradient(x0, y0, x1, y1), k0 = run / (total || 1), k1 = (run + d) / (total || 1);
-      ga.addColorStop(0, `rgba(${rgb},${(a0 + (a1 - a0) * k0).toFixed(3)})`); ga.addColorStop(1, `rgba(${rgb},${(a0 + (a1 - a0) * k1).toFixed(3)})`);
-      g.strokeStyle = ga; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); run += d;
-      if (i < pts.length - 1) { g.fillStyle = `rgba(${rgb},0.9)`; g.beginPath(); g.arc(x1, y1, Math.max(1.6, 2.2 * v.dpr), 0, 7); g.fill(); }              // a bounce
-    }
-    const e = pts[pts.length - 1], ex = v.X(e.x), ey = v.Y(e.y), rr = R * v.s, end = tr.end || {};
-    if (end.type === 'pocket') { g.strokeStyle = 'rgba(120,255,150,0.95)'; g.lineWidth = Math.max(1.6, 2.2 * v.dpr); g.beginPath(); g.arc(ex, ey, rr * 1.15, 0, 7); g.stroke(); g.fillStyle = 'rgba(120,255,150,0.25)'; g.fill(); }
-    else if (end.type === 'ball') { g.strokeStyle = ghost ? 'rgba(255,255,255,0.9)' : `rgba(${rgb},0.9)`; g.lineWidth = Math.max(1.2, 1.5 * v.dpr); g.beginPath(); g.arc(ex, ey, rr, 0, 7); g.stroke(); }
   }
 
   /** The cue ball's path after contact with the dialled-in spin: a dotted cyan line with a small arrow. */
