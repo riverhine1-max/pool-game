@@ -12,7 +12,7 @@ import { AudioEngine } from './audio/audio.js';
 import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
-import { CHAPTER_REWARDS, CHALLENGES, HARD_REWARDS, LOOKS, lookOption, clothById, rewardLabel } from './campaign/rewards.js';
+import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
 import { Shelf3D } from './ui/shelf3d.js';
 import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
@@ -52,6 +52,7 @@ await nextFrames(2);
 
 const progress = new Progress();
 const campaign = new CampaignProgress();
+progress.syncCampaign(campaign);                    // anything an older save was owed under the new reward lists
 let campRun = null;                                   // { i, mode, won, rewards, cleared } while a campaign match (or its results) is on screen
 let campPick = 'eight';                               // the match picked on the chapter shelf
 let campSel = -1, campMode = 'overview', campHitsRaf = 0;
@@ -681,7 +682,7 @@ const flow = {
           challengeInfo = { name: c.name, text: c.text, passed: got.passed };
         } else {
           const r = campaign.win(i, m); campRun.first = r.first; campRun.cleared = r.cleared;
-          campRun.rewards = isHard(m) ? progress.grantHard(i) : progress.grantChapter(i);
+          campRun.rewards = progress.grantMode(i, m, { cleared: r.cleared });
           campRun.finale = r.cleared && i === CHAPTERS.length - 1 && !campaign.epilogueSeen;
         }
       }
@@ -1168,7 +1169,7 @@ function applyLooks() {
   world.setBallSet(v('ballset') || 'classic', settings.get('ballStyle') || 'off'); world.setChalk(v('chalk'));
 }
 let looksTab = 'cloth';
-const earnText = (o) => !o.earn ? '' : o.earn.chapter ? `BEAT CHAPTER ${o.earn.chapter}` : o.earn.challenge ? `CHAPTER ${o.earn.challenge} CHALLENGE` : `HARD MODE · CHAPTER ${o.earn.hard}`;
+const earnText = (o, cat) => { const e = cat ? earnOf(cat, o.id) : null; return e ? `CHAPTER ${e.chapter} · ${MODE_LABEL[e.mode]}` : ''; };
 /** The earned looks: tabs for each kind and a row of swatches. Locked ones show where they come from. */
 function renderLooks() {
   const tabs = $('looks-tabs'), row = $('cue-cloth');
@@ -1182,9 +1183,9 @@ function renderLooks() {
     const own = o.id === 'house' || progress.owns(looksTab, o.id);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch' + (own ? '' : ' locked') + (progress.look(looksTab) === o.id ? ' selected' : ''); b.dataset.id = o.id; b.setAttribute('role', 'radio');
     b.style.backgroundImage = `linear-gradient(135deg, ${o.swatch[0]}, ${o.swatch[1]})`; b.setAttribute('aria-checked', progress.look(looksTab) === o.id);
-    b.title = own ? o.name : `${o.name} · ${earnText(o)}`; b.setAttribute('aria-label', b.title);
-    b.addEventListener('click', () => { if (!progress.equipLook(looksTab, o.id)) { audio.play('deny'); $('looks-note').textContent = `${o.name.toUpperCase()} · ${earnText(o)}`; return; } applyLooks(); audio.play('place'); renderLooks(); });
-    b.addEventListener('mouseenter', () => { $('looks-note').textContent = own ? o.name.toUpperCase() : `${o.name.toUpperCase()} · ${earnText(o)}`; });
+    b.title = own ? o.name : `${o.name} · ${earnText(o, looksTab)}`; b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', () => { if (!progress.equipLook(looksTab, o.id)) { audio.play('deny'); $('looks-note').textContent = `${o.name.toUpperCase()} · ${earnText(o, looksTab)}`; return; } applyLooks(); audio.play('place'); renderLooks(); });
+    b.addEventListener('mouseenter', () => { $('looks-note').textContent = own ? o.name.toUpperCase() : `${o.name.toUpperCase()} · ${earnText(o, looksTab)}`; });
     row.appendChild(b);
   }
   $('looks-note').textContent = lookOption(looksTab, progress.look(looksTab)).name.toUpperCase();
@@ -1210,7 +1211,7 @@ function renderCues() {
     const ok = progress.cueUnlocked(cu.id), eq = progress.cue === cu.id;
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', cu.id === cueSel); b.dataset.id = cu.id;
     b.className = 'cue-card' + (cu.id === cueSel ? ' selected' : '') + (ok ? '' : ' locked') + (eq ? ' equipped' : '');
-    b.innerHTML = `<div class="thumb" style="background-image:url(${cueThumb(lookOf(cu.id))})"></div><div class="nm">${cu.name.toUpperCase().replace('CLASSIC ', '')}</div>${ok ? '' : `<div class="lock">&#128274; ${cu.reward ? 'CHAPTER ' + cu.reward : 'LVL ' + cu.level}</div>`}`;
+    b.innerHTML = `<div class="thumb" style="background-image:url(${cueThumb(lookOf(cu.id))})"></div><div class="nm">${cu.name.toUpperCase().replace('CLASSIC ', '')}</div>${ok ? '' : `<div class="lock">&#128274; ${cu.reward ? 'CH ' + cu.reward + ' · 8-BALL' : 'LVL ' + cu.level}</div>`}`;
     b.addEventListener('click', () => { cueSel = cu.id; cueFocus = null; audio.play('tick'); renderCues(); });
     car.appendChild(b);
   }
@@ -1240,7 +1241,7 @@ function renderCues() {
   } else $('cue-next').textContent = unlocked ? 'THIS CUE HAS A FREE SLOT: PICK A POWER FROM THE LOCKER' : '';
   const eq = $('cue-equip');
   eq.className = 'equip-btn' + (progress.cue === c.id ? ' equipped' : !unlocked ? ' locked' : '');
-  eq.textContent = progress.cue === c.id ? 'EQUIPPED' : unlocked ? 'EQUIP' : c.reward ? `LOCKED · BEAT CHAPTER ${c.reward}` : `LOCKED · LEVEL ${c.level}`;
+  eq.textContent = progress.cue === c.id ? 'EQUIPPED' : unlocked ? 'EQUIP' : c.reward ? `LOCKED · WIN CHAPTER ${c.reward} IN 8-BALL` : `LOCKED · LEVEL ${c.level}`;
 }
 $('cue-builtin').addEventListener('click', () => { if (cueById(cueSel).builtIn) { cueFocus = 'builtin'; audio.play('tick'); renderCues(); } });
 $('cue-slot').addEventListener('click', () => { if (!progress.cueUnlocked(cueSel)) { audio.play('deny'); return; } if (progress.loadout(cueSel) && cueFocus !== 'slot') { cueFocus = 'slot'; audio.play('tick'); renderCues(); } else openLocker(); });
@@ -1385,9 +1386,10 @@ function paintShelf() {
   });
   const ok = campaign.available(i, campPick), playBtn = $('shelf-play');
   playBtn.disabled = !ok; playBtn.textContent = st === 'locked' ? 'LOCKED' : 'PLAY';
-  const c = chap(i, campPick), pickNote = st === 'locked' ? 'Beat the rival before this one to open the door.'
-    : campPick === 'challenge' ? `${CHALLENGES[i].text}. Reward: ${CHALLENGES[i].reward.map((r) => rewardLabel(r, (id) => cueById(id).name)).join(' + ')}.`
-    : `${gameMode(campPick) === '9ball' ? '9-Ball' : '8-Ball'} · first to ${c.raceTo}${isHard(campPick) ? ' · a tier tougher, and they come armed' : ''}`;
+  const c = chap(i, campPick), rwText = rewardsFor(i, campPick).map((r) => rewardLabel(r, (id) => cueById(id).name)).join(' + '), earned = campaign.has(i, campPick) ? ' (earned)' : '';
+  const pickNote = st === 'locked' ? 'Beat the rival before this one to open the door.'
+    : campPick === 'challenge' ? `${CHALLENGES[i].text} · Reward: ${rwText}${earned}`
+    : `${gameMode(campPick) === '9ball' ? '9-Ball' : '8-Ball'} · first to ${c.raceTo}${isHard(campPick) ? ' · tougher, and they come armed' : ''} · Reward: ${rwText}${earned}`;
   $('sh-note').textContent = pickNote;
   $('cc-prev').disabled = i === 0; $('cc-next').disabled = i === CHAPTERS.length - 1;
 }

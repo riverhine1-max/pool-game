@@ -266,20 +266,23 @@ export function applyTableTheme(table, arena, clothOverride = null, look = null)
   if (!clothCache[key]) clothCache[key] = clothTextures({ color, repeat: [8, 8] });
   const c = clothCache[key];
   m.cloth.map = c.map; m.cloth.bumpMap = c.bump; m.cloth.needsUpdate = true;
-  const rails = { walnut: null, ebony: { map: 'ebony', color: 0x6a5a54, rough: 0.6, metal: 0, coat: 0.1, env: 0.3 }, carbon: { map: 'brushed', color: 0xffffff, rough: 0.5, metal: 0.45, coat: 0, env: 0.3 } }[arena.rail];
+  const rails = { walnut: null, ebony: { map: 'ebony', color: 0x6a5a54, rough: 0.6, metal: 0, coat: 0.1, env: 0.3 }, carbon: { map: 'brushed', color: 0xffffff, rough: 0.5, metal: 0.45, coat: 0, env: 0.3 },
+    maple: { map: 'maple', color: 0xf0e0c8, rough: 0.36, metal: 0, coat: 0.9, env: 0.9 }, cherry: { map: 'cherry', color: 0xf0d0c4, rough: 0.34, metal: 0, coat: 0.9, env: 0.9 }, ivory: { map: null, color: 0xefe7d2, rough: 0.3, metal: 0, coat: 1, env: 0.8 } }[arena.rail];
   if (!rails) { m.wood.envMapIntensity = m.side.envMapIntensity = 1; m.wood.clearcoat = 0.8; m.side.clearcoat = 0.6; m.wood.map = m.woodMap; m.side.map = m.sideMap; m.wood.color.setHex(0x8c6c5c); m.side.color.setHex(0x8c6c5c); m.wood.metalness = 0; m.side.metalness = 0; m.wood.roughness = 0.32; m.side.roughness = 0.4; }
   else {
     if (rails.map === 'ebony') { darkWoods.a = darkWoods.a || woodTexture({ w: 1024, h: 512, base: '#1a0f0a', dark: '#050201', light: '#4a2a1c', seed: 83, repeat: [1.4, 1.4], figure: 1.3 }); m.wood.map = m.side.map = darkWoods.a; }
     else if (rails.map === 'brushed') { brushedTex = brushedTex || brushedTexture(); m.wood.map = m.side.map = brushedTex; }
+    else if (rails.map === 'maple') { darkWoods.m = darkWoods.m || woodTexture({ w: 1024, h: 512, base: '#c89a5a', dark: '#8a5e2a', light: '#e8c48a', seed: 31, repeat: [1.4, 1.4], figure: 0.8 }); m.wood.map = m.side.map = darkWoods.m; }
+    else if (rails.map === 'cherry') { darkWoods.c = darkWoods.c || woodTexture({ w: 1024, h: 512, base: '#7a2a14', dark: '#3a1008', light: '#b0502a', seed: 57, repeat: [1.4, 1.4], figure: 1.1 }); m.wood.map = m.side.map = darkWoods.c; }
     else { m.wood.map = m.side.map = null; }
     m.wood.color.setHex(rails.color); m.side.color.setHex(rails.color);
     m.wood.metalness = m.side.metalness = rails.metal; m.wood.roughness = m.side.roughness = rails.rough; m.wood.clearcoat = m.side.clearcoat = rails.coat == null ? 0.8 : rails.coat; m.wood.envMapIntensity = m.side.envMapIntensity = rails.env == null ? 1 : rails.env;
   }
   m.wood.needsUpdate = m.side.needsUpdate = true;
-  const metal = { brass: [0xd2a850, 0.3], gold: [0xe8bd55, 0.24], nickel: [0xa9acb2, 0.34], chrome: [0xc2c7cd, 0.24] }[arena.hardware];
+  const metal = { brass: [0xd2a850, 0.3], gold: [0xe8bd55, 0.24], nickel: [0xa9acb2, 0.34], chrome: [0xc2c7cd, 0.24], copper: [0xc4805a, 0.3], gunmetal: [0x6e737c, 0.32], rosegold: [0xe0a48e, 0.26] }[arena.hardware] || [0xd2a850, 0.3];
   m.brass.color.setHex(metal[0]); m.brass.roughness = metal[1];
-  const warm = arena.hardware === 'brass' || arena.hardware === 'gold';
-  for (const pm of [m.plate, m.sidePlate]) { pm.color.setHex(warm ? metal[0] : (arena.hardware === 'chrome' ? 0xf2f6fb : 0xe2e5e9)); pm.roughness = metal[1] + 0.05; pm.metalness = warm ? 0.95 : 0.6; pm.envMapIntensity = warm ? 1.4 : 0.7; }
+  const warm = ['brass', 'gold', 'copper', 'rosegold'].includes(arena.hardware);
+  for (const pm of [m.plate, m.sidePlate]) { pm.color.setHex(warm ? metal[0] : (arena.hardware === 'chrome' ? 0xf2f6fb : arena.hardware === 'gunmetal' ? 0x8c9199 : 0xe2e5e9)); pm.roughness = metal[1] + 0.05; pm.metalness = warm ? 0.95 : 0.6; pm.envMapIntensity = warm ? 1.4 : 0.7; }
   m.studs.color.setHex(arena.sights); m.studs.metalness = arena.hardware === 'brass' ? 1 : 0.4; m.studs.roughness = 0.3;
   m.apron.color.setHex(arena.apron);
 }

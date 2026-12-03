@@ -101,6 +101,9 @@ const BALL_SETS = {
   neon: { 1: '#fff200', 2: '#1e5bff', 3: '#ff2a4d', 4: '#a43cff', 5: '#ff8a00', 6: '#00e08a', 7: '#ff3aa8', 8: '#0b0b0d' },
   jewel: { 1: '#e8b923', 2: '#1c3f9a', 3: '#b0122e', 4: '#6a2a9a', 5: '#d86a14', 6: '#0c7a4a', 7: '#7a1040', 8: '#0b0b0d' },
   pastel: { 1: '#f6e27a', 2: '#7aa6e8', 3: '#f08a8a', 4: '#b79ae0', 5: '#f5b27a', 6: '#7fd1a0', 7: '#d58aa0', 8: '#2a2a30' },
+  ocean: { 1: '#f4d35e', 2: '#0b5cad', 3: '#ee6c4d', 4: '#3d348b', 5: '#f18f01', 6: '#06a77d', 7: '#7b2d54', 8: '#08121a' },
+  sunset: { 1: '#ffd23f', 2: '#3a5fcd', 3: '#ff4d4d', 4: '#9b3dcc', 5: '#ff8a00', 6: '#2fbf71', 7: '#c2185b', 8: '#1a0c10' },
+  mono: { 1: '#d9d9de', 2: '#b4b4bc', 3: '#8f8f98', 4: '#6c6c76', 5: '#4c4c56', 6: '#383842', 7: '#26262e', 8: '#08080a' },
 };
 let ballSet = 'classic';
 /** Choose the ball set; returns true when it changed (callers then re-apply the textures). */

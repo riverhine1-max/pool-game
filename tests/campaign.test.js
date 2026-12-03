@@ -67,34 +67,48 @@ test('every chapter plays in its own room; the campaign rooms are separate from 
 });
 
 import { Progress } from '../src/progress/progress.js';
-import { CHAPTER_REWARDS, CLOTHS, TITLES, TROPHIES, clothById } from '../src/campaign/rewards.js';
+import { MODE_REWARDS, rewardsFor, earnOf, CLOTHS, TITLES, TROPHIES, clothById } from '../src/campaign/rewards.js';
 import { CUES, cueById } from '../src/progress/data.js';
 
-test('rewards: every chapter pays a cue, a title and a trophy; four chapters also pay a cloth; nothing touches the cue ball', () => {
-  assert.equal(CHAPTER_REWARDS.length, 7);
-  CHAPTER_REWARDS.forEach((list, i) => {
-    assert.equal(list.filter((r) => r.kind === 'cue').length, 1); assert.equal(list.filter((r) => r.kind === 'title').length, 1); assert.equal(list.filter((r) => r.kind === 'trophy').length, 1);
-    for (const r of list) { assert.ok(['cue', 'cloth', 'title', 'trophy'].includes(r.kind), r.kind); }
-    const cue = cueById(list.find((r) => r.kind === 'cue').id); assert.equal(cue.reward, i + 1, 'the cue knows which chapter pays it');
+test('rewards: each chapter pays 1 for 8-Ball, 1 for 9-Ball, 2 for the Challenge and 2 for each Hard match; every cosmetic is paid exactly once; nothing touches the cue ball', () => {
+  assert.equal(MODE_REWARDS.length, 7);
+  const seen = new Set();
+  MODE_REWARDS.forEach((m, i) => {
+    assert.deepEqual(Object.keys(m).sort(), ['challenge', 'eight', 'eightHard', 'nine', 'nineHard']);
+    assert.deepEqual([m.eight.length, m.nine.length, m.challenge.length, m.eightHard.length, m.nineHard.length], [1, 1, 2, 2, 2], 'chapter ' + (i + 1));
+    assert.equal(m.eight[0].kind, 'cue', 'the 8-Ball win pays the rival\'s cue'); assert.equal(cueById(m.eight[0].id).reward, i + 1, 'the cue knows which chapter pays it');
+    for (const l of Object.values(m)) for (const r of l) { assert.ok(['cue', 'cloth', 'title', 'rail', 'hardware', 'ballset', 'chalk'].includes(r.kind), r.kind); const k = r.kind + ':' + r.id; assert.ok(!seen.has(k), 'paid twice: ' + k); seen.add(k); }
   });
-  assert.deepEqual(CHAPTER_REWARDS.map((l) => l.some((r) => r.kind === 'cloth')), [false, true, false, true, false, true, true]);
-  assert.equal(CUES.filter((c) => c.reward).length, 7); assert.equal(TITLES.length, 8, 'seven chapter titles and the Hard Mode one'); assert.equal(TROPHIES.length, 7);
-  for (const c of CLOTHS.filter((c) => c.chapter)) { assert.equal(c.cloth.length, 3); assert.ok(CHAPTER_REWARDS[c.chapter - 1].some((r) => r.kind === 'cloth' && r.id === c.id), c.id); }
+  const everything = [...CUES.filter((c) => c.reward).map((c) => 'cue:' + c.id), ...TITLES.map((t) => 'title:' + t.id), ...Object.entries(LOOKS).flatMap(([cat, d]) => d.options.filter((o) => o.id !== 'house').map((o) => cat + ':' + o.id))];
+  assert.deepEqual(everything.filter((k) => !seen.has(k)), [], 'every cosmetic can be earned'); assert.equal(seen.size, 56);
+  assert.equal(TROPHIES.length, 7); for (const c of CLOTHS.slice(1)) assert.equal(c.cloth.length, 3);
   assert.equal(clothById('nope').id, 'house');
+  assert.equal(titleHeight('legend') > titleHeight('hustler'), true, 'later titles outrank earlier ones'); assert.deepEqual(earnOf('rail', 'maple'), { chapter: 3, mode: 'eightHard' });
+  assert.deepEqual(rewardsFor(0, 'nine'), [{ kind: 'title', id: 'rookie' }]);
 });
+function titleHeight(id) { return TITLES.findIndex((t) => t.id === id); }
 
 test('rewards: a first win pays out once, shows up as owned, survives a reload, and a campaign cue can be equipped', () => {
   const st = memory(), p = new Progress(st);
   assert.equal(p.cueUnlocked('lucky'), false); assert.equal(p.equipCue('lucky'), false); assert.equal(p.equipCloth('burgundy'), false);
-  const first = p.grantChapter(1);
-  assert.deepEqual(first.map((r) => r.kind).sort(), ['cloth', 'cue', 'title', 'trophy']);
-  assert.deepEqual(p.grantChapter(1), [], 'beating it again pays nothing');
-  assert.ok(p.cueUnlocked('lucky') && p.owns('cloth', 'burgundy') && p.owns('title', 'lucky') && p.owns('trophy', 2));
-  assert.equal(p.equipCue('lucky'), true); assert.equal(p.equipCloth('burgundy'), true); assert.equal(p.campaignTitle, 'Lucky');
-  const again = new Progress(st);                                  // reloaded from storage
-  assert.equal(again.cue, 'lucky'); assert.equal(again.cloth, 'burgundy'); assert.ok(again.cueUnlocked('lucky')); assert.equal(again.campaignTitle, 'Lucky');
-  p.grantChapter(0); assert.equal(p.campaignTitle, 'Lucky', 'the best (latest chapter) title shows');
-  p.grantChapter(6); assert.equal(p.campaignTitle, 'World Champion');
+  const first = p.grantMode(1, 'eight', { cleared: true });
+  assert.deepEqual(first.map((r) => r.kind).sort(), ['cue', 'trophy']);
+  assert.deepEqual(p.grantMode(1, 'eight', { cleared: true }), [], 'beating it again pays nothing');
+  assert.deepEqual(p.grantMode(1, 'nine').map((r) => r.id), ['barfly'], 'the 9-Ball win pays its own reward, and no second trophy');
+  assert.equal(p.grantMode(1, 'eightHard').length, 2); assert.equal(p.grantMode(1, 'nineHard').length, 2);
+  assert.ok(p.cueUnlocked('lucky') && p.owns('cloth', 'navy') && p.owns('title', 'lucky') && p.owns('trophy', 2));
+  assert.equal(p.equipCue('lucky'), true); assert.equal(p.equipCloth('navy'), true); assert.equal(p.campaignTitle, 'Lucky');
+  const again = new Progress(st);
+  assert.equal(again.cue, 'lucky'); assert.equal(again.cloth, 'navy'); assert.ok(again.cueUnlocked('lucky')); assert.equal(again.campaignTitle, 'Lucky');
+  p.grantMode(6, 'nineHard'); assert.equal(p.campaignTitle, 'Legend', 'the highest title earned shows');
+});
+
+test('rewards: an old campaign save is made whole under the new lists', () => {
+  const p = new Progress(memory()), c = new CampaignProgress(memory());
+  c.win(0, 'eight'); c.win(0, 'nine'); c.win(1, 'eight'); c.win(1, 'eightHard');
+  p.syncCampaign(c);
+  for (const [i, mode] of [[0, 'eight'], [0, 'nine'], [1, 'eight'], [1, 'eightHard']]) for (const r of rewardsFor(i, mode)) assert.ok(p.owns(r.kind, r.id), `${r.kind}:${r.id}`);
+  assert.ok(p.owns('trophy', 1) && p.owns('trophy', 2)); assert.equal(p.owns('cue', 'twofingers'), false, 'nothing from chapters not won');
 });
 
 test('rewards: a save that names a cue or cloth it does not own is repaired, and an unknown reward is dropped', () => {
@@ -105,7 +119,7 @@ test('rewards: a save that names a cue or cloth it does not own is repaired, and
 });
 
 test('campaign cues have a free power slot that works like the Classic Maple\'s', () => {
-  const p = new Progress(memory()); p.setLevelForTesting(25); p.grantChapter(4);
+  const p = new Progress(memory()); p.setLevelForTesting(25); p.grantMode(4, 'eight');
   assert.equal(p.equipCue('angle'), true);
   assert.deepEqual(p.activePowers('angle').map((x) => x.id), ['explosion'], 'the first unlocked power fills a fresh slot, nothing is built in');
   assert.equal(p.setLoadout('angle', 'pull'), true); assert.deepEqual(p.activePowers('angle').map((x) => [x.id, x.builtIn]), [['pull', false]]);
@@ -115,7 +129,7 @@ test('campaign cues have a free power slot that works like the Classic Maple\'s'
 });
 
 import { chapterFor, SCENES, EPILOGUE } from '../src/campaign/chapters.js';
-import { CHALLENGES, HARD_REWARDS, LOOKS, lookOption } from '../src/campaign/rewards.js';
+import { CHALLENGES, LOOKS, lookOption } from '../src/campaign/rewards.js';
 
 test('Hard matches make every rival tougher and armed', () => {
   CHAPTERS.forEach((ch, i) => { const h = chapterFor(i, true); assert.equal(h.raceTo, ch.raceTo + 1); assert.ok(h.powers.length >= 1, 'every hard rival is armed'); assert.ok(['medium', 'hard', 'impossible'].includes(h.difficulty)); assert.equal(chapterFor(i, false), ch); });
@@ -130,13 +144,11 @@ test('challenges: each chapter has one objective that reads the match stats, pay
   assert.equal(CHALLENGES[0].test(none, [3, 1]), false, 'losing a rack fails the Clean Sweep'); assert.equal(CHALLENGES[1].test(none, [3, 0]), false); assert.equal(CHALLENGES[5].test({ ...none, shots: 4, hits: 4 }, [3, 0]), false, 'too few shots to count');
   assert.equal(CHALLENGES[4].test({ ...none, powers: 1 }, [3, 0]), false);
   const p = new Progress(memory());
-  const r = p.grantChallenge(1, { ...none, banks: 2 }, [3, 1]); assert.ok(r.passed); assert.deepEqual(r.rewards, [{ kind: 'chalk', id: 'gold' }]);
+  const r = p.grantChallenge(1, { ...none, banks: 2 }, [3, 1]); assert.ok(r.passed); assert.deepEqual(r.rewards, rewardsFor(1, 'challenge'));
   assert.deepEqual(p.grantChallenge(1, { ...none, banks: 2 }, [3, 1]).rewards, [], 'pays once'); assert.equal(p.grantChallenge(1, none, [3, 1]).passed, false);
-  assert.equal(p.equipLook('chalk', 'gold'), true); assert.equal(p.look('chalk'), 'gold'); assert.equal(p.equipLook('chalk', 'rose'), false, 'not earned'); assert.equal(p.equipLook('chalk', 'house'), true);
+  assert.equal(p.equipLook('chalk', 'violet'), true); assert.equal(p.look('chalk'), 'violet'); assert.equal(p.equipLook('chalk', 'rose'), false, 'not earned'); assert.equal(p.equipLook('chalk', 'house'), true);
   assert.equal(p.equipLook('nope', 'x'), false);
-  // every earnable look appears in exactly one reward list, and the house look needs nothing
-  const earned = new Set([...CHALLENGES.flatMap((c) => c.reward), ...HARD_REWARDS.flat(), ...CHAPTER_REWARDS.flat()].filter((r) => LOOKS[r.kind]).map((r) => r.kind + ':' + r.id));
-  for (const [cat, def] of Object.entries(LOOKS)) for (const o of def.options) { if (o.id === 'house') { assert.equal(o.earn || null, null); continue; } assert.ok(earned.has(cat + ':' + o.id), cat + ' ' + o.id + ' can be earned'); assert.ok(o.earn); }
+  for (const [cat, def] of Object.entries(LOOKS)) for (const o of def.options) if (o.id !== 'house') assert.ok(earnOf(cat, o.id), cat + ' ' + o.id + ' can be earned');
   assert.equal(lookOption('rail', 'nope').id, 'house');
 });
 

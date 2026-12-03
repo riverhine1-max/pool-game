@@ -1,7 +1,7 @@
 // Local saves: XP, level, stats, equipped cue, per-cue power loadouts. Every storage access is
 // guarded (private windows, embedded previews) and old saves are migrated, never discarded.
 
-import { CHAPTER_REWARDS, CHALLENGES, HARD_REWARDS, LOOKS, BUCKET, TITLES } from '../campaign/rewards.js';
+import { CHALLENGES, LOOKS, BUCKET, TITLES, MODE_REWARDS, rewardsFor } from '../campaign/rewards.js';
 import { MAX_LEVEL, levelForXp, xpToReach, needFor, cueById, CUES, POWERS, POWER_IDS, tierFor, powerUnlocked, cueUnlocked, arenaUnlocked, unlocksBetween, nextUnlock, WOOD_FINISHES } from './data.js';
 
 const KEY = 'explodingpool.progress.v1';
@@ -53,7 +53,7 @@ export class Progress {
       clean[cue] = id;
     }
     d.loadouts = clean;
-    const valid = { cues: CUES.filter((c) => c.reward).map((c) => c.id), cloths: LOOKS.cloth.options.map((c) => c.id), rails: LOOKS.rail.options.map((c) => c.id), hardware: LOOKS.hardware.options.map((c) => c.id), ballsets: LOOKS.ballset.options.map((c) => c.id), chalks: LOOKS.chalk.options.map((c) => c.id), titles: TITLES.map((t) => t.id), trophies: CHAPTER_REWARDS.map((_, i) => i + 1) };
+    const valid = { cues: CUES.filter((c) => c.reward).map((c) => c.id), cloths: LOOKS.cloth.options.map((c) => c.id), rails: LOOKS.rail.options.map((c) => c.id), hardware: LOOKS.hardware.options.map((c) => c.id), ballsets: LOOKS.ballset.options.map((c) => c.id), chalks: LOOKS.chalk.options.map((c) => c.id), titles: TITLES.map((t) => t.id), trophies: MODE_REWARDS.map((_, i) => i + 1) };
     for (const k of Object.keys(d.owned)) d.owned[k] = [...new Set(d.owned[k])].filter((x) => valid[k].includes(x));
     if (!CUES.some((c) => c.id === d.cue) || !cueUnlocked(d.cue, lvl, d.owned.cues)) d.cue = 'maple';
     for (const [cat, bucket] of [['cloth', 'cloths'], ['rail', 'rails'], ['hardware', 'hardware'], ['ballset', 'ballsets'], ['chalk', 'chalks']]) if (d.looks[cat] !== 'house' && !d.owned[bucket].includes(d.looks[cat])) d.looks[cat] = 'house';
@@ -134,12 +134,12 @@ export class Progress {
     if (fresh.length) this.save();
     return fresh;
   }
-  /** A chapter's first win. */
-  grantChapter(index) { return this.grantList(CHAPTER_REWARDS[index]); }
-  /** A chapter's first win in Hard Mode. */
-  grantHard(index) { return this.grantList(HARD_REWARDS[index]); }
-  /** A chapter's optional challenge, if the stats pass it and it has not paid yet. Returns { passed, rewards }. */
-  grantChallenge(index, stats, score) { const c = CHALLENGES[index]; if (!c || !c.test(stats, score)) return { passed: false, rewards: [] }; return { passed: true, rewards: this.grantList(c.reward) }; }
+  /** What a match pays when it is won: its own rewards (nothing new on a repeat win), and the rival's trophy when this win cleared the chapter. */
+  grantMode(index, mode, { cleared = false } = {}) { const list = rewardsFor(index, mode).slice(); if (cleared) list.push({ kind: 'trophy', id: index + 1 }); return this.grantList(list); }
+  /** The Challenge: pays only when the objective was met. Returns { passed, rewards }. */
+  grantChallenge(index, stats, score) { const c = CHALLENGES[index]; if (!c || !c.test(stats, score)) return { passed: false, rewards: [] }; return { passed: true, rewards: this.grantList(rewardsFor(index, 'challenge')) }; }
+  /** Hand over everything a saved campaign has already earned (used at start-up, so a save made before the rewards were spread out loses nothing). */
+  syncCampaign(campaign) { for (let i = 0; i < campaign.done.length; i++) { for (const m of Object.keys(campaign.done[i])) if (campaign.has(i, m)) this.grantList(rewardsFor(i, m)); if (campaign.cleared(i)) this.grantList([{ kind: 'trophy', id: i + 1 }]); } }
   owns(kind, id) { const arr = this.data.owned[BUCKET[kind]]; return !!arr && arr.includes(id); }
   get cloth() { return this.data.looks.cloth; }
   /** The equipped look in a category ('house' = the room's own). */
