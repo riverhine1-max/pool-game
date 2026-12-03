@@ -214,7 +214,43 @@ export function paintTable(g, view) {
   // rounded rubber knuckles
   // (the round knuckle posts at the pocket mouths are not drawn any more)
 
-  // (no brass corner caps or side plates: the pockets sit plainly in the rail)
+  // ---------------------------------------------------------------- brass corner caps & side plates
+  const railOnly = () => { // clip to the wooden rail ring (outside the cloth)
+    g.beginPath();
+    roundRectPath(g, fx0, fy0, fw, fh, fr);
+    g.rect(cx0 + cwPx, cy0, -cwPx, chPx); // reversed winding -> hole with nonzero
+    g.clip('evenodd');
+  };
+  const capLen = 0.108;
+  for (const p of TABLE.pockets) {
+    g.save();
+    railOnly();
+    g.beginPath();
+    if (p.kind === 'corner') {
+      const sx = p.x < L / 2 ? -1 : 1, sy = p.y < W / 2 ? -1 : 1;
+      const xa = sx < 0 ? -B : L + B, xb = sx < 0 ? capLen : L - capLen;
+      const ya = sy < 0 ? -B : W + B, yb = sy < 0 ? capLen : W - capLen;
+      g.rect(Math.min(X(xa), X(xb)), Math.min(Y(ya), Y(yb)), Math.abs(X(xb) - X(xa)), Math.abs(Y(yb) - Y(ya)));
+      g.clip();
+      g.fillStyle = brassGradient(g, X(xa), Y(ya), X(xb), Y(yb));
+    } else {
+      const sy = p.y < W / 2 ? -1 : 1;
+      const ya = sy < 0 ? -B : W + B, yb = sy < 0 ? -cw : W + cw;
+      const half = 0.095;
+      g.rect(X(L / 2 - half), Math.min(Y(ya), Y(yb)), m(2 * half), Math.abs(Y(yb) - Y(ya)));
+      g.clip();
+      g.fillStyle = brassGradient(g, X(L / 2 - half), 0, X(L / 2 + half), 0);
+    }
+    g.fillRect(0, 0, width, height);
+    // engraved bevel line around the cap
+    g.strokeStyle = 'rgba(70,45,10,0.55)';
+    g.lineWidth = Math.max(1, m(0.003));
+    g.beginPath(); g.arc(X(p.x), Y(p.y), m(p.r + 0.022), 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255,240,200,0.45)';
+    g.lineWidth = Math.max(1, m(0.0015));
+    g.beginPath(); g.arc(X(p.x), Y(p.y), m(p.r + 0.026), 0, Math.PI * 2); g.stroke();
+    g.restore();
+  }
 
   // ---------------------------------------------------------------- pocket holes
   for (const p of TABLE.pockets) {
