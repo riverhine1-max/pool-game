@@ -29,3 +29,26 @@ export function fitText(el, { minScale = 0.62, maxLines = 2 } = {}) {
   let fs = base * 0.84; el.style.fontSize = fs.toFixed(1) + 'px';
   for (let n = 0; n < 16; n++) { if (el.scrollWidth <= w + 1 && el.scrollHeight <= fs * 1.04 * maxLines + 3) break; fs *= 0.93; el.style.fontSize = fs.toFixed(1) + 'px'; }
 }
+
+// ---- personal looks: each player gets a ball number and a backdrop (colour + pattern) that always come from their name -------------------------------
+
+const hash = (str) => { let h = 2166136261; for (const ch of String(str || '').toUpperCase()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+/** The ball a name always gets: 1 to 15 (never the cue ball), different from `avoid` so two players never share one. */
+export function ballFor(name, avoid = 0) { let n = (hash(name) % 15) + 1; if (n === avoid) n = (n % 15) + 1; return n; }
+
+/** Curated backdrop colours (glow, mid, deep) and the line / dot patterns that go with them (see `.vs-half.pat-N` in style.css). */
+const PALETTES = [
+  { name: 'emerald', c: ['#2f8a56', '#0f3a25', '#04120b'], rim: 0x7fe0a8 }, { name: 'burgundy', c: ['#9a2f43', '#43101a', '#17050b'], rim: 0xff9aa8 },
+  { name: 'sapphire', c: ['#3568c4', '#112c66', '#050f26'], rim: 0x8fb4ff }, { name: 'amber', c: ['#c5802c', '#5a3209', '#200f03'], rim: 0xffcf86 },
+  { name: 'violet', c: ['#7444b8', '#301662', '#100722'], rim: 0xc9a0ff }, { name: 'teal', c: ['#22979a', '#0b4247', '#031819'], rim: 0x86eef0 },
+  { name: 'crimson', c: ['#c0302e', '#521010', '#1b0404'], rim: 0xff9c8a }, { name: 'slate', c: ['#5f6f8a', '#222c3c', '#090c13'], rim: 0xbcd0f0 },
+];
+const PATTERNS = 6;
+/** A player's backdrop from their name: { c: [glow, mid, deep], pat, rim, mono }. `other` (the other player's look) is avoided so the two sides never match. */
+export function lookFor(name, other = null) {
+  const h = hash(name); let pi = h % PALETTES.length, pat = (h >>> 5) % PATTERNS;
+  const fam = { emerald: 'g', teal: 'g', burgundy: 'r', crimson: 'r', sapphire: 'b', slate: 'b', amber: 'o', violet: 'v' };
+  if (other) for (let k = 0; k < PALETTES.length && fam[PALETTES[pi].name] === fam[other.name]; k++) pi = (pi + 1) % PALETTES.length;       // never the same colour family as the other side
+  if (other && other.pat === pat) pat = (pat + 2) % PATTERNS;
+  const P = PALETTES[pi]; return { name: P.name, c: P.c, rim: P.rim, pat, mono: initial(name) };
+}

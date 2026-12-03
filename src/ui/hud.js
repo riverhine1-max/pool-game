@@ -4,7 +4,8 @@ import { TABLE } from '../physics/table.js';
 import { BORDER } from '../world/dims.js';
 import { powerIcon } from './icons.js';
 import { POWERS, powerStats } from '../progress/data.js';
-import { ballArt, initial, fitText } from './faces.js';
+import { ballArt, initial, fitText, ballFor } from './faces.js';
+import { ballStill } from '../world/ballshow.js';
 
 const BALL_CSS = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#16161a' };
 const $ = (id) => document.getElementById(id);
@@ -276,10 +277,12 @@ export class HUD {
   faces = { p1: null, p2: null };
   setNames(names) {
     for (const [i, id] of ['name1', 'name2'].entries()) { const el = $(id), n = String(names[i] ?? ''); el.textContent = n; el.title = n; el.setAttribute('aria-label', n); }
+    const b1 = ballFor(names[0]), b2 = ballFor(names[1], b1);
     for (const [i, id] of ['face1', 'face2'].entries()) {
       const el = $(id); if (!el) continue; const src = this.faces[i ? 'p2' : 'p1'], n = String(names[i] ?? '');
       el.classList.toggle('photo', !!src);
-      el.innerHTML = src ? `<img alt="" src="${src}" draggable="false">` : ballArt(initial(n), i ? 'nine' : 'eight');
+      const still = src ? null : ballStill(i ? b2 : b1);                       // a real 3D ball, the same one the versus opening shows
+      el.innerHTML = src ? `<img alt="" src="${src}" draggable="false">` : still ? `<img class="ball" alt="" src="${still}" draggable="false">` : ballArt(initial(n), i ? 'nine' : 'eight');
     }
     requestAnimationFrame(() => this.fitNames());
   }

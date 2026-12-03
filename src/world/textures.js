@@ -108,6 +108,8 @@ const BALL_SETS = {
 let ballSet = 'classic';
 /** Choose the ball set; returns true when it changed (callers then re-apply the textures). */
 export function setBallSet(name) { const n = BALL_SETS[name] ? name : 'classic'; if (n === ballSet) return false; ballSet = n; return true; }
+/** The ball set in use now (part of the key for anything cached from a ball's look). */
+export const getBallSet = () => ballSet;
 const ivory = '#f4efe0';
 const ballCache = new Map();
 

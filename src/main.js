@@ -13,7 +13,7 @@ import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
 import { versusIntro } from './ui/versus.js';
-import { fitText } from './ui/faces.js';
+import { fitText, ballFor, lookFor } from './ui/faces.js';
 import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
 import { Shelf3D } from './ui/shelf3d.js';
@@ -629,7 +629,8 @@ const flow = {
       applyPlayModes();
       await expandCard(arena.id);                   // the card grows to fill the screen
       const mine = game.names[0].toUpperCase(), theirs = game.names[1].toUpperCase();
-      const vs = versusIntro({ left: { name: mine, role: two ? 'PLAYER 1' : 'YOU', ball: 'eight' }, right: { name: theirs, role: two ? 'PLAYER 2' : 'OPPONENT', ball: 'nine' },
+      const lookL = lookFor(mine), idL = ballFor(game.names[0]);
+      const vs = versusIntro({ left: { name: mine, role: two ? 'PLAYER 1' : 'YOU', ball: 'eight', ballId: idL, look: lookL }, right: { name: theirs, role: two ? 'PLAYER 2' : 'OPPONENT', ball: 'nine', ballId: ballFor(game.names[1], idL), look: lookFor(theirs, lookL) },
         foot: { big: `RACE TO ${settings.get('raceTo')}`, small: `${arena.venue} · ${mode === '9ball' ? '9-BALL' : '8-BALL'}` }, fast: reducedNow(), onImpact: () => { audio.play('place'); if (scene.shake) scene.shake(8, 0.4); } });
       await vs.ready;                               // the versus screen covers the card, so the match can be set up behind it
       setRoom(arena.id);
@@ -890,7 +891,7 @@ const flow = {
     await playStory(i, ch, mode);                            // the rival's short typed intro on black, then the versus opening, then up onto the entrance shot
     if (world) world.campaign.dim();
     const arena = arenaById(ch.arena), p1 = settings.get('name1') || 'PLAYER 1';
-    const vs = versusIntro({ left: { name: p1.toUpperCase(), role: 'YOU', ball: 'eight' }, right: { name: ch.rival.toUpperCase(), role: `CHAPTER ${i + 1} · ${ch.title.toUpperCase()}`, img: PORTRAITS[i] },
+    const lookL = lookFor(p1), vs = versusIntro({ left: { name: p1.toUpperCase(), role: 'YOU', ball: 'eight', ballId: ballFor(p1), look: lookL }, right: { name: ch.rival.toUpperCase(), role: `CHAPTER ${i + 1} · ${ch.title.toUpperCase()}`, img: PORTRAITS[i], look: lookFor(ch.rival, lookL) },
       foot: { big: `FIRST TO ${ch.raceTo}`, small: `${ch.venue.toUpperCase()} · ${MODE_LABEL[mode] || ''}` }, fast: reducedNow(), onImpact: () => { audio.play('place'); if (scene.shake) scene.shake(8, 0.4); } });
     $('fade').classList.remove('on');                        // the versus screen is opaque, so the black can lift
     await vs.ready;
