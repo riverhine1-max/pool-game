@@ -52,8 +52,41 @@ test('illegal break: fewer than four rails and nothing pocketed is a foul', () =
   const g = new EightBall({ breaker: 1 });
   const r = g.resolveShot({ events: [hit(0, 1), rail(2), rail(3)] });
   assert.ok(r.fouls.includes(FOUL.ILLEGAL_BREAK));
-  assert.equal(g.current, 2);
-  assert.deepEqual(g.ballInHand, { kitchen: false });
+  assert.equal(r.reRack, true, 'the balls are re-racked');
+  assert.equal(r.nextPlayer, 2, 'and the other player breaks');
+  assert.equal(r.ballInHand, null, 'an illegal break is not a free placement');
+  assert.equal(g.ballInHand, null);
+});
+
+test('the break, rule by rule: a legal break (pocket or four rails) keeps the table open; a scratch gives the kitchen, never a free placement or re-rack', () => {
+  // four balls to the rails and nothing pocketed: legal, the table stays open, and the breaker is out of turn
+  let g = new EightBall({ breaker: 1 });
+  let r = g.resolveShot({ events: [hit(0, 1), rail(2), rail(3), rail(4), rail(5)] });
+  assert.equal(r.foul, false); assert.equal(r.reRack, false); assert.equal(g.phase, 'open'); assert.equal(r.nextPlayer, 2); assert.equal(g.groups[1], null);
+  // a ball pocketed on the break: the breaker shoots again, and the table is still open (no group yet)
+  g = new EightBall({ breaker: 1 });
+  r = g.resolveShot({ events: [hit(0, 1), pocket(5, 2), rail(2)] });
+  assert.equal(r.foul, false); assert.equal(r.continues, true); assert.equal(g.groups[1], null); assert.equal(g.phase, 'open');
+  // a scratch on the break (even an otherwise illegal one): the other player has the cue ball in hand behind the head string, no re-rack
+  g = new EightBall({ breaker: 1 });
+  r = g.resolveShot({ events: [hit(0, 1), rail(2), pocket(0, 3)] });
+  assert.ok(r.fouls.includes(FOUL.SCRATCH)); assert.equal(r.reRack, false); assert.deepEqual(r.ballInHand, { kitchen: true }); assert.equal(r.nextPlayer, 2);
+  // missing the rack entirely is still just a foul on the break, answered with a re-rack
+  g = new EightBall({ breaker: 1 });
+  r = g.resolveShot({ events: [rail(0)] });
+  assert.ok(r.fouls.includes(FOUL.NO_CONTACT)); assert.equal(r.reRack, true); assert.equal(r.ballInHand, null);
+});
+
+test('a new rack starts clean: nothing carries over from the last one (open table, no groups, no ball in hand except behind the head string)', () => {
+  const g = new EightBall({ breaker: 2 });
+  assert.equal(g.phase, 'break'); assert.deepEqual(g.groups, { 1: null, 2: null }); assert.deepEqual(g.ballInHand, { kitchen: true }); assert.equal(g.current, 2);
+  assert.equal(g.targets(2).length, 15, 'on the break every ball is a legal first contact');
+});
+
+test('after a foul that is not on the break the other player has ball in hand anywhere', () => {
+  const g = midGame();
+  const r = g.resolveShot({ events: [hit(0, 10), rail(10)] });          // solids player hits a stripe first
+  assert.ok(r.fouls.includes(FOUL.WRONG_BALL)); assert.deepEqual(r.ballInHand, { kitchen: false }); assert.equal(r.reRack, false); assert.equal(r.nextPlayer, 2);
 });
 
 test('scratch on the break: ball in hand behind the head string', () => {

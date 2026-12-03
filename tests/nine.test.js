@@ -65,7 +65,7 @@ test('break: pocket a ball or drive four to the rails, else it is a foul; scratc
   let g = new NineBall({ breaker: 1 });
   assert.equal(g.resolveShot({ events: [hit(0, 1), rail(2), rail(3), rail(4), rail(5)] }).foul, false);
   g = new NineBall({ breaker: 1 });
-  assert.ok(g.resolveShot({ events: [hit(0, 1), rail(2)] }).fouls.includes(FOUL.ILLEGAL_BREAK));
+  { const r = g.resolveShot({ events: [hit(0, 1), rail(2)] }); assert.ok(r.fouls.includes(FOUL.ILLEGAL_BREAK)); assert.equal(r.reRack, true); assert.equal(r.ballInHand, null); assert.equal(r.nextPlayer, 2); }
   g = new NineBall({ breaker: 1 });
   g.resolveShot({ events: [hit(0, 1), pocket(0, 1), pocket(6, 2), rail(2)] });
   assert.deepEqual(g.ballInHand, { kitchen: true });

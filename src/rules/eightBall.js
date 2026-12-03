@@ -166,7 +166,7 @@ export class EightBall {
       foul, pocketed: s.pocketed, firstContact: s.firstContact,
       assigned: null, respot8: false, gameOver: null,
       continues: false, nextPlayer: opp, ballInHand: null,
-      messages: [], wasBreak, legalBreak,
+      messages: [], wasBreak, legalBreak, reRack: false,
     };
 
     // --- update the table ------------------------------------------------------
@@ -221,9 +221,15 @@ export class EightBall {
     if (foul) {
       result.nextPlayer = opp;
       result.continues = false;
-      // behind the head string only after a scratch on the break; otherwise anywhere
-      result.ballInHand = { kitchen: wasBreak && cuePocketed };
-      this.consecutiveFouls[me]++;
+      if (wasBreak && !cuePocketed && fouls.every((f) => f === FOUL.ILLEGAL_BREAK || f === FOUL.NO_CONTACT)) {
+        // An illegal break (nothing pocketed and fewer than four balls to a rail) is not a free placement: the balls are re-racked and the
+        // incoming player breaks. Only a scratch on the break gives ball in hand, and then only behind the head string.
+        result.reRack = true; result.ballInHand = null; result.messages.push('Re-rack: opponent breaks');
+      } else {
+        // behind the head string only after a scratch on the break; otherwise anywhere
+        result.ballInHand = { kitchen: wasBreak && cuePocketed };
+        this.consecutiveFouls[me]++;
+      }
     } else {
       this.consecutiveFouls[me] = 0;
       let kept = false;

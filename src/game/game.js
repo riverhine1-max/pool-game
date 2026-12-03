@@ -250,6 +250,7 @@ export class Game {
     this.cuePull = 0; this.cueAlpha = 1;
     this.shotEvents = [];
     this.over = null;
+    this.shield = null; this.rewind = null; this.rewindHold = false; this._shot = null; this.lastResult = null; this.ghost = null;       // nothing from the last rack carries over
     this.hud.reset(this);
     this.beginTurn({ intro: true });
   }
@@ -773,6 +774,13 @@ export class Game {
       b.vx = b.vy = 0; b.wx = b.wy = b.wz = 0;
     }
     if (result.cleared) { this.hud.toast('TABLE CLEARED', 'good', 'RE-RACKING'); setTimeout(() => this.newRack(1), 1200); }
+    if (result.reRack && !result.gameOver) {          // an illegal break: the balls are re-racked and the other player breaks (no free placement)
+      this.hud.afterShot(this, result, prevPlayer); this.audio.setRolling(0); this.audio.play('foul');
+      this.hud.toast('ILLEGAL BREAK', 'foul', 'RE-RACK · OPPONENT BREAKS');
+      this.phase = 'resolve'; this.resolveT = 1e9; const original = this.lastBreaker;
+      setTimeout(() => { if (this.running && this.phase === 'resolve') { this.newRack(result.nextPlayer); this.lastBreaker = original; } }, 2000);       // the next rack still alternates from the original breaker
+      return;
+    }
     this.hud.afterShot(this, result, prevPlayer);
 
     this.audio.setRolling(0);

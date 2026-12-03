@@ -51,7 +51,7 @@ export class NineBall {
     const result = {
       player: me, fouls, foulText: fouls.map((f) => FOUL_TEXT[f]), foul, pocketed: s.pocketed, firstContact: s.firstContact,
       assigned: null, respot8: false, respot: [], gameOver: null, continues: false, nextPlayer: opp, ballInHand: null,
-      messages: [], wasBreak, legalBreak: !fouls.includes(FOUL.ILLEGAL_BREAK),
+      messages: [], wasBreak, legalBreak: !fouls.includes(FOUL.ILLEGAL_BREAK), reRack: false,
     };
 
     for (const p of s.pocketed) {
@@ -78,8 +78,8 @@ export class NineBall {
 
     if (foul) {
       result.nextPlayer = opp; result.continues = false;
-      result.ballInHand = { kitchen: wasBreak && cuePocketed };
-      this.consecutiveFouls[me]++;
+      if (wasBreak && !cuePocketed && fouls.every((f) => f === FOUL.ILLEGAL_BREAK || f === FOUL.NO_CONTACT)) { result.reRack = true; result.ballInHand = null; result.messages.push('Re-rack: opponent breaks'); }       // an illegal break re-racks, it is not a free placement
+      else { result.ballInHand = { kitchen: wasBreak && cuePocketed }; this.consecutiveFouls[me]++; }
     } else {
       this.consecutiveFouls[me] = 0;
       result.continues = objectPocketed.length > 0;

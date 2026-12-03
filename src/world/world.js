@@ -107,7 +107,7 @@ export class World {
   setBallSet(name, style = 'off') {
     if (!setBallSet(name)) return;
     this.balls.setStyle(style);
-    for (const [m, id] of [[this.menuBalls.one, 1], [this.menuBalls.nine, 9], [this.resultBalls.eight, 8], [this.resultBalls.nine, 9], [this.loadBall, 8]]) { m.material.map = ballTexture(id, style); m.material.needsUpdate = true; }
+    for (const [m, id] of [[this.menuBalls.one, 1], [this.menuBalls.nine, 9], [this.resultBalls.eight, 8], [this.resultBalls.nine, 9], [this.menuEight, 8], [this.loadBall, 8]]) { m.material.map = ballTexture(id, style); m.material.needsUpdate = true; }
   }
   /** The chalk colour (a hex) shows on the cue tip. */
   setChalk(hex) { for (const c of [this.cue, this.displayCue, this.resultCue]) c.setTipColor(hex); }
@@ -207,10 +207,11 @@ export class World {
     const ball = (id) => { const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: ballTexture(id), roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 })); m.castShadow = true; m.receiveShadow = true; return m; };
     this.menuBalls = { one: ball(1), nine: ball(9) };
     this.resultBalls = { eight: ball(8), nine: ball(9) };
+    this.menuEight = ball(8);                      // the black 8 resting in the pocket nearest the menu camera: always there on the menu screens, whatever the last match was
     this.resultKind = 8; this._resultsShown = true; this.resultsFlip = true;      // the black 8 always rests at the pocket nearest the menu camera from the first launch (a match result moves it to the pocket that ended the match)
     this.displayCue = new Cue3D('maple');
     this.resultCue = new Cue3D('maple');
-    this.props.add(this.menuBalls.one, this.menuBalls.nine, this.resultBalls.eight, this.resultBalls.nine, this.displayCue.group, this.resultCue.group);
+    this.props.add(this.menuBalls.one, this.menuBalls.nine, this.menuEight, this.resultBalls.eight, this.resultBalls.nine, this.displayCue.group, this.resultCue.group);
     this.loadBall = ball(8); this.loadBall.visible = false; this.props.add(this.loadBall);
     this.loadLamp = buildLamp({ radius: 0.25, height: 0.2, drop: 2.7, glow: 1.0 }); this.loadLamp.visible = false; this.props.add(this.loadLamp);
     this.loadLamp.userData.glow[0].material.color.setRGB(1.0, 0.66, 0.26);       // a warm amber glow inside the shade
@@ -262,6 +263,9 @@ export class World {
       if (P.resultBallFace) b.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), V3(rot(P.resultBallFace)).normalize());   // number toward the lens
       else b.quaternion.setFromEuler(new THREE.Euler(P.resultBallRot[0], P.resultBallRot[1] + yaw, P.resultBallRot[2], 'YXZ'));
     }
+    { const m8 = this.menuEight, F = -1, rr = (a) => [a[0] * F, a[1], a[2] * F];                         // the menu 8 sits where the results 8 does when the match ends at the near pocket, fixed
+      m8.scale.setScalar(P.resultBallScale || 1); m8.position.set(...rr(P.resultBall));
+      if (P.resultBallFace) m8.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), V3(rr(P.resultBallFace)).normalize()); else m8.quaternion.setFromEuler(new THREE.Euler(P.resultBallRot[0], P.resultBallRot[1] + Math.PI, P.resultBallRot[2], 'YXZ')); }
     const rc = this.resultCue.group;
     rc.position.set(...rot(P.resultCueTip)); rc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(rot(P.resultCueDir)).normalize());
   }
@@ -435,10 +439,10 @@ export class World {
     this.loadBall.visible = this.loadLamp.visible = has('loading');
     this.pickerProps.visible = has('picker');
     this.displayCue.group.visible = has('cues', 'menu', 'menuStart', 'players', 'career');
-    // the ball that ended the match stays on the table in the main menu (and the other menu views) until the next match starts
-    const keep = !!this._resultsShown && has('menu', 'menuStart', 'players', 'career', 'cues');
-    this.resultBalls.eight.visible = !!((has('results') || keep) && this.resultKind !== 9);
-    this.resultBalls.nine.visible = !!((has('results') || keep) && this.resultKind === 9);
+    // the menu screens always show the same black 8 in the same pocket; the ball that ended a match (the 8 or the 9) belongs to the results shot only
+    this.menuEight.visible = has('menu', 'menuStart', 'players', 'career', 'cues');
+    this.resultBalls.eight.visible = has('results') && this.resultKind !== 9;
+    this.resultBalls.nine.visible = has('results') && this.resultKind === 9;
     this.resultCue.group.visible = has('results');
     this.board.visible = has('select');
     this.dailyBoard.visible = has('daily');
@@ -473,7 +477,7 @@ export class World {
       this._stage(name, this.state.view);
       if (out) {
         // the view's own props (menu balls, display cue, the winning ball and cue) arrive late in the move, so none of them sits on the overhead table
-        const pr = [this.menuBalls.one, this.menuBalls.nine, this.displayCue.group, this.resultBalls.eight, this.resultBalls.nine, this.resultCue.group];
+        const pr = [this.menuBalls.one, this.menuBalls.nine, this.menuEight, this.displayCue.group, this.resultBalls.eight, this.resultBalls.nine, this.resultCue.group];
         this._outProps = pr.filter((o) => o.visible).map((o) => ({ o, s: o.scale.clone() }));
         for (const o of pr) o.visible = false;
         this._setCeilings(false);
@@ -671,7 +675,23 @@ export class World {
       this._setCeilings(k > 0.85);
     }
     this.persp.near = d > 6 ? d - 4 : 0.02;
-    this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov; this.persp.lookAt(cur.target);
+    this.persp.position.copy(cur.pos); this.persp.up.copy(cur.up); this.persp.fov = cur.fov;
+    // Orientation: the view swings along the arc (so the target stays centred) and any twist between the close view's "up" and the overhead's
+    // is spread smoothly over the move. (A plain lookAt with a blended up vector flips through ~180 degrees in one frame when
+    // that blend lines up with the view direction, which is what made the win / lose swing "flip" instead of flowing.)
+    if (!o.q0) {
+      const m = new THREE.Matrix4(), Z = new THREE.Vector3(), top = new THREE.Vector3(0, 1, 0);
+      o.q0 = new THREE.Quaternion().setFromRotationMatrix(m.lookAt(o.dirA, Z, o.upA));
+      o.q1 = new THREE.Quaternion().setFromRotationMatrix(m.lookAt(top, Z, o.upB));
+      o.V0 = o.dirA.clone().negate(); o.V1 = new THREE.Vector3(0, -1, 0);
+      o.qArc = new THREE.Quaternion().setFromUnitVectors(o.V0, o.V1);
+      const rel = o.q1.clone().multiply(o.qArc.clone().multiply(o.q0).invert());                 // a rotation about the overhead view axis
+      let psi = 2 * Math.atan2(rel.x * o.V1.x + rel.y * o.V1.y + rel.z * o.V1.z, rel.w); if (psi > Math.PI) psi -= 2 * Math.PI; if (psi < -Math.PI) psi += 2 * Math.PI;
+      o.psi = psi;
+    }
+    { const part = new THREE.Quaternion().slerp(o.qArc, s), Vs = o.V0.clone().applyQuaternion(part), wt = Math.min(1, Math.max(0, (s - 0.1) / 0.9)), sw = wt * wt * (3 - 2 * wt);
+      const roll = new THREE.Quaternion().setFromAxisAngle(Vs, o.psi * sw);
+      this.persp.quaternion.copy(roll.multiply(part.multiply(o.q0))); }
     if (rev && o.roll) this.persp.rotateZ(o.roll * p);
     this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
     this.camera = this.persp; this._syncPasses(cur);
