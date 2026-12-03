@@ -88,7 +88,7 @@ export class Game {
     this.mode = mode; this.difficulty = difficulty; this.raceTo = raceTo;
     this.score = [0, 0];
     this.paused = false;
-    this.matchOver = false;
+    this.matchOver = false; this._racked = false;
     this.newRack(1);
     if (!this.running) { this.running = true; this.lastTs = 0; requestAnimationFrame(this._loop); }
   }
@@ -251,7 +251,12 @@ export class Game {
     this.shotEvents = [];
     this.over = null;
     this.shield = null; this.rewind = null; this.rewindHold = false; this._shot = null; this.lastResult = null; this.ghost = null;       // nothing from the last rack carries over
+    // every rack (every game of a race) starts with the powers fresh: uses back, rests back, nothing armed
+    const had = this._racked; this._racked = true;
+    this.powers = this.powers.map((ps) => { const n = new PowerSet(ps.slots.map((x) => ({ id: x.id, tier: x.tier, builtIn: x.builtIn }))); n.free = ps.free; return n; });
+    this._powersRefreshed = !!had && this.powers.some((ps) => ps.slots.length);
     this.hud.reset(this);
+    if (this._powersRefreshed) { this._powersRefreshed = false; this.hud.toast('POWERS REFRESHED', 'good', 'A NEW GAME: EVERY POWER IS READY AGAIN'); }
     this.beginTurn({ intro: true });
   }
 

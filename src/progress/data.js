@@ -15,7 +15,7 @@ export function levelForXp(xp) { let l = 1; while (l < MAX_LEVEL && xp >= xpToRe
 export const POWER_IDS = ['explosion', 'ghost', 'pull', 'second', 'curve', 'shield', 'swap'];
 export const POWERS = {
   explosion: {
-    id: 'explosion', name: 'Explosion', short: 'Once per match. On the cue ball\'s first legal contact, the object ball sends out a short-range blast.',
+    id: 'explosion', name: 'Explosion', short: 'Once per game. On the cue ball\'s first legal contact, the object ball sends out a short-range blast.',
     tierLevels: [3, 9, 16], radius: [0.22, 0.25, 0.28], peak: [1.1, 1.3, 1.5], charge: [1, 1.12, 1.25],
   },
   ghost: {
@@ -23,23 +23,23 @@ export const POWERS = {
     tierLevels: [12, 17, 22], charge: [1, 1.12, 1.25],
   },
   pull: {
-    id: 'pull', name: 'Pocket Pull', short: 'Once per match, after your first turn. Helps hard pots: a moving legal ball near the chosen pocket curves toward the opening. Holds 1 / 2 / 3 balls, reach grows by tier.',
+    id: 'pull', name: 'Pocket Pull', short: 'Once per game, after your first turn. Helps hard pots: a moving legal ball near the chosen pocket curves toward the opening. Holds 1 / 2 / 3 balls, reach grows by tier.',
     tierLevels: [18, 21, 24], maxBalls: [1, 2, 3], radius: [0.47, 0.53, 0.6], bendDeg: [5, 7, 9], pull: [0.5, 0.7, 0.8], charge: [1, 1.12, 1.25],
   },
   second: {
-    id: 'second', name: 'Second Chance', short: 'Once per match. Undo your last shot before the opponent shoots.',
+    id: 'second', name: 'Second Chance', short: 'Once per game. Undo your last shot before the opponent shoots.',
     tierLevels: [8, 14, 23], charge: [1, 1.12, 1.25],
   },
   curve: {
-    id: 'curve', name: 'Curve Shot', short: 'Once per match, after your first turn. Pick a ball and the cue ball curves round anything in the way to hit it. Aim to change the curve. It can turn up to 35 / 50 / 70 degrees.',
+    id: 'curve', name: 'Curve Shot', short: 'Once per game, after your first turn. Pick a ball and the cue ball curves round anything in the way to hit it. Aim to change the curve. It can turn up to 35 / 50 / 70 degrees.',
     tierLevels: [5, 11, 19], bendDeg: [35, 50, 70], charge: [1, 1.12, 1.25],
   },
   shield: {
-    id: 'shield', name: 'Shield', short: 'Once per match, after your first turn. Click a ball: nothing can pocket it until your opponent\'s next shot is over. Covers 1 / 2 / 3 balls.',
+    id: 'shield', name: 'Shield', short: 'Once per game, after your first turn. Click a ball: nothing can pocket it until your opponent\'s next shot is over. Covers 1 / 2 / 3 balls.',
     tierLevels: [10, 16, 22], maxBalls: [1, 2, 3], charge: [1, 1.12, 1.25],
   },
   swap: {
-    id: 'swap', name: 'Swap', short: 'Once per match, after your first turn. Click two balls and they trade places. Reach: 1.0 m / 1.6 m / anywhere.',
+    id: 'swap', name: 'Swap', short: 'Once per game, after your first turn. Click two balls and they trade places. Reach: 1.0 m / 1.6 m / anywhere.',
     tierLevels: [15, 20, 25], reach: [1.0, 1.6, 9], charge: [1, 1.12, 1.25],
   },
 };

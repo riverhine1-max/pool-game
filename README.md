@@ -60,7 +60,7 @@ starts and stay locked for it.
 | Explosion | On the cue ball's first *legal* object-ball contact, that ball sends out one short-range impulse (it can open a cluster, move either player's balls, or cause a scratch). Normal rules apply. |
 | Ghost Shot | Pick one blocking ball before the shot; the cue ball passes through it once and collides normally afterwards. The first real contact must still be legal. |
 | Pocket Pull | Pick a pocket; one moving legal ball near it is bent a few degrees toward the opening (the cue ball and the 8 or 9 are excluded). It never adds speed, and the ball still has to cross the normal pocket edge. |
-| Second Chance | Undo your own resolved shot once per match, before the opponent shoots (a 4 s window is held open). It restores the table, turn, fouls, charge, XP and stats exactly; a shot that used another power, or a rack-ending shot, cannot be rewound. |
+| Second Chance | Undo your own resolved shot once per game (every rack of a race starts with all powers fresh), before the opponent shoots (a 4 s window is held open). It restores the table, turn, fouls, charge, XP and stats exactly; a shot that used another power, or a rack-ending shot, cannot be rewound. |
 
 Cues: Classic Maple (with the wood finishes), Inferno (built-in Explosion), Voltage, Phantom (Ghost Shot), Frostbite, Gravity (Pocket Pull),
 Royal. Each has one customisable power slot (no duplicate of its built-in). The **Cue Collection** is the carousel with the big cue preview;
@@ -214,7 +214,7 @@ Display font: Oswald (SIL Open Font License, in `assets/fonts`).
 
 **Sounds.** Curve Shot (rising electric zap), Shield going up (glassy chime), a Shield turning a ball away (metal clank) and Swap (two crossing sweeps) are generated tones, like the armed and Pull sounds. **Save and resume** now keeps a Shield that is still up.
 
-**New powers** (all once per match, no use on the break, one power per shot, keys `5` `6` `7` in Practice):
+**New powers** (all once per game, no use on the break, one power per shot, keys `5` `6` `7` in Practice):
 - **Curve Shot** (level 5, built into the Voltage cue; bend 16 / 22 / 30 degrees). The cue ball's heading turns steadily as it rolls, a fixed angle per metre, so the bend does not depend on how hard it is hit, and stops at the first ball it touches. The key arms it bending right, a second press bends left, a third cancels. A dashed lime preview shows the exact path (`curvePath` is the same maths as the physics). The straight guide is hidden while it is armed.
 - **Shield** (level 10, built into Frostbite; 1 / 2 / 3 balls). Click a ball (it starts on your ball closest to a pocket): nothing can pocket it until your opponent's next shot is over. The engine turns a shielded ball away at the pocket's mouth (`engine.shield`, a `shield` event) with a teal bubble and a spark ring. It never blocks your own shots.
 - **Swap** (level 15, built into Royal; reach 1.0 m / 1.6 m / anywhere). Click two balls and they trade places on the spot; the shot then goes ahead. The cue ball cannot be swapped. The power is spent when the second ball is chosen and the following shot counts as using it (so Second Chance cannot undo it).

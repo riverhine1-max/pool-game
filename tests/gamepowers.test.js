@@ -175,3 +175,12 @@ test('Opponent: guards the 8 with Shield when the human is down to it, and trade
   g._aiPower({ angle: Math.atan2(1.0 - 0.635, 2.0 - 0.6), power: 0.5, meta: {} });
   assert.equal(g.powers[1].armed, 'shield'); assert.deepEqual(g.powers[1].targets, [8]);
 });
+
+test('powers are fresh at the start of every rack of a race, not just the match', () => {
+  const g = eightGame([{ id: 'explosion', tier: 1 }, { id: 'ghost', tier: 1 }], [{ id: 'shield', tier: 1 }]); skipRest(g);
+  g.powers[0].slots[0].uses = 0; g.powers[0].slots[0].spent = true; g.powers[1].slots[0].uses = 0; g.powers[1].slots[0].spent = true; g.powers[0].armed = 'ghost';
+  assert.equal(g.powers[0].ready('explosion'), false);
+  g.newRack(1);
+  assert.equal(g.powers[0].ready('explosion'), true, 'your spent power is back'); assert.equal(g.powers[1].slots[0].spent, false, "and so is the rival's"); assert.equal(g.powers[0].armed, null, 'nothing stays armed');
+  assert.equal(g.powers[0].slots.length, 2, 'the same loadout');
+});

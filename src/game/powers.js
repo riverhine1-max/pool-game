@@ -27,7 +27,7 @@ export class PowerSet {
   /** Usable right now: it has uses left and is not resting (Practice, where `free` is set, never runs out). */
   ready(id) { const s = this.get(id); return !!s && (this.free || (!s.spent && s.uses > 0 && s.rest === 0)); }
   /** Why a power cannot be used, for the message. */
-  why(id) { const s = this.get(id); return !s ? 'NOT EQUIPPED' : (s.spent || s.uses <= 0) ? 'NO USES LEFT THIS MATCH' : s.rest > 0 ? (s.first ? 'READY AFTER YOUR FIRST TURN' : 'RESTING THIS TURN') : ''; }
+  why(id) { const s = this.get(id); return !s ? 'NOT EQUIPPED' : (s.spent || s.uses <= 0) ? 'NO USES LEFT THIS GAME' : s.rest > 0 ? (s.first ? 'READY AFTER YOUR FIRST TURN' : 'RESTING THIS TURN') : ''; }
 
   /** Kept so older callers still work: powers no longer charge up. */
   gain() { return []; }
