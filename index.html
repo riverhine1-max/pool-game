@@ -149,19 +149,31 @@
 
 <!-- ============================== campaign (the whole south wall; the camera goes there) ============================== -->
 <section id="campaign-screen" class="screen">
-  <button id="camp-back" class="back-link" type="button">‹ BACK</button>
   <div id="camp-hits" aria-hidden="false"></div>
+  <!-- the wall overview -->
   <div id="camp-card" class="camp-card overview" role="dialog" aria-label="Campaign">
     <div class="cc-top"><span id="cc-chap">THE CAMPAIGN</span><span id="cc-state"></span></div>
-    <h2 id="cc-title">THE CAMPAIGN</h2>
-    <div id="cc-vs" class="cc-vs"></div>
+    <h2 id="cc-title">CLIMB THE WALL</h2>
     <p id="cc-intro" class="cc-intro"></p>
-    <div id="cc-reward" class="cc-reward"></div>
-    <div id="cc-challenge" class="cc-challenge"></div>
-    <div id="cc-pips" class="cc-pips" aria-hidden="true"></div>
-    <div class="cc-row"><button id="cc-prev" class="cc-arrow" type="button" aria-label="Previous chapter">◄</button><button id="cc-begin" class="cc-begin" type="button">BEGIN CHAPTER</button><button id="cc-next" class="cc-arrow" type="button" aria-label="Next chapter">►</button></div>
-    <button id="cc-overview" class="cc-link" type="button">VIEW ALL CHAPTERS</button>
-    <button id="cc-hard" class="cc-hard hidden" type="button">ENTER HARD MODE</button>
+    <div id="cc-pips" class="cc-chips" role="group" aria-label="Chapters"></div>
+    <div class="cc-meter" aria-hidden="true"><i id="cc-bar"></i></div>
+    <div id="cc-badges" class="cc-badges"></div>
+    <div class="cc-row"><button id="camp-back" class="plate-back" type="button">BACK</button><button id="cc-begin" class="cc-begin" type="button">CONTINUE</button></div>
+  </div>
+  <!-- one chapter: a shelf with the five ways to play its rival -->
+  <div id="camp-shelf" class="camp-shelf" role="dialog" aria-label="Chapter">
+    <div class="sh-head">
+      <button id="cc-prev" class="cc-arrow" type="button" aria-label="Previous chapter">&#9664;</button>
+      <div class="sh-titles"><h2 id="sh-title">THE FIRST RACK</h2><div id="sh-sub" class="sh-sub"></div></div>
+      <button id="cc-next" class="cc-arrow" type="button" aria-label="Next chapter">&#9654;</button>
+    </div>
+    <div class="sh-case">
+      <div id="sh-items" class="sh-items"></div>
+      <div class="sh-plank"></div>
+      <i class="sh-bracket l"></i><i class="sh-bracket r"></i>
+    </div>
+    <div id="sh-note" class="sh-note"></div>
+    <div class="sh-buttons"><button id="shelf-back" class="plate-back" type="button">BACK</button><button id="shelf-play" class="cc-begin" type="button">PLAY</button></div>
   </div>
 </section>
 
@@ -369,8 +381,10 @@
       <p><b>&ldquo;George Street Shuffle&rdquo;</b> by Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source: <a href="https://incompetech.com/music/royalty-free/mp3-royaltyfree/George%20Street%20Shuffle.mp3" target="_blank" rel="noopener">incompetech.com</a>. Edited: silence trimmed and the last 4 seconds crossfaded into the first 4 so it loops without a seam, loudness-matched to the other arena tracks, re-encoded as MP3. World Champ arena (World Championship Arena).</p>
       <h3>Table sounds</h3>
       <p>KVV Audio, via Freesound, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: <a href="https://freesound.org/people/KVV_Audio/sounds/851086/" target="_blank" rel="noopener">&ldquo;Billiard Ball Cue Hit 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851087/" target="_blank" rel="noopener">&ldquo;Billiard Ball Impact 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851088/" target="_blank" rel="noopener">&ldquo;Billiard Ball Impact Multiple 01&rdquo;</a>, <a href="https://freesound.org/people/KVV_Audio/sounds/851089/" target="_blank" rel="noopener">&ldquo;Dropping Ball In Full Pocket 01&rdquo;</a>. Edited: individual hits cut out of the recordings, normalised, faded, converted to 32 kHz mono. The files used are Freesound&rsquo;s HQ MP3 previews.</p>
+      <h3>Room ambience</h3>
+      <p>The campaign rooms play looping field recordings, trimmed and cross-faded for the game, all released under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>: barroom, saloon and room-tone recordings from the <a href="https://archive.org/details/SSE_Library_AMBIENCE" target="_blank" rel="noopener">SSE Library: Ambience</a>, and the bowling-alley and restaurant recordings by Nicholas A. Judy from <a href="https://archive.org/details/Designers-Choice-Collection-Ambiences" target="_blank" rel="noopener">The Designer's Choice UCS Collection: Ambiences</a>, both on the Internet Archive.</p>
       <h3>Voices</h3>
-      <p>The story-scene voices are rendered with <a href="https://github.com/OHF-Voice/piper1-gpl" target="_blank" rel="noopener">Piper</a> neural text-to-speech from voices in the <a href="https://huggingface.co/rhasspy/piper-voices" target="_blank" rel="noopener">Piper voice collection</a>: &ldquo;cori&rdquo; (narrator; Hi-Fi TTS, reader Cori Samuel, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), &ldquo;alba&rdquo; (University of Edinburgh, CC BY 4.0), &ldquo;kristin&rdquo; (Bryce Beattie, public domain), &ldquo;joe&rdquo; (CC0) and &ldquo;libritts_r&rdquo; (LibriTTS-R, CC BY 4.0). Some are pitched and paced for the character. They are synthetic voices, not recordings of real actors.</p>
+      <p>The story-scene voices are rendered with <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro-82M</a> (hexgrad), an open neural text-to-speech model released under the <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache 2.0</a> licence, run through <a href="https://github.com/thewh1teagle/kokoro-onnx" target="_blank" rel="noopener">kokoro-onnx</a>. Each rival and the narrator has a different voice and pace. They are synthetic voices, not recordings of real actors.</p>
       <h3>Powers and interface</h3>
       <p><a href="https://mixkit.co/free-sound-effects/whip/" target="_blank" rel="noopener">&ldquo;Whip small explosion&rdquo;</a> from Mixkit, under the <a href="https://mixkit.co/license/#sfxFree" target="_blank" rel="noopener">Mixkit Sound Effects Free License</a>. Trimmed, faded, normalised.</p>
       <p><a href="https://freesound.org/people/Assetsmith/sounds/876167/" target="_blank" rel="noopener">&ldquo;Soft Magic Spell Cast Whoosh (Fantasy RPG)&rdquo;</a> by Assetsmith, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>. Trimmed to a short cut.</p>

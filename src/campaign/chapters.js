@@ -18,16 +18,18 @@ export const CHAPTERS = [
 ];
 export const CHAPTER_COUNT = CHAPTERS.length;
 
-// ---- Hard Mode: the same seven rivals, a tier tougher, a rack longer, and every one of them armed ----
+// ---- Hard matches: the same rival, a tier tougher, a rack longer, and armed ----
 const UP = { easy: 'medium', medium: 'hard', hard: 'impossible', impossible: 'impossible' };
 const HARD_POWERS = [
   [{ id: 'curve', tier: 1 }], [{ id: 'shield', tier: 1 }], [{ id: 'swap', tier: 1 }], [{ id: 'explosion', tier: 1 }],
   [{ id: 'shield', tier: 2 }, { id: 'curve', tier: 1 }], [{ id: 'curve', tier: 2 }, { id: 'shield', tier: 1 }], [{ id: 'explosion', tier: 3 }, { id: 'pull', tier: 3 }],
 ];
-/** The chapter as it is played: the Hard Mode version raises the AI a tier, adds a rack to the race and arms the rival. */
-export function chapterFor(i, hard = false) {
-  const c = CHAPTERS[i]; if (!hard) return c;
-  return { ...c, hard: true, difficulty: UP[c.difficulty] || c.difficulty, raceTo: c.raceTo + 1, powers: HARD_POWERS[i] };
+/** The chapter as it is played: a Hard match raises the AI a tier, adds a rack to the race and arms the rival. A 9-Ball race is a rack shorter (a 9-Ball rack is quick). */
+export function chapterFor(i, hard = false, nine = false) {
+  const c = CHAPTERS[i]; if (!hard && !nine) return c;
+  const base = hard ? { ...c, hard: true, difficulty: UP[c.difficulty] || c.difficulty, raceTo: c.raceTo + 1, powers: HARD_POWERS[i] } : { ...c };
+  if (nine) { base.nine = true; base.raceTo = Math.max(2, base.raceTo - 1); }
+  return base;
 }
 
 // ---- the words around each match, played as a short typed scene before the first rack ----

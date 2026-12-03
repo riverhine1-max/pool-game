@@ -1,7 +1,9 @@
-// The campaign wall: the room's south wall dressed as seven framed chapter windows. A rival's portrait hangs in each frame under its own
-// brass picture light, with a nameplate and a red rope joining the frames. A frame is covered by black velvet (locked), uncovered and
-// spot-lit (current), or has a gold wax seal pressed over a greyed portrait (beaten). Everything moves: lights come up in sequence, a cover
-// is pulled away, a seal is stamped down, the velvet and ropes sway, dust drifts in the light. Nothing switches on or off.
+// The campaign wall: the room's south wall dressed as seven framed chapter windows under a gilt frieze and cornice. A rival's portrait hangs in
+// each frame under its own brass picture light and numeral crest; below it a wooden plaque holds five brass-ringed medallions, one for each way
+// to play that rival (8-Ball, 9-Ball, Challenge, 8-Ball Hard, 9-Ball Hard), which light up as they are earned. Velvet swags join the frames.
+// A frame is covered by black velvet (locked), uncovered and spot-lit (current), or has a wax seal pressed on its corner (cleared); the portrait
+// stays in colour either way. Everything moves: lights come up in sequence, a cover is pulled away, a seal is stamped down, a medallion pops
+// into its socket, the velvet and swags sway, dust drifts in the light. Nothing switches on or off.
 
 import * as THREE from 'three';
 import { glowPlane } from './room.js';
@@ -22,7 +24,6 @@ export function buildCampaignWall(portraits) {
   const lx = (x) => -x;
   const brass = new THREE.MeshStandardMaterial({ color: 0xd2a850, metalness: 1, roughness: 0.26, emissive: 0x3a2608, emissiveIntensity: 0.7 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xe6b84c, metalness: 1, roughness: 0.28, emissive: 0x4a3410, emissiveIntensity: 0.8 });
-  const redRope = new THREE.MeshStandardMaterial({ color: 0x9a1620, roughness: 0.6 });
   const wood = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 512, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 97, repeat: [2, 1] }), roughness: 0.42, clearcoat: 0.5 });
   const velvetMat = new THREE.MeshPhysicalMaterial({ color: 0x14141c, roughness: 0.8, emissive: 0x0e0e16, sheen: 1, sheenColor: new THREE.Color(0x6a6a90), sheenRoughness: 0.45, side: THREE.DoubleSide });
   const T = [];                                                             // running tweens
@@ -33,40 +34,103 @@ export function buildCampaignWall(portraits) {
     c.globalCompositeOperation = 'destination-in'; const m = c.createLinearGradient(0, 0, w, 0); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.22, 'rgba(0,0,0,0.85)'); m.addColorStop(0.5, 'rgba(0,0,0,1)'); m.addColorStop(0.78, 'rgba(0,0,0,0.85)'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = m; c.fillRect(0, 0, w, h);
   });
 
-  // ---- the marble base, the brass rail and its posts, the crown over the frames
+  // ---- the marble base, the brass rail and its posts, the frieze and cornice over the frames
   const x0 = -4.75, x1 = 7.95, cx = (x0 + x1) / 2, len = x1 - x0;
   const marble = canvasTex(1024, 128, (c, w, h) => { c.fillStyle = '#17141a'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(217,177,92,.35)'; c.lineWidth = 1.4; for (let i = 0; i < 26; i++) { c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let k = 0; k < 8; k++) { x += 20 + Math.random() * 50; y += (Math.random() - 0.5) * 40; c.lineTo(x, y); } c.stroke(); } });
   marble.wrapS = THREE.RepeatWrapping; marble.repeat.set(len / 3, 1);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(len, 0.36, 0.16), new THREE.MeshStandardMaterial({ map: marble, roughness: 0.3, metalness: 0.15, emissive: 0x0c0a0e })); base.position.set(lx(cx), FLOOR_Y + 0.18, 0.08); root.add(base);
-  const capLine = new THREE.Mesh(new THREE.BoxGeometry(len, 0.014, 0.17), brass); capLine.position.set(lx(cx), FLOOR_Y + 0.37, 0.085); root.add(capLine);
+  const baseTop = FLOOR_Y + 0.1;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.16), new THREE.MeshStandardMaterial({ map: marble, roughness: 0.3, metalness: 0.15, emissive: 0x0c0a0e })); base.position.set(lx(cx), FLOOR_Y + 0.05, 0.08); root.add(base);
+  const capLine = new THREE.Mesh(new THREE.BoxGeometry(len, 0.014, 0.17), brass); capLine.position.set(lx(cx), baseTop + 0.007, 0.085); root.add(capLine);
   const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 16), brass); rail.rotation.z = Math.PI / 2; rail.position.set(lx(cx), FLOOR_Y + 0.62, 0.3); root.add(rail);
   for (let x = x0 + 0.2; x <= x1; x += 1.5) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.25, 10), brass); post.position.set(lx(x), FLOOR_Y + 0.48, 0.3); root.add(post);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.6, 10), brass); post.position.set(lx(x), FLOOR_Y + 0.32, 0.3); root.add(post);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.034, 18, 14), brass); ball.position.set(lx(x), FLOOR_Y + 0.64, 0.3); root.add(ball);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.02, 16), brass); foot.position.set(lx(x), FLOOR_Y + 0.355, 0.3); root.add(foot);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.02, 16), brass); foot.position.set(lx(x), FLOOR_Y + 0.012, 0.3); root.add(foot);
   }
-  const crown = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.07), wood); crown.position.set(lx(cx), 1.85, 0.05); root.add(crown);
+  // the frieze: a dark walnut band with gilt lettering between two mouldings, a cove and a dentilled cornice above it (self-lit so it reads in the dark upper wall)
+  const decor = [];                                                         // materials that brighten with the wall's lights
+  const decorMat = (m) => { decor.push(m); return m; };
+  const friezeTex = canvasTex(2048, 160, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a1308'); g.addColorStop(0.5, '#3d1d0c'); g.addColorStop(1, '#22100a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 5) { c.beginPath(); c.moveTo(0, y + Math.random() * 3); c.lineTo(w, y + Math.random() * 3); c.stroke(); }
+    c.strokeStyle = 'rgba(224,180,92,.75)'; c.lineWidth = 3; c.strokeRect(-4, 14, w + 8, h - 28); c.lineWidth = 1.2; c.strokeRect(-4, 22, w + 8, h - 44);
+    c.fillStyle = '#e0b45c'; c.font = '600 54px "Oswald", Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const words = ['THE LEAGUE', 'SEVEN RIVALS', 'ONE CHAMPION']; words.forEach((t, k) => { const x = (k + 0.5) * w / 3; c.letterSpacing = '14px'; c.fillText(t, x, h / 2 + 2); c.fillStyle = '#e0b45c'; const dx = (k + 1) * w / 3; c.save(); c.translate(dx, h / 2); c.rotate(Math.PI / 4); c.fillRect(-7, -7, 14, 14); c.restore(); });
+  });
+  friezeTex.wrapS = THREE.RepeatWrapping; friezeTex.repeat.set(len / 7.2, 1);
+  const frieze = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.46), decorMat(new THREE.MeshBasicMaterial({ map: friezeTex, toneMapped: false }))); frieze.position.set(lx(cx), 2.02, 0.012); root.add(frieze);
+  const mold = (y, h, d, mat = wood, z = 0.03) => { const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), mat); m.position.set(lx(cx), y, z); root.add(m); return m; };
+  mold(1.775, 0.05, 0.06); const gl1 = mold(1.805, 0.016, 0.07, gold, 0.032); void gl1;
+  mold(2.27, 0.04, 0.06); mold(2.30, 0.016, 0.07, gold, 0.032);
+  mold(2.355, 0.07, 0.09); mold(2.41, 0.05, 0.13); mold(2.465, 0.06, 0.17); mold(2.505, 0.018, 0.19, gold, 0.095);
+  { const dg = new THREE.BoxGeometry(0.05, 0.05, 0.06), n = Math.floor(len / 0.11), im = new THREE.InstancedMesh(dg, wood, n), mt = new THREE.Matrix4();           // dentils under the cornice
+    for (let k = 0; k < n; k++) { mt.makeTranslation(lx(x0 + 0.06 + k * 0.11), 2.4, 0.075); im.setMatrixAt(k, mt); } root.add(im); }
+
+  // ---- the five medallion faces (8-Ball, 9-Ball, Challenge, 8-Ball Hard, 9-Ball Hard), drawn once and shared by every plaque
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  const faceTex = (kind) => canvasTex(128, 128, (c, w, h) => {
+    const g = c.createRadialGradient(w * 0.4, h * 0.35, 4, w / 2, h / 2, w * 0.62); g.addColorStop(0, '#3a2412'); g.addColorStop(1, '#150b05'); c.fillStyle = g; c.beginPath(); c.arc(w / 2, h / 2, w / 2, 0, 7); c.fill();
+    const ball = (cxx, cyy, r, num, band) => {
+      const bg = c.createRadialGradient(cxx - r * 0.35, cyy - r * 0.4, 1, cxx, cyy, r * 1.1); if (band) { bg.addColorStop(0, '#fffbe8'); bg.addColorStop(1, '#cbbd92'); } else { bg.addColorStop(0, '#666'); bg.addColorStop(0.3, '#1c1c1c'); bg.addColorStop(1, '#000'); }
+      c.fillStyle = bg; c.beginPath(); c.arc(cxx, cyy, r, 0, 7); c.fill();
+      if (band) { c.save(); c.beginPath(); c.arc(cxx, cyy, r, 0, 7); c.clip(); const yg = c.createLinearGradient(0, cyy - r, 0, cyy + r); yg.addColorStop(0, '#f6c93c'); yg.addColorStop(1, '#c78a10'); c.fillStyle = yg; c.fillRect(cxx - r, cyy - r * 0.46, r * 2, r * 0.92); c.restore(); }
+      c.fillStyle = '#f4ecd2'; c.beginPath(); c.arc(cxx, cyy, r * 0.46, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = `700 ${Math.round(r * 0.66)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(num), cxx, cyy + r * 0.04);
+      c.fillStyle = 'rgba(255,255,255,.38)'; c.beginPath(); c.ellipse(cxx - r * 0.34, cyy - r * 0.42, r * 0.28, r * 0.15, -0.55, 0, 7); c.fill();
+    };
+    const laurel = () => { c.fillStyle = '#d9a73a'; for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const t = k / 6, a = (-62 + t * 138) * Math.PI / 180, x = w / 2 + sd * 49 * Math.cos(a), y = h / 2 + 3 - 49 * Math.sin(a); c.save(); c.translate(x, y); c.rotate(sd * (-0.5 + t * 1.9)); c.beginPath(); c.ellipse(0, 0, 4.2, 10.5, 0, 0, 7); c.fill(); c.restore(); } };
+    if (kind === 0) ball(w / 2, h / 2, 40, 8, false);
+    else if (kind === 1) ball(w / 2, h / 2, 40, 9, true);
+    else if (kind === 2) { const tg = c.createLinearGradient(30, 0, 98, 0); tg.addColorStop(0, '#8a5f14'); tg.addColorStop(0.4, '#f4d680'); tg.addColorStop(1, '#7d5410'); c.fillStyle = tg; c.strokeStyle = tg; c.lineWidth = 6; c.beginPath(); c.moveTo(36, 28); c.bezierCurveTo(6, 26, 10, 62, 44, 66); c.moveTo(92, 28); c.bezierCurveTo(122, 26, 118, 62, 84, 66); c.stroke(); c.beginPath(); c.moveTo(34, 20); c.lineTo(94, 20); c.bezierCurveTo(94, 58, 80, 70, 70, 74); c.lineTo(70, 88); c.lineTo(86, 88); c.lineTo(86, 100); c.lineTo(42, 100); c.lineTo(42, 88); c.lineTo(58, 88); c.lineTo(58, 74); c.bezierCurveTo(48, 70, 34, 58, 34, 20); c.fill(); }
+    else { laurel(); ball(w / 2, h / 2 + 2, 30, kind === 3 ? 8 : 9, kind === 4); }
+  });
+  const FACES = [faceTex(0), faceTex(1), faceTex(2), faceTex(3), faceTex(4)];
+  const LABELS = ['8-BALL', '9-BALL', 'CHALLENGE', '8 HARD', '9 HARD'];
+  const waxMat = new THREE.MeshPhysicalMaterial({ color: 0xcf9422, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.22, emissive: 0x5a3606, emissiveIntensity: 0.75, sheen: 0.6, sheenColor: new THREE.Color(0xffd98a) });
+  const waxDark = new THREE.MeshPhysicalMaterial({ color: 0x9c6a12, roughness: 0.42, clearcoat: 0.6, emissive: 0x3a2204, emissiveIntensity: 0.6 });
+  const embossTex = canvasTex(256, 256, (c, w, h) => {                      // the seal's stamped emblem: an eight ball in a ring, raised (light edge up-left, shadow down-right)
+    c.fillStyle = '#b8801a'; c.fillRect(0, 0, w, h);
+    const draw = (dx, dy, col) => { c.save(); c.translate(dx, dy); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 7; c.beginPath(); c.arc(w / 2, h / 2, 96, 0, 7); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 60, 0, 7); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(w / 2, h / 2, 28, 0, 7); c.fill(); c.restore(); };
+    c.globalCompositeOperation = 'source-over'; draw(4, 4, '#6f4608'); draw(-3, -3, '#f6d27a'); draw(0, 0, '#c58d1f');
+    c.fillStyle = '#e8b845'; c.font = '700 70px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', w / 2 - 2, h / 2 + 4);
+  });
+  function buildSeal(r) {                                                   // an irregular pool of wax with a raised rim, a pressed emblem and two drips
+    const g = new THREE.Group();
+    const geo = new THREE.CylinderGeometry(r, r * 1.05, 0.026, 56, 1), pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) { const x = pos.getX(v), z = pos.getZ(v), th = Math.atan2(z, x), rr = Math.hypot(x, z); if (rr < 1e-5) continue; const k = 1 + 0.055 * Math.sin(3 * th + 0.6) + 0.04 * Math.sin(5 * th + 2.1) + 0.028 * Math.sin(9 * th + 4.2); pos.setX(v, x * k); pos.setZ(v, z * k); }
+    geo.computeVertexNormals();
+    const blob = new THREE.Mesh(geo, waxMat); blob.rotation.x = Math.PI / 2; g.add(blob);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.8, 0.0125, 10, 56), waxMat); rim.position.z = 0.016; rim.scale.set(1.02, 0.98, 1); g.add(rim);
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(r * 0.76, 48), new THREE.MeshPhysicalMaterial({ map: embossTex, roughness: 0.3, clearcoat: 0.9, emissive: 0x4a2c04, emissiveIntensity: 0.55 })); inner.position.z = 0.0135; g.add(inner);
+    for (const [dx, len, rad] of [[0.34, 0.1, 0.04], [-0.2, 0.065, 0.03]]) {                  // drips: a stretched blob that thins to a bead
+      const d = new THREE.Mesh(new THREE.SphereGeometry(rad, 14, 12), waxDark); d.scale.set(0.9, 1.9, 0.5); d.position.set(dx * r * 1.7, -r * 1.02 - len * 0.35, 0); g.add(d);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.45, rad * 0.8, len, 10), waxDark); t.scale.z = 0.5; t.position.set(dx * r * 1.7, -r * 0.98 - len * 0.1, -0.002); g.add(t);
+    }
+    return g;
+  }
+  const crestTex = (n) => canvasTex(256, 96, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f1d58a'); g.addColorStop(0.5, '#c8963a'); g.addColorStop(1, '#8a6118'); c.fillStyle = g;
+    c.beginPath(); c.moveTo(10, h / 2); c.quadraticCurveTo(10, 8, 60, 8); c.lineTo(w - 60, 8); c.quadraticCurveTo(w - 10, 8, w - 10, h / 2); c.quadraticCurveTo(w - 10, h - 8, w - 60, h - 8); c.lineTo(60, h - 8); c.quadraticCurveTo(10, h - 8, 10, h / 2); c.fill();
+    c.strokeStyle = '#5a3c0c'; c.lineWidth = 3; c.stroke(); c.strokeStyle = 'rgba(255,240,190,.7)'; c.lineWidth = 1.5; c.strokeRect(34, 20, w - 68, h - 40);
+    c.fillStyle = '#2a1706'; c.font = '700 44px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ROMAN[n], w / 2, h / 2 + 3);
+  });
+  const glintTexM = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,236,170,1)'); g.addColorStop(0.35, 'rgba(255,210,120,.45)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
 
   // ---- one chapter window
   portraits.forEach((src, i) => {
     const w = FRAME_W[i], h = FRAME_H[i], f = new THREE.Group(); f.position.set(lx(FRAME_X[i]), FRAME_Y[i], 0); root.add(f);
-    const st = { i, light: 0, cover: 1, gray: 0, group: f, w, h, sway: Math.random() * 6.28, phase: Math.random() * 6.28 };
-    // backing, portrait (colour and a grey copy that fades in when beaten), brass frame
+    const st = { i, light: 0, cover: 1, group: f, w, h, sway: Math.random() * 6.28, phase: Math.random() * 6.28, meds: [] };
+    // backing, portrait (always in colour), brass frame
     const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0x0b0806 })); back.position.z = 0.012; f.add(back);
-    st.portraitMat = new THREE.MeshBasicMaterial({ color: 0x000000 }); st.grayMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false });
+    st.portraitMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
     const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), st.portraitMat); pMesh.position.z = 0.02; f.add(pMesh);
-    const gMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), st.grayMat); gMesh.position.z = 0.022; f.add(gMesh);
     const img = new Image(); img.onload = () => {
       const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
-      const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data; for (let k = 0; k < p.length; k += 4) { const y = p[k] * 0.3 + p[k + 1] * 0.59 + p[k + 2] * 0.11; p[k] = y * 1.04; p[k + 1] = y * 0.96; p[k + 2] = y * 0.82; } g.putImageData(d, 0, 0);
-      const gt = new THREE.CanvasTexture(cv); gt.colorSpace = THREE.SRGBColorSpace;
-      for (const t of [tex, gt]) if (w / h > 0.8) { const asp = (w / h) / (img.width / img.height); t.repeat.set(1, 1 / asp); t.offset.set(0, (1 - 1 / asp) / 2); }       // the wide champion frame shows the middle of the portrait
-      st.portraitMat.map = tex; st.portraitMat.needsUpdate = true; st.grayMat.map = gt; st.grayMat.needsUpdate = true;
+      if (w / h > 0.8) { const asp = (w / h) / (img.width / img.height); tex.repeat.set(1, 1 / asp); tex.offset.set(0, (1 - 1 / asp) / 2); }       // the wide champion frame shows the middle of the portrait
+      st.portraitMat.map = tex; st.portraitMat.needsUpdate = true;
     }; img.src = src;
     const bar = (bw, bh, x, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.06), brass); b.position.set(x, y, 0.04); f.add(b); };
     const t = 0.05; bar(w + 2 * t, t, 0, h / 2 + t / 2); bar(w + 2 * t, t, 0, -h / 2 - t / 2); bar(t, h, -w / 2 - t / 2, 0); bar(t, h, w / 2 + t / 2, 0);
-    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), brass); s.position.set(sx * (w / 2 + t / 2), sy * (h / 2 + t / 2), 0.07); f.add(s); }
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), brass); s2.position.set(sx * (w / 2 + t / 2), sy * (h / 2 + t / 2), 0.07); f.add(s2); }
     // picture light over the frame, and the pool of light on the wall and the portrait
     const lamp = new THREE.Group(); lamp.position.set(0, h / 2 + 0.2, 0.02); f.add(lamp);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 8), brass); arm.rotation.x = Math.PI / 2; arm.position.set(0, 0, 0.11); lamp.add(arm);
@@ -74,36 +138,72 @@ export function buildCampaignWall(portraits) {
     st.bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.min(0.88, w * 0.58), 10), new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, toneMapped: false })); st.bulb.rotation.z = Math.PI / 2; st.bulb.position.set(0, -0.016, 0.22); lamp.add(st.bulb);
     st.wash = glowPlane(w * 2.5, h * 1.7, [255, 190, 110], 0); st.wash.position.set(0, 0, 0.006); f.add(st.wash);
     st.spill = new THREE.Mesh(new THREE.PlaneGeometry(w, h * 0.62), new THREE.MeshBasicMaterial({ map: spillTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); st.spill.position.set(0, h * 0.19, 0.09); f.add(st.spill);
-    // nameplate
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.62, w * 0.55), 0.085, 0.02), new THREE.MeshBasicMaterial({ color: 0xa9822f, toneMapped: false })); plate.position.set(0, -h / 2 - 0.17, 0.04); f.add(plate);
+    // the numeral crest over the lamp (the wide frame's lamp already reaches the frieze, so its crest sits on the frieze itself)
+    if (i < 6) { const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.113), decorMat(new THREE.MeshBasicMaterial({ map: crestTex(i), transparent: true, toneMapped: false }))); cr.position.set(0, h / 2 + 0.43, 0.03); f.add(cr); }
+    else { const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.158), decorMat(new THREE.MeshBasicMaterial({ map: crestTex(i), transparent: true, toneMapped: false }))); cr.position.set(0, 2.02 - FRAME_Y[i], 0.025); f.add(cr); }
+    // the plaque under the frame: five brass-ringed medallions, one per way to play, each over its own nameplate
+    const pw = w + 0.1, ph = 0.34, py = -h / 2 - 0.04 - ph / 2;
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.05), wood); plaque.position.set(0, py, 0.03); f.add(plaque);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.02, 0.014, 0.056), brass); trim.position.set(0, py + ph / 2, 0.03); f.add(trim);
+    const sp = Math.min(0.3, (pw - 0.12) / 5), strip = canvasTex(Math.round(pw * 420), 64, (c, cw, ch) => {
+      c.clearRect(0, 0, cw, ch); c.font = '600 21px "Oswald", Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      LABELS.forEach((txt, k) => { const x = cw / 2 + (k - 2) * sp * 420, tw = Math.min(sp * 420 - 6, 112); c.fillStyle = '#b08a38'; c.fillRect(x - tw / 2, 6, tw, ch - 12); c.strokeStyle = '#5c3f0e'; c.lineWidth = 2; c.strokeRect(x - tw / 2, 6, tw, ch - 12); c.fillStyle = '#2a1904'; c.font = `600 ${txt.length > 7 ? 17 : 20}px "Oswald", Georgia, sans-serif`; c.fillText(txt, x, ch / 2 + 1); });
+    });
+    const labels = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 64 / Math.round(pw * 420)), decorMat(new THREE.MeshBasicMaterial({ map: strip, transparent: true, toneMapped: false }))); labels.position.set(0, py - 0.105, 0.06); f.add(labels);
+    for (let k = 0; k < 5; k++) {
+      const m = { k: 0, pop: 0, g: new THREE.Group() }; m.g.position.set((k - 2) * sp, py + 0.045, 0.058); f.add(m.g);
+      const sock = new THREE.Mesh(new THREE.CircleGeometry(0.088, 30), new THREE.MeshBasicMaterial({ color: 0x080403 })); sock.position.z = -0.003; m.g.add(sock);
+      m.faceMat = new THREE.MeshBasicMaterial({ map: FACES[k], color: 0x222222, transparent: true, toneMapped: false }); const face = new THREE.Mesh(new THREE.CircleGeometry(0.074, 30), m.faceMat); face.position.z = 0.004; m.g.add(face);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.081, 0.0105, 10, 36), brass); ring.position.z = 0.006; m.g.add(ring);
+      m.glow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: glintTexM, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.glow.position.z = 0.02; m.g.add(m.glow);
+      st.meds.push(m);
+    }
     // the black velvet cover (pinned along the top edge; it gathers upward when pulled), with a gold fringe and two tassels
     st.velvet = new THREE.Group(); st.velvet.position.set(0, h / 2 - 0.015, 0.055); f.add(st.velvet);
     const vg = new THREE.PlaneGeometry(w - 0.03, h - 0.03, 14, 18); vg.translate(0, -(h - 0.03) / 2, 0);
     st.vMesh = new THREE.Mesh(vg, velvetMat); st.velvet.add(st.vMesh); st.vBase = vg.attributes.position.array.slice();
     st.fringe = new THREE.Mesh(new THREE.BoxGeometry(w - 0.03, 0.035, 0.012), gold); st.velvet.add(st.fringe);
     st.tassels = [-1, 1].map((sx) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 10), gold); m.rotation.z = Math.PI; m.userData.sx = sx; st.velvet.add(m); return m; });
-    // the wax seal: a gold disc with a raised rim and a drip, stamped over the lower part of the portrait
-    st.seal = new THREE.Group(); st.seal.position.set(0, -h * 0.18, 0.075); st.seal.scale.setScalar(0.0001); f.add(st.seal);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(0.2, w * 0.17), Math.min(0.2, w * 0.17), 0.024, 36), new THREE.MeshBasicMaterial({ color: 0xd9a93a, toneMapped: false })); disc.rotation.x = Math.PI / 2; st.seal.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(Math.min(0.16, w * 0.139), 0.012, 8, 36), new THREE.MeshBasicMaterial({ color: 0xf3cf6a, toneMapped: false })); rim.position.z = 0.014; st.seal.add(rim);
-    const core = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.113, w * 0.1), 30), new THREE.MeshBasicMaterial({ color: 0xb9852a, toneMapped: false })); core.position.z = 0.0135; st.seal.add(core);
-    const star = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.06, w * 0.053), 5), new THREE.MeshBasicMaterial({ color: 0xf6dd8c, toneMapped: false })); star.position.z = 0.015; st.seal.add(star);
-    const drip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 12), new THREE.MeshBasicMaterial({ color: 0xd9a93a, toneMapped: false })); drip.rotation.z = Math.PI; drip.position.set(0.06, -Math.min(0.2, w * 0.17) - 0.03, 0); st.seal.add(drip);
-    st.ring = glowPlane(0.9, 0.9, [255, 215, 140], 0); st.ring.position.set(0, -h * 0.18, 0.09); f.add(st.ring);
+    // the wax seal, pressed on the frame's lower corner
+    const sr = Math.min(0.15, w * 0.13); st.sealHome = new THREE.Vector3(w / 2 - 0.02, -h / 2 + 0.07, 0.085);
+    st.seal = buildSeal(sr); st.seal.position.copy(st.sealHome); st.seal.rotation.z = (i % 2 ? 0.25 : -0.2); st.seal.scale.setScalar(0.0001); f.add(st.seal);
+    st.ring = glowPlane(0.8, 0.8, [255, 215, 140], 0); st.ring.position.set(st.sealHome.x, st.sealHome.y, 0.1); f.add(st.ring);
     frames.push(st);
   });
 
-  // ---- red ropes between neighbouring frames, hung from brass knobs at the frame edges
-  const ropes = [];
+  // ---- velvet swags between neighbouring frames: a pleated drape hung from brass knobs at the frame edges, swaying in a draught
+  const swagMat = new THREE.MeshPhysicalMaterial({ color: 0x7e0f1c, roughness: 0.7, sheen: 1, sheenColor: new THREE.Color(0xd2505e), sheenRoughness: 0.4, emissive: 0x1c0206, side: THREE.DoubleSide });
+  const swags = [], NU = 30, NV = 5;
   for (let i = 0; i < frames.length - 1; i++) {
-    const a = frames[i], b = frames[i + 1], ay = FRAME_Y[i] + 0.3, by = FRAME_Y[i + 1] + 0.3;
+    const ay = FRAME_Y[i] + 0.3, by = FRAME_Y[i + 1] + 0.3;
     const xa = lx(FRAME_X[i] - FRAME_W[i] / 2 - 0.07), xb = lx(FRAME_X[i + 1] + FRAME_W[i + 1] / 2 + 0.07);
-    for (const [x, y] of [[xa, ay], [xb, by]]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 12), brass); k.position.set(x, y, 0.07); root.add(k); }
-    const mid = new THREE.Vector3((xa + xb) / 2, (ay + by) / 2 - 0.13, 0.1);
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(xa, ay, 0.07), new THREE.Vector3((xa * 2 + xb) / 3, (ay * 2 + by) / 3 - 0.1, 0.09), mid, new THREE.Vector3((xa + xb * 2) / 3, (ay + by * 2) / 3 - 0.1, 0.09), new THREE.Vector3(xb, by, 0.07)]);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.011, 8), redRope); tube.position.set(0, 0, 0); root.add(tube);
-    ropes.push({ mesh: tube, pivot: new THREE.Vector3(mid.x, ay, 0), phase: Math.random() * 6.28 });
+    for (const [x, y] of [[xa, ay], [xb, by]]) {
+      const k = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 12), brass); k.position.set(x, y, 0.07); root.add(k);
+      const rose = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 10), swagMat); rose.scale.set(1, 1, 0.6); rose.position.set(x, y - 0.012, 0.085); root.add(rose);        // the gathered end of the cloth
+    }
+    const geo = new THREE.PlaneGeometry(1, 1, NU, NV), mesh = new THREE.Mesh(geo, swagMat); mesh.frustumCulled = false; root.add(mesh);
+    const tassel = new THREE.Group(); { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.1, 10), gold); cone.rotation.z = Math.PI; cone.position.y = -0.05; tassel.add(cone); const knob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), gold); knob.position.y = 0.002; tassel.add(knob); } root.add(tassel);
+    swags.push({ geo, mesh, tassel, xa, xb, ay, by, phase: Math.random() * 6.28, drop: 0.075 + Math.random() * 0.02 });
   }
+  function updateSwags(tm) {
+    for (const sw of swags) {
+      const pos = sw.geo.attributes.position, wind = 0.6 + 0.4 * Math.sin(tm * 0.31 + sw.phase * 2);                        // a draught that comes and goes
+      for (let row = 0; row <= NV; row++) {
+        const v = row / NV;
+        for (let col = 0; col <= NU; col++) {
+          const u = col / NU, sag = Math.sin(Math.PI * u), x = sw.xa + (sw.xb - sw.xa) * u, yTop = sw.ay + (sw.by - sw.ay) * u - 0.085 * sag;
+          const depth = (0.04 + sw.drop * Math.pow(sag, 1.1)) * (1 + 0.07 * Math.sin(u * 22 + 1));                         // the drape is deepest in the middle, its lower edge scalloped
+          const pleat = 0.017 * Math.sin(u * Math.PI * 9 + v * 0.6) * (0.35 + 0.65 * v);                                    // vertical folds, deeper toward the hem
+          const flutter = 0.014 * wind * Math.sin(tm * 1.25 + u * 5 + sw.phase + v * 1.3) * (0.25 + sag) * v;               // the hem lifts and settles
+          const idx = (row * (NU + 1) + col) * 3;
+          pos.array[idx] = x + 0.008 * wind * Math.sin(tm * 0.8 + u * 3 + sw.phase) * v; pos.array[idx + 1] = yTop - v * depth; pos.array[idx + 2] = 0.088 + pleat + flutter + 0.03 * sag * (1 - v);
+        }
+      }
+      pos.needsUpdate = true; sw.geo.computeVertexNormals();
+      const mid = Math.floor(NU / 2), hem = (NV * (NU + 1) + mid) * 3; sw.tassel.position.set(pos.array[hem], pos.array[hem + 1] - 0.005, pos.array[hem + 2] + 0.004); sw.tassel.rotation.z = Math.sin(tm * 1.25 + sw.phase + 6.5) * 0.12 * wind;
+    }
+  }
+  updateSwags(0);
 
   // ---- the trophy case at the end of the row
   const trophies = [];
@@ -149,24 +249,24 @@ export function buildCampaignWall(portraits) {
   const dustState = { frame: 0, op: 0 };
 
   // ------------------------------------------------------------------------------------------ states and animation
-  const targetLight = { beaten: 0.6, current: 1, locked: 0.16 };
-  let time = 0, current = 0, states = [], ready = false;
+  const targetLight = { beaten: 0.88, current: 1, locked: 0.16 };
+  let time = 0, current = 0, states = [], badges = [], ready = false, topK = 0;
 
-  function applyInstant() { trophies.forEach((t, i) => { t.s = states[i] === 'beaten' ? 1 : 0; }); frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = 0; s.cover = st === 'beaten' ? 0 : 1; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.gray = st === 'beaten' ? 0.82 : 0; }); ready = false; }
+  const medFlags = (i) => badges[i] || [];
+  function setMeds(instant) { frames.forEach((s, i) => s.meds.forEach((m, k) => { const want = medFlags(i)[k] ? 1 : 0; if (instant) m.k = want; else if (m.k !== want) tween(m, 'k', want, 0.7, 0.2 * k); })); }
+  function applyInstant() { trophies.forEach((t, i) => { t.s = states[i] === 'beaten' ? 1 : 0; }); frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = 0; s.cover = st === 'beaten' ? 0 : 1; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); }); setMeds(true); topK = 0; ready = false; }
 
-  const hardState = { k: 0, want: 0 }, brassBase = brass.color.clone(), brassEmBase = brass.emissive.clone(), hardCol = new THREE.Color(0xff7a3a), hardEm = new THREE.Color(0x5a1a06);
   const api = {
     group: root, frames, fx: { time: 0 },
-    /** Hard Mode: the brass along the wall warms to ember, easing there (and back). */
-    setHard(on) { tween(hardState, 'k', on ? 1 : 0, 1.4, 0); },
-    /** Set what each chapter looks like. Before the first reveal the lights are off and the current chapter is still covered. */
-    setStates(list, cur) { states = list.slice(); current = cur; if (!ready) applyInstant(); },
+    /** Set what each chapter looks like and which badges it has earned (an array of five flags per chapter). Before the first reveal the lights are off and the current chapter is still covered. */
+    setStates(list, cur, flags) { states = list.slice(); current = cur; if (flags) badges = flags.map((b) => b.slice()); if (!ready) applyInstant(); },
     /** The lights come up one after another, left to right, then the current chapter's cover is pulled away. */
     reveal(opts = {}) {
       const base = opts.delay || 0; ready = true; T.length = 0;
       frames.forEach((s, i) => {
         const st = states[i] || 'locked', d = base + 0.16 * i;
         tween(s, 'light', targetLight[st], 0.9, d);
+        s.meds.forEach((m, k) => { m.k = 0; if (medFlags(i)[k]) tween(m, 'k', 1, 0.8, d + 0.6 + 0.12 * k, easeBack); });
         if (st === 'current') { tween(s, 'cover', 0, 1.25, base + 0.16 * frames.length + 0.2); dustState.frame = i; }
       });
       tween(dustState, 'op', 0.9, 1.8, base + 0.16 * frames.length + 0.4);
@@ -176,15 +276,21 @@ export function buildCampaignWall(portraits) {
     /** Put every frame straight into its final look (used when the camera returns to a wall that has already been revealed, behind a fade). */
     settle() {
       ready = true; T.length = 0; trophies.forEach((t, i) => { t.s = states[i] === 'beaten' ? 1 : 0; });
-      frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = targetLight[st]; s.cover = st === 'locked' ? 1 : 0; s.gray = st === 'beaten' ? 0.82 : 0; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.fxStamp = null; if (st === 'current') { dustState.frame = i; dustState.op = 0.9; } });
+      frames.forEach((s, i) => { const st = states[i] || 'locked'; s.light = targetLight[st]; s.cover = st === 'locked' ? 1 : 0; s.seal.scale.setScalar(st === 'beaten' ? 1 : 0.0001); s.fxStamp = null; if (st === 'current') { dustState.frame = i; dustState.op = 0.9; } }); setMeds(true);
     },
     /** Move the dust and the emphasis to another frame (the camera is sliding there). */
     focus(i) { tween(dustState, 'op', 0, 0.4); setTimeout(() => { dustState.frame = i; tween(dustState, 'op', states[i] === 'locked' ? 0 : 0.9, 0.9); }, 350); },
-    /** A win: the seal is stamped down, the portrait drains to grey, the next chapter's light rises and its cover is pulled away. */
+    /** A first clear: the seal is stamped down on the frame, the light eases to its steady level, the rival's trophy rises into the case. */
     stamp(i, onThud) {
       const s = frames[i]; states[i] = 'beaten'; s.seal.scale.setScalar(0.0001); s.fxStamp = { t: 0, thud: false, onThud };
-      tween(s, 'gray', 0.82, 1.2, 0.5); tween(s, 'light', targetLight.beaten, 1.4, 0.7);
+      tween(s, 'light', targetLight.beaten, 1.4, 0.7);
       if (trophies[i]) tween(trophies[i], 's', 1, 1.1, 1.5, easeBack);          // the rival's trophy rises into the case once the seal has landed
+    },
+    /** A newly earned badge: its medallion pops into the socket with a flash. */
+    award(i, mode, onThud) {
+      const s = frames[i], k = ['eight', 'nine', 'challenge', 'eightHard', 'nineHard'].indexOf(mode), m = s && s.meds[k]; if (!m) return;
+      if (!badges[i]) badges[i] = []; badges[i][k] = true; m.k = 0; m.pop = 1; tween(m, 'k', 1, 0.8, 0.15, easeBack); tween(m, 'pop', 0, 1.3, 0.15);
+      if (onThud) setTimeout(onThud, 330);
     },
     advance(i) { const s = frames[i]; if (!s) return; states[i] = 'current'; tween(s, 'light', 1, 1.0, 0); tween(s, 'cover', 0, 1.3, 0.35); tween(dustState, 'op', 0.9, 1.2, 0.5); dustState.frame = i; },
     /** Screen-space rectangle of a frame, for the click targets. */
@@ -205,8 +311,12 @@ export function buildCampaignWall(portraits) {
       }
       frames.forEach((s, i) => {
         const L = s.light, br = Math.max(0, Math.min(1, L));
-        s.portraitMat.color.setScalar(0.12 + 0.88 * br * (1 - s.gray * 0.0));
-        s.grayMat.opacity = s.gray * Math.min(1, br * 1.4); s.grayMat.color.setScalar(0.12 + 0.88 * br);
+        s.portraitMat.color.setScalar(0.12 + 0.88 * br);
+        for (const m of s.meds) {                                    // a medallion: dark in its socket until earned, then lit, with a flash and a pulse as it lands
+          const k = Math.max(0, Math.min(1, m.k)), kk = Math.max(0, m.k), lit = 0.2 + 0.8 * k;
+          m.faceMat.color.setScalar(lit * (0.15 + 0.85 * br)); m.g.scale.setScalar(1 + 0.18 * Math.max(0, kk - 1) + 0.12 * Math.sin(Math.min(1, m.pop) * Math.PI) * m.pop);
+          m.glow.material.opacity = (0.22 * k * br + 0.8 * m.pop * m.pop) * (0.85 + 0.15 * Math.sin(time * 1.7 + s.i + m.g.position.x * 9)); m.glow.visible = m.glow.material.opacity > 0.01;
+        }
         s.bulb.material.opacity = Math.min(1, br * 1.1); s.wash.material.opacity = 0.5 * br; s.spill.material.opacity = 0.34 * br;
         // the velvet: pulled up from the bottom as the cover value falls; it sways a little and ripples while it moves
         const c = s.cover, sc = 0.05 + 0.95 * c, vis = c > 0.002;
@@ -226,8 +336,8 @@ export function buildCampaignWall(portraits) {
         const fx = s.fxStamp;
         if (fx) {
           fx.t += dt; const lead = Math.min(1, fx.t / 0.32);
-          if (fx.t < 0.32) { const sc2 = 2.6 - 1.6 * easeIn3(lead); s.seal.scale.setScalar(sc2); s.seal.position.z = 0.075 + (1 - lead) * 0.5; }
-          else { const j = Math.min(1, (fx.t - 0.32) / 0.5), sc2 = 1 + 0.14 * Math.sin(j * Math.PI * 3) * Math.pow(1 - j, 2); s.seal.scale.setScalar(sc2); s.seal.position.z = 0.075; }
+          if (fx.t < 0.32) { const sc2 = 2.6 - 1.6 * easeIn3(lead); s.seal.scale.setScalar(sc2); s.seal.position.z = s.sealHome.z + (1 - lead) * 0.5; }
+          else { const j = Math.min(1, (fx.t - 0.32) / 0.5), sc2 = 1 + 0.14 * Math.sin(j * Math.PI * 3) * Math.pow(1 - j, 2); s.seal.scale.setScalar(sc2); s.seal.position.z = s.sealHome.z; }
           if (!fx.thud && fx.t >= 0.32) { fx.thud = true; s.ringT = 0; if (fx.onThud) fx.onThud(); }
           if (fx.t > 1.2) { s.fxStamp = null; s.seal.scale.setScalar(1); }
         }
@@ -243,9 +353,9 @@ export function buildCampaignWall(portraits) {
         const k = Math.max(0, t.s); t.holder.visible = k > 0.002; t.holder.scale.setScalar(Math.max(0.0001, k)); t.holder.rotation.y = Math.sin(time * 0.5 + t.ph) * 0.25;
         t.glint.material.opacity = Math.min(1, k) * (0.18 + 0.16 * Math.sin(time * 1.6 + t.ph)) * Math.min(1, states.length ? 1 : 0); t.glint.visible = k > 0.002;
       });
-      if (hardState.k !== hardState.applied) { hardState.applied = hardState.k; brass.color.copy(brassBase).lerp(hardCol, hardState.k); brass.emissive.copy(brassEmBase).lerp(hardEm, hardState.k); gold.color.setHex(0xe6b84c).lerp(hardCol, hardState.k * 0.6); }
       // ropes sway a touch
-      ropes.forEach((r) => { r.mesh.rotation.z = Math.sin(time * 0.7 + r.phase) * 0.012; r.mesh.position.y = Math.sin(time * 0.9 + r.phase) * 0.004; });
+      updateSwags(time);
+      { let sum = 0; frames.forEach((fr) => { sum += Math.max(0, Math.min(1, fr.light)); }); topK += (sum / frames.length - topK) * (1 - Math.exp(-dt * 4)); const dk = 0.14 + 0.86 * Math.min(1, topK * 1.25); for (const m of decor) m.color.setScalar(dk); }
       // dust
       const fr = frames[dustState.frame]; dust.material.opacity = dustState.op * 0.8;
       if (fr && dustState.op > 0.01) {

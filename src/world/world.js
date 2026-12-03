@@ -475,6 +475,13 @@ export class World {
       const out = orbit && a.ortho && !b.ortho;      // leaving the overhead on a reverse orbit (the win / lose shot)
       if (!out) { this._dressFade(1); this.room.dress.visible = true; }       // keep the room until the overhead camera has landed
       this._stage(name, this.state.view);
+      this._leaving = null;
+      if (!out && !(b.ortho && !a.ortho)) {
+        // props that belong only to the view being left (the winning ball and cue, the menu balls...) dissolve during the move instead of vanishing when it ends
+        const pr = [this.menuBalls.one, this.menuBalls.nine, this.menuEight, this.displayCue.group, this.resultBalls.eight, this.resultBalls.nine, this.resultCue.group];
+        const during = pr.filter((o) => o.visible); this._stage(name); const stays = new Set(pr.filter((o) => o.visible)); this._stage(name, this.state.view);
+        this._leaving = during.filter((o) => !stays.has(o));
+      }
       if (out) {
         // the view's own props (menu balls, display cue, the winning ball and cue) arrive late in the move, so none of them sits on the overhead table
         const pr = [this.menuBalls.one, this.menuBalls.nine, this.menuEight, this.displayCue.group, this.resultBalls.eight, this.resultBalls.nine, this.resultCue.group];
@@ -500,7 +507,19 @@ export class World {
   }
 
   /** Back to fully opaque (dressing, balls, cue) without changing what is shown. */
-  _restoreFade() { this._dressFade(1); this.balls.setFade(1); const v = this.cue.group.visible; this.cue.setOpacity(1); this.cue.group.visible = v; }
+  /** Fade a prop group (or a single mesh) to `f`, remembering each material's own transparency so it can be put back exactly. */
+  _propOpacity(o, f) {
+    o.traverse((m) => {
+      const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []; 
+      for (const mt of mats) {
+        if (mt.userData.po == null) mt.userData.po = { t: mt.transparent, o: mt.opacity, w: mt.depthWrite };
+        if (f >= 0.999) { mt.transparent = mt.userData.po.t; mt.opacity = mt.userData.po.o; mt.depthWrite = mt.userData.po.w; delete mt.userData.po; }
+        else { if (!mt.transparent) { mt.transparent = true; mt.needsUpdate = true; } mt.opacity = mt.userData.po.o * f; mt.depthWrite = f > 0.95 ? mt.userData.po.w : false; }
+      }
+    });
+  }
+  _restoreFade() { if (this._leaving) { for (const o of this._leaving) this._propOpacity(o, 1); this._leaving = null; }
+    this._dressFade(1); this.balls.setFade(1); const v = this.cue.group.visible; this.cue.setOpacity(1); this.cue.group.visible = v; }
 
   /** Fade the room's dressing as one (so it dissolves into the overhead painting instead of switching off). a = 1 restores it. */
   _dressFade(a, venue = this.room) {
@@ -626,9 +645,12 @@ export class World {
     this.persp.updateProjectionMatrix(); this.persp.updateMatrixWorld();
     this.camera = this.persp;
     this._syncPasses(cur);
+    if (this._leaving && this._leaving.length) { const g = Math.min(1, Math.max(0, (k - 0.25) / 0.6)), f = 1 - g * g * (3 - 2 * g); for (const o of this._leaving) this._propOpacity(o, f); }
     if (k >= 1) {
       const done = an.resolve;
       this.state = { view: this.state.view, cur: b, anim: null };
+      for (const o of this._leaving || []) this._propOpacity(o, 1);
+      this._leaving = null;
       this._stage(this.state.view); this._restoreFade();
       this.room.dress.visible = this.state.view !== 'gameplay';
       this._applyCamera(b);                       // hand over (to the ortho camera when the view is overhead)
@@ -670,7 +692,7 @@ export class World {
       { const g = Math.min(1, Math.max(0, (k - 0.1) / 0.3)); this._dressFade(g * g * (3 - 2 * g)); this.room.dress.visible = k > 0.1; }
       // the view's props arrive last, growing into place as the camera settles, while the match balls leave the table
       const g = Math.min(1, Math.max(0, (k - 0.5) / 0.3)), eb = g * g * (3 - 2 * g);
-      for (const r of this._outProps || []) { r.o.visible = g > 0; r.o.scale.copy(r.s).multiplyScalar(0.2 + 0.8 * eb); }
+      for (const r of this._outProps || []) { r.o.visible = g > 0; r.o.scale.copy(r.s).multiplyScalar(Math.max(0.0001, eb)); }
       if (this.state.view !== 'aim3d') { const g2 = Math.min(1, Math.max(0, (k - 0.4) / 0.25)), fb = 1 - g2 * g2 * (3 - 2 * g2); { const cv = this.cue.group.visible; this.balls.setFade(fb); this.cue.setOpacity(fb); this.cue.group.visible = cv && fb > 0.02; this.balls.group.visible = this.balls.group.visible && fb > 0.01; } }       // the match balls and cue melt away as the winning pair arrives
       this._setCeilings(k > 0.85);
     }

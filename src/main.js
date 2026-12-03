@@ -13,6 +13,7 @@ import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
 import { CHAPTER_REWARDS, CHALLENGES, HARD_REWARDS, LOOKS, lookOption, clothById, rewardLabel } from './campaign/rewards.js';
+import { shelfArt } from './ui/shelfart.js';
 import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
@@ -23,7 +24,7 @@ import { Progress } from './progress/progress.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
 import { loadTitleArt, playTitleCinematic } from './ui/titlecine.js';
-import { CampaignProgress } from './progress/campaign.js';
+import { CampaignProgress, MODES, MODE_LABEL, UNLOCKED_BY, isHard, gameMode } from './progress/campaign.js';
 import { CHAPTERS, chapterFor, SCENES, EPILOGUE, HARD_SCENE_TAG } from './campaign/chapters.js';
 import { VIEWS } from './world/views.js';
 
@@ -52,7 +53,8 @@ const titleArtReady = loadTitleArt().catch(() => null);        // decoded while 
 
 const progress = new Progress();
 const campaign = new CampaignProgress();
-let campRun = null;                                   // { i, replay, won } while a campaign match (or its results) is on screen
+let campRun = null;                                   // { i, mode, won, rewards, cleared } while a campaign match (or its results) is on screen
+let campPick = 'eight';                               // the match picked on the chapter shelf
 let campSel = -1, campMode = 'overview', campHitsRaf = 0;
 // Testing build: start at the top level so every cue, power and arena can be tried. Set to 0 to play the real progression.
 const TEST_LEVEL = 25;
@@ -186,14 +188,14 @@ function refreshContinue() {
   const btn = $('menu-continue'); if (!btn) return;
   saved = saved && Array.isArray(saved.balls) ? saved : null;
   btn.classList.toggle('hidden', !saved); document.querySelector('.menu-list').classList.toggle('has-save', !!saved);
-  if (saved) { const a = arenaById(saved.arena || 'walnut'); $('menu-continue-sub').textContent = saved.campaign ? `CAMPAIGN · CHAPTER ${saved.campaign.i + 1}${saved.campaign.hard ? ' · HARD' : ''} · ${saved.score[0]} – ${saved.score[1]}` : describeSave(saved, a && a.tier); }
+  if (saved) { const a = arenaById(saved.arena || 'walnut'); $('menu-continue-sub').textContent = saved.campaign ? `CAMPAIGN · CHAPTER ${saved.campaign.i + 1} · ${MODE_LABEL[saved.campaign.mode] || '8-BALL'} · ${saved.score[0]} – ${saved.score[1]}` : describeSave(saved, a && a.tier); }
   requestAnimationFrame(() => moveUnderline(hotItem && !hotItem.classList.contains('hidden') ? hotItem : firstItem()));
 }
 /** Store the match at the start of a turn (the game only offers a snapshot when everything is at rest). */
 function saveNow() {
   const snap = game.snapshotMatch(); if (!snap) return;
   snap.arena = campRun ? chap(campRun.i).arena : flowState.arena; snap.powersOn = flowState.powersOn;
-  snap.campaign = campRun ? { i: campRun.i, replay: !!campRun.replay, hard: !!campaign.hardMode } : null;          // a campaign match resumes into its chapter, so it keeps its place on the wall
+  snap.campaign = campRun ? { i: campRun.i, mode: campRun.mode } : null;          // a campaign match resumes into its chapter, so it keeps its place on the wall
   if (writeSave(snap)) { saved = readSave(); refreshContinue(); }
 }
 function discardSave() { clearSave(); saved = null; refreshContinue(); }
@@ -661,13 +663,16 @@ const flow = {
     $('res-ball-disc').setAttribute('fill', '#f4efe2');
     let challengeInfo = null;
     if (campRun) {
-      campRun.won = info.winner === 1; campRun.rewards = []; const hard = campaign.hardMode;
+      campRun.won = info.winner === 1; campRun.rewards = []; campRun.cleared = false; campRun.first = false; const m = campRun.mode, i = campRun.i;
       if (campRun.won) {
-        if (!campRun.replay) { campaign.win(campRun.i); campRun.rewards = hard ? progress.grantHard(campRun.i) : progress.grantChapter(campRun.i); campRun.finale = campRun.i === CHAPTERS.length - 1 && !hard && !campaign.epilogueSeen; }
-        if (!hard) {                                          // the chapter's optional challenge can be passed on any win, once
-          const c = CHALLENGES[campRun.i], got = progress.grantChallenge(campRun.i, game.matchStats || {}, info.score);
-          if (got.passed) { campaign.markBonus(campRun.i); campRun.rewards = campRun.rewards.concat(got.rewards); }
-          if (!campaign.bonus[campRun.i] || got.passed) challengeInfo = { name: c.name, text: c.text, passed: got.passed };
+        if (m === 'challenge') {                                // the challenge pays only when its objective is met
+          const c = CHALLENGES[i], got = progress.grantChallenge(i, game.matchStats || {}, info.score);
+          if (got.passed) { campRun.first = campaign.win(i, 'challenge').first; campRun.rewards = got.rewards; }
+          challengeInfo = { name: c.name, text: c.text, passed: got.passed };
+        } else {
+          const r = campaign.win(i, m); campRun.first = r.first; campRun.cleared = r.cleared;
+          campRun.rewards = isHard(m) ? progress.grantHard(i) : progress.grantChapter(i);
+          campRun.finale = r.cleared && i === CHAPTERS.length - 1 && !campaign.epilogueSeen;
         }
       }
     }
@@ -749,7 +754,7 @@ const flow = {
     this.busy = true; audio.unlock(); audio.play('tick');
     flowState.twoPlayer = !!d.twoPlayer; flowState.arena = d.arena || 'walnut'; flowState.powersOn = !!d.powersOn; flowState.mode = d.mode;
     const arena = arenaById(flowState.arena);
-    if (d.campaign && CHAPTERS[d.campaign.i]) { campaign.setHardMode(!!d.campaign.hard); campRun = { i: d.campaign.i, replay: !!d.campaign.replay, won: false, hard: !!d.campaign.hard }; }       // back into the chapter it was saved in
+    if (d.campaign && CHAPTERS[d.campaign.i]) { campRun = { i: d.campaign.i, mode: MODES.includes(d.campaign.mode) ? d.campaign.mode : d.campaign.hard ? 'eightHard' : 'eight', won: false }; }       // back into the chapter it was saved in
     on('menu-screen', false);
     $('fade').classList.add('on'); await sleep(reducedNow() ? 200 : 350);
     setRoom(arena.id);
@@ -803,7 +808,7 @@ const flow = {
     if (this.busy) return; this.busy = true;
     audio.unlock(); audio.play('tick');
     buildCampHits(); campMode = 'overview'; campSel = -1;
-    if (world) { world.campaign.setStates(campStates(), campaign.current); world.campaign.setHard(campaign.hardMode); }
+    if (world) world.campaign.setStates(campStates(), campaign.current, campBadges());
     on('menu-screen', false);
     const dur = 3.1, move = cam.go('campaign', dur, { via: CAMPAIGN_ENTER_VIA });
     await sleep(reducedNow() ? 0 : dur * 520);
@@ -813,59 +818,55 @@ const flow = {
     await showCampCard('overview');
     this.busy = false;
   },
+  /** BACK, from the wall or from a chapter's shelf, always returns to the main menu. */
   async campaignToMenu() {
     if (this.busy) return; this.busy = true;
-    audio.play('back'); $('camp-card').classList.remove('show'); on('campaign-screen', false);
+    audio.play('back'); hideCampPanels(); on('campaign-screen', false);
     if (world) world.campaign.dim();
-    const dur = 2.6, move = cam.go('menu', dur, { via: CAMPAIGN_ENTER_VIA });
+    const dur = campMode === 'focus' ? 2.9 : 2.6, move = cam.go('menu', dur, { via: campMode === 'focus' ? wallVia('menu') : CAMPAIGN_ENTER_VIA });
     await sleep(reducedNow() ? 0 : dur * 600); on('menu-screen', true); moveUnderline(firstItem()); refreshMenuCampaign();
-    await move; currentView = 'menu';
+    await move; currentView = 'menu'; campMode = 'overview'; campSel = -1;
     this.busy = false;
   },
   async focusChapter(i) {
     if (this.busy || i < 0 || i >= CHAPTERS.length || !$('campaign-screen').classList.contains('on')) return; this.busy = true;
-    audio.play('tick'); $('camp-card').classList.remove('show');
-    campMode = 'focus'; campSel = i;
+    audio.play('tick'); hideCampPanels();
+    campMode = 'focus'; campSel = i; campPick = defaultPick(i);
     const name = 'campaign' + (i + 1);
     if (world) world.campaign.focus(i);
     await cam.go(name, 1.7, world ? { via: wallVia(name) } : {});
     await showCampCard('focus', i);
     this.busy = false;
   },
-  /** The normal run <-> Hard Mode (opens when the first run is finished): the wall resets to the mode's chapters behind a brief fade, and its brass warms to ember. */
-  async toggleHard() {
-    if (this.busy || !campaign.hardAvailable) return; this.busy = true;
-    audio.play('tick'); $('camp-card').classList.remove('show');
-    $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 380);
-    campaign.setHardMode(!campaign.hardMode);
-    if (world) { world.campaign.setStates(campStates(), campaign.current); world.campaign.settle(); world.campaign.setHard(campaign.hardMode); }
-    campMode = 'overview'; campSel = -1; cam.cut('campaign'); await nextFrames(2);
-    $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 500);
-    refreshMenuCampaign(); await showCampCard('overview', -1); this.busy = false;
+  /** Pick a match on the chapter's shelf. */
+  pickMode(mode) {
+    if (campMode !== 'focus' || campSel < 0) return;
+    if (!campaign.available(campSel, mode)) { audio.play('deny'); shakeShelfItem(mode); return; }
+    if (campPick !== mode) audio.play('tick'); campPick = mode; paintShelf();
   },
   async campaignOverview() {
     if (this.busy) return; this.busy = true;
-    audio.play('tick'); $('camp-card').classList.remove('show'); campMode = 'overview'; campSel = -1;
+    audio.play('tick'); hideCampPanels(); campMode = 'overview'; campSel = -1;
     await cam.go('campaign', 1.7, world ? { via: wallVia('campaign') } : {});
     await showCampCard('overview');
     this.busy = false;
   },
-  /** BEGIN: the camera pushes in on the rival's frame, the screen dips through black, and the match opens on the venue's low entrance shot. */
-  async beginChapter(i) {
-    if (this.busy) return; this.busy = true;
-    const ch = chap(i), replay = campaign.state(i) === 'beaten';
+  /** PLAY: the camera pushes in on the rival's frame, the screen dips through black, and the match opens on the venue's low entrance shot. */
+  async beginChapter(i, mode = campPick) {
+    if (this.busy || !campaign.available(i, mode)) return; this.busy = true;
+    const ch = chap(i, mode);
     audio.unlock(); audio.play('tick');
-    if (!replay) campaign.attempt(i);
-    campRun = { i, replay, won: false, hard: campaign.hardMode };
-    $('camp-card').classList.remove('show'); on('campaign-screen', false); cancelAnimationFrame(campHitsRaf); campHitsRaf = 0;
+    if (!campaign.has(i, mode)) campaign.attempt(i);
+    campRun = { i, mode, won: false };
+    hideCampPanels(); on('campaign-screen', false); cancelAnimationFrame(campHitsRaf); campHitsRaf = 0;
     const push = cam.go('campaignIn' + (i + 1), 1.2);
     await sleep(reducedNow() ? 0 : 820); $('fade').classList.add('on'); await push; await sleep(340);
-    await playStory(i, ch);                                  // the rival's short typed intro on black, then up from black onto the entrance shot
+    await playStory(i, ch, mode);                            // the rival's short typed intro on black, then up from black onto the entrance shot
     if (world) world.campaign.dim();
     const arena = arenaById(ch.arena), p1 = settings.get('name1') || 'PLAYER 1';
-    game.names = [p1, ch.short]; flowState.twoPlayer = false; settings.set('mode', '8ball'); settings.set('difficulty', ch.difficulty);
+    game.names = [p1, ch.short]; flowState.twoPlayer = false; settings.set('mode', gameMode(mode)); settings.set('difficulty', ch.difficulty);
     venueUI(arena); audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');
-    game.startMatch({ mode: '8ball', difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
+    game.startMatch({ mode: gameMode(mode), difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
     applyPlayModes();
     setRoom(arena.id);
     cam.cut('entrance'); await nextFrames(4);
@@ -877,39 +878,41 @@ const flow = {
   },
   async retryChapter() {
     if (this.busy) return; this.busy = true;
-    const ch = chap(campRun.i); audio.play('tick'); on('results-screen', false);
+    const ch = chap(campRun.i, campRun.mode), mode = campRun.mode; audio.play('tick'); on('results-screen', false);
     campaign.attempt(campRun.i); campRun.won = false;
     $('fade').classList.add('on'); await sleep(320);
     game.names = [settings.get('name1') || 'PLAYER 1', ch.short];
-    game.startMatch({ mode: '8ball', difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
+    game.startMatch({ mode: gameMode(mode), difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
     applyPlayModes(); $('fade').classList.remove('on');
     await cam.go('gameplay', 1.1);
     hud.show(true); hud.layout(scene); game.release();
     this.busy = false;
   },
-  /** After a campaign match: back through black to the wall, the chapter's seal is stamped down, and the camera slides on to the next frame. */
+  /** After a campaign match: back through black to the wall. A first clear stamps the chapter's seal and slides on to the next frame; a new badge pops into the plaque; otherwise the camera settles on the chapter's shelf. */
   async resultsToCampaign() {
     if (this.busy) return; this.busy = true;
-    const i = campRun.i, replay = campRun.replay, finale = !!campRun.finale;
+    const i = campRun.i, mode = campRun.mode, cleared = !!campRun.cleared, gotBadge = !!campRun.first, finale = !!campRun.finale;
     audio.play('tick'); on('results-screen', false);
     $('fade').classList.add('on'); await sleep(440);
     game.stop(); game.paused = false; hud.show(false); audio.setTrack('menu'); flowState.twoPlayer = false;
     if (world) { setRoom('walnut'); document.body.dataset.arena = 'walnut'; }
-    const pre = campStates(); if (!replay) pre[i] = 'current';                    // the wall as it was before the win: this chapter lit and uncovered, not yet sealed
-    buildCampHits(); campMode = 'focus'; campSel = i; campRun = null;
-    if (world) { world.campaign.setStates(pre, i); world.campaign.settle(); }
+    const pre = campStates(); if (cleared) pre[i] = 'current';                    // the wall as it was before the win: this chapter lit and uncovered, not yet sealed
+    const preBadges = campBadges(); if (gotBadge) preBadges[i][MODES.indexOf(mode)] = false;
+    buildCampHits(); campMode = 'focus'; campSel = i; campPick = mode; campRun = null;
+    if (world) { world.campaign.setStates(pre, i, preBadges); world.campaign.settle(); }
     cam.cut('campaignIn' + (i + 1)); await nextFrames(3);
     $('fade').classList.remove('on');
     const move = cam.go('campaign' + (i + 1), 1.9);
     await sleep(reducedNow() ? 0 : 900);
-    if (!replay && world) { world.campaign.stamp(i, () => { audio.play('place'); if (scene.shake) scene.shake(7, 0.45); }); await sleep(2300); }
+    if (cleared && world) { world.campaign.stamp(i, () => { audio.play('place'); if (scene.shake) scene.shake(7, 0.45); }); await sleep(2300); }
+    if (gotBadge && world) { world.campaign.award(i, mode, () => audio.play('place')); await sleep(cleared ? 900 : 1500); }
     await move;
     audio.playVoice('w' + i);                                // the rival's parting line, as the wall settles
-    if (!replay && i < CHAPTERS.length - 1) {
+    if (cleared && i < CHAPTERS.length - 1) {
       if (world) world.campaign.advance(i + 1);
-      await sleep(1000); campSel = i + 1; if (world) world.campaign.focus(i + 1);
+      await sleep(1000); campSel = i + 1; campPick = defaultPick(i + 1); if (world) world.campaign.focus(i + 1);
       const name = 'campaign' + (i + 2); await cam.go(name, 2.0, world ? { via: wallVia(name) } : {});
-    } else if (!replay) {
+    } else if (cleared) {
       campMode = 'overview'; campSel = -1; await cam.go('campaign', 2.6, world ? { via: wallVia('campaign') } : {});
       if (finale) { await sleep(reducedNow() ? 0 : 600); $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 420); await playEpilogue(); campaign.markEpilogue(); $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 500); }
     }
@@ -951,12 +954,12 @@ function applyPlayModes() { game.setModes({ pool: false, wave: false }); }      
 // ------------------------------------------------------------------ menu / select / results buttons
 $('menu-play').addEventListener('click', () => flow.menuToSelect());
 $('menu-campaign').addEventListener('click', () => flow.menuToCampaign());
-$('camp-back').addEventListener('click', () => (campMode === 'focus' ? flow.campaignOverview() : flow.campaignToMenu()));
-$('cc-begin').addEventListener('click', () => { const i = Number($('cc-begin').dataset.i); if (campMode === 'overview') flow.focusChapter(i); else flow.beginChapter(i); });
-$('cc-hard').addEventListener('click', () => flow.toggleHard());
+$('camp-back').addEventListener('click', () => flow.campaignToMenu());
+$('shelf-back').addEventListener('click', () => flow.campaignToMenu());
+$('cc-begin').addEventListener('click', () => flow.focusChapter(Number($('cc-begin').dataset.i)));
+$('shelf-play').addEventListener('click', () => flow.beginChapter(campSel, campPick));
 $('cc-prev').addEventListener('click', () => flow.focusChapter(campSel - 1));
 $('cc-next').addEventListener('click', () => flow.focusChapter(campSel + 1));
-$('cc-overview').addEventListener('click', () => flow.campaignOverview());
 refreshMenuCampaign();
 $('menu-two').addEventListener('click', () => flow.menuToPlayers());
 $('menu-continue').addEventListener('click', () => flow.continueMatch());
@@ -1278,9 +1281,15 @@ function renderCareer() {
 
 // ------------------------------------------------------------------ campaign: the wall, its card, and the chapter flow
 const campStates = () => CHAPTERS.map((_, i) => campaign.state(i));
-const campBeaten = () => campaign.list.filter(Boolean).length;
-/** The chapter as it is played in the current mode (Hard Mode raises the rival's tier, the race and their powers). */
-const chap = (i) => chapterFor(i, campaign.hardMode);
+const campBadges = () => CHAPTERS.map((_, i) => campaign.badges(i));
+const campBeaten = () => campaign.beaten.filter(Boolean).length;
+/** The chapter as it is played in a given mode (a Hard match raises the rival's tier, the race and their powers; a 9-Ball race is a rack shorter). */
+const chap = (i, mode = 'eight') => chapterFor(i, isHard(mode), mode === 'nine' || mode === 'nineHard');
+/** What the shelf has picked when a chapter opens: the first standard match not yet won, else the first thing left to earn, else the 8-Ball match. */
+function defaultPick(i) {
+  if (campaign.state(i) === 'locked') return 'eight';
+  return MODES.find((m) => campaign.available(i, m) && !campaign.has(i, m)) || 'eight';
+}
 
 /** A typed scene on a black screen: the rival's portrait slides in, the lines type out, click or Space skips. `lines` is [[who, text], ...]. */
 async function playScene({ portrait, kicker, name, lines, race, emblem = false }) {
@@ -1308,11 +1317,11 @@ async function playScene({ portrait, kicker, name, lines, race, emblem = false }
   } finally { removeEventListener('pointerdown', onSkip); removeEventListener('keydown', onSkip); }
   $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 420); on('story-screen', false); scr.classList.remove('story-screen-in');
 }
-const playStory = (i, ch) => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${ch.hard ? ' · HARD MODE' : ''}`, name: ch.rival.toUpperCase(), lines: SCENES[i].map(([w, t], k) => [w, t, 's' + i + (k ? 'r' : 'n')]).concat(ch.hard ? [['', HARD_SCENE_TAG, 'hard']] : []), race: `${ch.venue.toUpperCase()} · FIRST TO ${ch.raceTo}` });
+const playStory = (i, ch, mode = 'eight') => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${mode === 'eight' ? '' : ' · ' + MODE_LABEL[mode]}`, name: ch.rival.toUpperCase(), lines: SCENES[i].map(([w, t], k) => [w, t, 's' + i + (k ? 'r' : 'n')]).concat(ch.hard ? [['', HARD_SCENE_TAG, 'hard']] : []), race: `${ch.venue.toUpperCase()} · ${mode === 'challenge' ? CHALLENGES[i].name.toUpperCase() + ' · ' : ''}FIRST TO ${ch.raceTo}` });
 const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t, k) => ['', t, 'e' + k]), race: '' });
 function refreshMenuCampaign() {
   const el = $('menu-campaign-sub'); if (!el) return;
-  el.textContent = (campaign.hardMode ? 'HARD · ' : '') + (campaign.done ? 'COMPLETE' : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW');
+  el.textContent = campaign.complete ? `${campaign.badgeCount} / ${campaign.badgeTotal} BADGES` : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW';
 }
 /** A camera path for a sideways slide along the wall: out from the wall and a touch up in the middle, so it arcs instead of sliding flat. */
 const wallVia = (name) => { const a = world.persp.position, b = VIEWS[name].pos; return [(a.x + b[0]) / 2, Math.max(a.y, b[1]) + 0.12, (a.z + b[2]) / 2 - 0.6]; };
@@ -1330,35 +1339,54 @@ function placeCampHits() {
   }
   campHitsRaf = requestAnimationFrame(placeCampHits);
 }
-/** Fade the card out, change its words while it is hidden, and bring it back. */
-async function showCampCard(mode, i = campSel) {
-  const card = $('camp-card'); card.classList.remove('show'); await sleep(card.dataset.ready ? 420 : 0); card.dataset.ready = '1';
-  const st = campStates(), hard = campaign.hardMode, ch = chap(Math.max(0, Math.min(CHAPTERS.length - 1, i < 0 ? 0 : i)));
-  card.classList.toggle('overview', mode === 'overview'); card.classList.toggle('hard', hard);
-  const hb = $('cc-hard'); hb.classList.toggle('hidden', !(mode === 'overview' && campaign.hardAvailable)); hb.textContent = hard ? 'BACK TO THE STANDARD RUN' : 'ENTER HARD MODE';
-  if (mode === 'overview') {
-    const cur = Math.min(campaign.current, CHAPTERS.length - 1), c = chap(cur);
-    $('cc-chap').textContent = hard ? 'THE CAMPAIGN · HARD MODE' : 'THE CAMPAIGN'; $('cc-state').textContent = `${campBeaten()} OF ${CHAPTERS.length} BEATEN`;
-    $('cc-title').textContent = campaign.done ? (hard ? 'LEGEND OF THE LEAGUE' : 'THE LEAGUE IS YOURS') : 'CLIMB THE WALL';
-    $('cc-vs').textContent = campaign.done ? 'ALL SEVEN RIVALS BEATEN' : `NEXT · CHAPTER ${cur + 1} · ${c.title.toUpperCase()}`;
-    $('cc-intro').textContent = campaign.done ? 'Every frame is sealed. Pick any chapter to play it again.' : hard ? 'The rivals have been practising: a tier tougher, a rack longer, and every one of them armed. Harder rivals pay rewards you have not seen.' : 'A hidden league where exploding trick shots are legal. Seven rivals, seven rooms, one champion. Choose a frame, or carry on where you left off.';
-    $('cc-pips').innerHTML = st.map((s) => `<u class="${s}"></u>`).join('');
-    $('cc-reward').innerHTML = ''; $('cc-challenge').innerHTML = campaign.hardAvailable && !hard ? `<b>HARD MODE</b> IS OPEN · ${campaign.bonus.filter(Boolean).length} OF ${CHAPTERS.length} CHALLENGES COMPLETE` : `<b>CHALLENGES</b> · ${campaign.bonus.filter(Boolean).length} OF ${CHAPTERS.length} COMPLETE`;
-    $('cc-begin').textContent = campaign.done ? 'REVISIT THE FINAL' : campaign.started || hard ? `CONTINUE · CHAPTER ${cur + 1}` : 'BEGIN THE CAMPAIGN'; $('cc-begin').disabled = false; $('cc-begin').dataset.i = cur;
-  } else {
-    const s = st[i];
-    $('cc-chap').textContent = `CHAPTER ${i + 1} OF ${CHAPTERS.length}${hard ? ' · HARD' : ''}`; $('cc-state').textContent = s === 'beaten' ? 'COMPLETED' : s === 'current' ? 'NEXT UP' : 'LOCKED';
-    $('cc-title').textContent = ch.title.toUpperCase();
-    $('cc-vs').textContent = `VS ${ch.rival.toUpperCase()} · ${ch.venue.toUpperCase()} · RACE TO ${ch.raceTo}`;
-    $('cc-intro').textContent = s === 'locked' ? 'The curtain stays drawn. Beat the rival before this one to open the door.' : s === 'beaten' ? ch.win : ch.intro;
-    $('cc-begin').textContent = s === 'locked' ? 'LOCKED' : s === 'beaten' ? 'PLAY AGAIN' : 'BEGIN CHAPTER'; $('cc-begin').disabled = s === 'locked'; $('cc-begin').dataset.i = i;
-    $('cc-prev').disabled = i === 0; $('cc-next').disabled = i === CHAPTERS.length - 1;
-    const list = (hard ? HARD_REWARDS : CHAPTER_REWARDS)[i].filter((r) => r.kind !== 'trophy');
-    $('cc-reward').innerHTML = `<b>${hard ? 'HARD REWARDS' : 'REWARDS'}</b> &nbsp;·&nbsp; ${list.map((r) => { const own = progress.owns(r.kind, r.id); return `<span class="${own ? 'got' : ''}">${own ? '&#10003; ' : ''}${rewardLabel(r, (id) => cueById(id).name).toUpperCase()}</span>`; }).join(' &nbsp;·&nbsp; ')}`;
-    const c = CHALLENGES[i], done = campaign.bonus[i];
-    $('cc-challenge').innerHTML = hard ? '' : `<span class="${done ? 'got' : ''}">${done ? '&#10003; ' : ''}<b>CHALLENGE</b> ${c.name.toUpperCase()}: ${c.text.toUpperCase()} &nbsp;·&nbsp; ${c.reward.map((r) => rewardLabel(r).toUpperCase()).join(' + ')}</span>`;
+const SHELF_NAME = { eight: '8-BALL', nine: '9-BALL', challenge: 'CHALLENGE', eightHard: '8-BALL HARD', nineHard: '9-BALL HARD' };
+function hideCampPanels() { $('camp-card').classList.remove('show'); $('camp-shelf').classList.remove('show'); }
+/** Fill the shelf for the open chapter: five items, their checks and locks, the picked one underlined, and what PLAY will do. */
+function paintShelf() {
+  const i = campSel, ch = CHAPTERS[i], st = campaign.state(i), box = $('sh-items');
+  if (box.dataset.i !== String(i)) {                                     // first paint of this chapter: build the five items
+    box.dataset.i = String(i);
+    box.innerHTML = MODES.map((m) => `<button type="button" class="sh-item" data-mode="${m}"><span class="sh-art"></span><span class="sh-name"></span><span class="sh-sub"></span></button>`).join('');
+    box.querySelectorAll('.sh-item').forEach((b) => b.addEventListener('click', () => flow.pickMode(b.dataset.mode)));
   }
-  card.classList.add('show');
+  box.querySelectorAll('.sh-item').forEach((b) => {
+    const m = b.dataset.mode, ok = campaign.available(i, m), done = campaign.has(i, m), need = campaign.waitingFor(i, m);
+    const locked = !ok; b.classList.toggle('locked', locked); b.classList.toggle('done', done); b.classList.toggle('sel', m === campPick && ok); b.setAttribute('aria-disabled', locked);
+    const art = b.querySelector('.sh-art'), key = (locked ? 'L' : 'U') + m;
+    if (art.dataset.k !== key) { art.innerHTML = shelfArt(m, { locked: !!need }); art.dataset.k = key; }
+    b.querySelector('.sh-name').innerHTML = SHELF_NAME[m] + (done ? ' <em class="chk" aria-label="completed">&#10003;</em>' : '');
+    b.querySelector('.sh-sub').textContent = m === 'challenge' ? CHALLENGES[i].name.toUpperCase() : need ? `WIN ${SHELF_NAME[need]} TO UNLOCK` : st === 'locked' ? 'LOCKED' : '';
+  });
+  const ok = campaign.available(i, campPick), playBtn = $('shelf-play');
+  playBtn.disabled = !ok; playBtn.textContent = st === 'locked' ? 'LOCKED' : 'PLAY';
+  const c = chap(i, campPick), pickNote = st === 'locked' ? 'Beat the rival before this one to open the door.'
+    : campPick === 'challenge' ? `${CHALLENGES[i].text}. Reward: ${CHALLENGES[i].reward.map((r) => rewardLabel(r, (id) => cueById(id).name)).join(' + ')}.`
+    : `${gameMode(campPick) === '9ball' ? '9-Ball' : '8-Ball'} · first to ${c.raceTo}${isHard(campPick) ? ' · a tier tougher, and they come armed' : ''}`;
+  $('sh-note').textContent = pickNote;
+  $('cc-prev').disabled = i === 0; $('cc-next').disabled = i === CHAPTERS.length - 1;
+}
+function shakeShelfItem(mode) { const b = document.querySelector(`.sh-item[data-mode="${mode}"]`); if (!b) return; b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+/** Fade the panel out, change its words while it is hidden, and bring back the right one: the wall overview, or one chapter's shelf. */
+async function showCampCard(mode, i = campSel) {
+  const card = $('camp-card'), shelf = $('camp-shelf'); hideCampPanels(); await sleep(card.dataset.ready ? 420 : 0); card.dataset.ready = '1';
+  if (mode === 'overview') {
+    const cur = Math.min(campaign.current, CHAPTERS.length - 1), st = campStates();
+    $('cc-chap').textContent = 'THE CAMPAIGN'; $('cc-state').textContent = `${campBeaten()} OF ${CHAPTERS.length} RIVALS BEATEN`;
+    $('cc-title').textContent = campaign.complete ? 'THE LEAGUE IS YOURS' : 'CLIMB THE WALL';
+    $('cc-intro').textContent = campaign.complete ? 'Every frame is sealed. Pick any rival to earn the badges you are missing.' : 'Beat seven rivals to open new chapters and earn badges.';
+    $('cc-pips').innerHTML = st.map((s, k) => `<button type="button" class="cc-chip ${s}${k === cur && !campaign.complete ? ' now' : ''}" data-i="${k}" aria-label="Chapter ${k + 1}: ${CHAPTERS[k].title}"${s === 'locked' ? ' disabled' : ''}><b>${s === 'beaten' ? '&#10003;' : k + 1}</b><small>${campaign.badges(k).filter(Boolean).length}/${MODES.length}</small></button>`).join('');
+    $('cc-pips').querySelectorAll('.cc-chip').forEach((b) => b.addEventListener('click', () => flow.focusChapter(Number(b.dataset.i))));
+    $('cc-bar').style.width = (100 * campaign.badgeCount / campaign.badgeTotal).toFixed(1) + '%';
+    $('cc-badges').innerHTML = `<b>${campaign.badgeCount}</b> OF ${campaign.badgeTotal} BADGES`;
+    const b = $('cc-begin'); b.textContent = campaign.complete ? 'REVISIT THE FINAL' : campaign.started ? `CONTINUE · CHAPTER ${cur + 1}` : 'BEGIN THE CAMPAIGN'; b.disabled = false; b.dataset.i = cur;
+    card.classList.add('show');
+  } else {
+    const ch = CHAPTERS[i], st = campaign.state(i);
+    $('sh-title').textContent = ch.title.toUpperCase();
+    $('sh-sub').textContent = `${ch.rival.toUpperCase()} · ${ch.venue.toUpperCase()}`;
+    $('camp-shelf').classList.toggle('locked', st === 'locked');
+    paintShelf(); shelf.classList.add('show');
+  }
 }
 /** The powers for a campaign match: the player's own loadout, and the rival's signature powers. */
 function campaignPowers(ch) {
@@ -1397,10 +1425,10 @@ addEventListener('keydown', (e) => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;
   if ($('campaign-screen').classList.contains('on')) {                                   // the campaign wall: arrows move between chapters, Enter begins, Escape steps back
     if (flow.busy) return;
-    if (e.key === 'Escape') { campMode === 'focus' ? flow.campaignOverview() : flow.campaignToMenu(); e.preventDefault(); }
+    if (e.key === 'Escape') { flow.campaignToMenu(); e.preventDefault(); }
     else if (e.key === 'ArrowRight') { flow.focusChapter(campMode === 'focus' ? campSel + 1 : Math.min(campaign.current, CHAPTERS.length - 1)); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { flow.focusChapter(campMode === 'focus' ? campSel - 1 : Math.min(campaign.current, CHAPTERS.length - 1)); e.preventDefault(); }
-    else if (e.key === 'Enter') { const b = $('cc-begin'); if (!b.disabled) b.click(); e.preventDefault(); }
+    else if (e.key === 'Enter') { const b = campMode === 'focus' ? $('shelf-play') : $('cc-begin'); if (!b.disabled) b.click(); e.preventDefault(); }
     return;
   }
   if (e.key === 'Escape') {

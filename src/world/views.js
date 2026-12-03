@@ -100,7 +100,7 @@ export const VIEWS = {
   // the Campaign wall (the south wall). The overview stands on the north side of the room looking south over the main table's far end, all
   // seven frames in view; each chapter view stands in front of its frame (the frame sits high in the picture, leaving room for the story card).
   campaign: {
-    pos: [0.1, 1.15, -2.15], target: [1.35, 0.5, WALL_Z], fov: 64,
+    pos: [0.1, 1.15, -2.15], target: [1.35, -0.15, WALL_Z], fov: 64,
     focus: 6.4, aperture: 0.0006, maxblur: 0.006,
     light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [1.6, 2.2, 1.2], kt: [1.6, 0.4, WALL_Z] },
   },
@@ -125,8 +125,8 @@ for (let i = 0; i < FRAME_X.length; i++) {
     light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [FRAME_X[i], 2.2, 1.2], kt: [FRAME_X[i], 0.4, WALL_Z] },
   };
   VIEWS['campaign' + (i + 1)] = {
-    pos: [FRAME_X[i] + 0.3, FRAME_Y[i] + 0.3, i === 6 ? -1.2 : -0.45], target: [FRAME_X[i], FRAME_Y[i] - 0.5, WALL_Z], fov: i === 6 ? 40 : 36,
-    focus: i === 6 ? 5.8 : 5.0, aperture: 0.0007, maxblur: 0.006,
+    pos: [FRAME_X[i] + 0.3, FRAME_Y[i] + 0.3, i === 6 ? -2.3 : -1.4], target: [FRAME_X[i], FRAME_Y[i] - (i === 6 ? 1.25 : 1.0), WALL_Z], fov: i === 6 ? 40 : 36,
+    focus: i === 6 ? 7.0 : 6.0, aperture: 0.0007, maxblur: 0.006,
     light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [FRAME_X[i], 2.2, 1.2], kt: [FRAME_X[i], 0.4, WALL_Z] },
   };
 }
