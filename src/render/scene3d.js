@@ -10,6 +10,7 @@ import { World } from '../world/world.js';
 import { planToThree } from '../world/table3d.js';
 import { R } from '../physics/constants.js';
 import { TABLE } from '../physics/table.js';
+import { CUSHION_W, RAIL_TOP } from '../world/dims.js';
 
 export class Scene3D {
   constructor(container) {
@@ -160,7 +161,11 @@ export class Scene3D {
     const tx = ball.x - dx * tipDist + sx * off, ty = ball.y - dy * tipDist + sy * off;
     w.cue.group.position.copy(planToThree(tx, ty, R + 0.003));
     // the butt trails behind the aim line and rides a few degrees high, like a real stroke
-    this._buttDir.set(-dx, 0.085, dy).normalize();
+    // ...and near a rail it rides high enough to pass OVER the wood (a real player raises the butt there), instead of cutting through the rail top
+    const ux = -dx, uy = -dy, far = 99;
+    const dWood = Math.min(ux > 1e-6 ? (TABLE.L + CUSHION_W - tx) / ux : ux < -1e-6 ? (tx + CUSHION_W) / -ux : far, uy > 1e-6 ? (TABLE.W + CUSHION_W - ty) / uy : uy < -1e-6 ? (ty + CUSHION_W) / -uy : far);
+    const slope = Math.min(0.78, Math.max(0.085, (RAIL_TOP + 0.016 - (R + 0.003)) / Math.max(0.03, dWood)));
+    this._buttDir.set(-dx, slope, dy).normalize();
     w.cue.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this._buttDir);
     w.cue.setOpacity(c.alpha == null ? 1 : c.alpha);
     w.cue.group.visible = (c.alpha == null ? 1 : c.alpha) > 0.02;

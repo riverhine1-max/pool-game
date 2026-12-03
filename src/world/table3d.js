@@ -247,7 +247,9 @@ export function buildTable() {
 
   // --- pockets: brass lip, leather cup, black well
   for (const p of TABLE.pockets) {
-    // (no brass lip or plate around the pocket: it sits plainly in the rail)
+    const lip = new THREE.Mesh(brassLip(p), brass);                  // the brass ring around the pocket (the plates beside it stay removed)
+    lip.name = 'brass-' + p.name;
+    g.add(lip);
     const r = p.kind === 'corner' ? VIS.corner : VIS.side;
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.16, 36, 1, true), leather);
     cup.position.copy(planToThree(p.x, p.y, -0.07));
