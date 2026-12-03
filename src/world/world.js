@@ -19,6 +19,7 @@ import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
 import { ballTexture, setBallSet } from './textures.js';
 import { VIEWS } from './views.js';
 import { buildCampaignWall } from './campaignwall.js';
+import { buildTrophyRoom } from './trophyroom.js';
 import { PORTRAITS } from '../campaign/portraits.js';
 
 
@@ -39,6 +40,8 @@ export function buildEnvironment(renderer) {
   return tex;
 }
 
+/** Camera views inside the Trophy Room (the hall is its own space, so the billiards room is hidden while one is on). */
+export const inTrophy = (n) => typeof n === 'string' && n.startsWith('troom');
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);   // gentle in and out
 const V3 = (a) => new THREE.Vector3(...a);
 
@@ -432,6 +435,7 @@ export class World {
   /** Show what belongs to the view; during a camera move, the props of both the view being left and the one being entered. */
   _stage(name, from = null) {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
+    if (this.trophyRoom) this.trophyRoom.group.visible = inTrophy(name) || (from != null && inTrophy(from));
     this.balls.group.visible = has('gameplay', 'entrance', 'card', 'aim3d');
     this.cue.group.visible = has('gameplay', 'aim3d') && !!this._cueWanted;
     if (this.aimGuide) this.aimGuide.visible = has('aim3d');
@@ -454,7 +458,7 @@ export class World {
     this._setCeilings(true);
     for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity; });
     this._restoreFade();
-    this.room.dress.visible = name !== 'gameplay';
+    this.room.dress.visible = name !== 'gameplay' && !inTrophy(name);
     this.state = { view: name, cur: this._viewState(name), anim: null };
     this._stage(name);
     this._applyLights(this._lightFor(name));
@@ -473,7 +477,7 @@ export class World {
       const a = this.state.cur, b = this._viewState(name);
       const d = Math.max(0.001, duration);
       const out = orbit && a.ortho && !b.ortho;      // leaving the overhead on a reverse orbit (the win / lose shot)
-      if (!out) { this._dressFade(1); this.room.dress.visible = true; }       // keep the room until the overhead camera has landed
+      if (!out) { this._dressFade(1); this.room.dress.visible = !(inTrophy(name) && inTrophy(this.state.view)); }       // keep the room until the overhead camera has landed
       this._stage(name, this.state.view);
       this._leaving = null;
       if (!out && !(b.ortho && !a.ortho)) {
@@ -603,6 +607,12 @@ export class World {
     }
   }
 
+  /** The Trophy Room is built the first time it is needed (it is a lot of geometry). */
+  ensureTrophyRoom() { if (!this.trophyRoom) { this.trophyRoom = buildTrophyRoom(PORTRAITS); this.scene.add(this.trophyRoom.group); } return this.trophyRoom; }
+  get trophyDoor() { return this.venues.walnut.trophyDoor; }
+  /** Swing the trophy-room doors to `to` (0 shut, 1 open) over `dur` seconds. */
+  animateDoor(to, dur = 1.3) { return new Promise((resolve) => { this._doorAnim = { from: this.trophyDoor.open, to, t: 0, dur: Math.max(0.01, dur), resolve }; }); }
+
   /** Cheer in the stands (only the World Championship Arena has a crowd). */
   cheer(fraction, dur) { if (this.calm.crowd) return; if (this.room && this.room.life) this.room.life.cheer(fraction, dur); }
   get crowdCheering() { return !!(this.room && this.room.life && this.room.life.cheering); }
@@ -610,6 +620,8 @@ export class World {
 
   update(dt) {
     this._tickPulse();
+    if (this.trophyRoom && this.trophyRoom.group.visible) this.trophyRoom.update(dt);
+    if (this._doorAnim) { const d = this._doorAnim; d.t += Math.min(dt, 0.1); const u = Math.min(1, d.t / d.dur), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; this.trophyDoor.setOpen(d.from + (d.to - d.from) * e); if (u >= 1) { this._doorAnim = null; d.resolve(); } }
     if (this.campaign && this.room === this.venues.walnut && this.room.dress.visible) this.campaign.update(dt);
     this._tickLamps(dt);
     if (this.room && this.room.tick && this.room.dress.visible) this.room.tick(Math.min(dt, 0.1), this.calm);        // a venue's own idle life (candles, bulbs, rain, the rolling ball)
@@ -652,7 +664,7 @@ export class World {
       for (const o of this._leaving || []) this._propOpacity(o, 1);
       this._leaving = null;
       this._stage(this.state.view); this._restoreFade();
-      this.room.dress.visible = this.state.view !== 'gameplay';
+      this.room.dress.visible = this.state.view !== 'gameplay' && !inTrophy(this.state.view);
       this._applyCamera(b);                       // hand over (to the ortho camera when the view is overhead)
       this._syncFloor();
       done();

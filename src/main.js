@@ -15,6 +15,7 @@ import { PORTRAITS } from './campaign/portraits.js';
 import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
 import { Shelf3D } from './ui/shelf3d.js';
+import { WALL_INFO, WALL_ORDER, MODES5, trophyInfo } from './world/trophyroom.js';
 import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
@@ -932,6 +933,56 @@ const flow = {
     this.busy = false;
   },
 
+  // ---- the Trophy Room: out of Career through a door in the west wall, into a hall of its own, wall by wall
+  async openTrophyRoom() {
+    if (this.busy || !world) return; this.busy = true;
+    audio.unlock(); audio.play('tick'); on('career-screen', false);
+    const room = world.ensureTrophyRoom(); room.level = 0; trophySync(true);
+    const toDoor = cam.go('trophyDoor', 2.2, { via: [-2.9, 1.1, 2.1] });                       // along the Career wall to the door
+    await toDoor; await sleep(reducedNow() ? 0 : 350);
+    audio.play('place'); await world.animateDoor(1, reducedNow() ? 0.05 : 1.5);                  // the doors swing inward, light spills out
+    const through = cam.go('trophyThrough', reducedNow() ? 0.3 : 2.4);                           // and the camera goes through
+    await sleep(reducedNow() ? 0 : 1850); $('fade').classList.add('on'); await through; await sleep(reducedNow() ? 0 : 200);
+    cam.cut('troomEntry'); fadeTrophyLight(0, true); await nextFrames(3);
+    $('fade').classList.remove('on'); fadeTrophyLight(1, false);                                  // up out of black inside the hall, the lights warming
+    trophyWall = 'N'; trophyFocus = null; paintTrophyUI(); on('trophy-screen', true); buildTrophyHits(); if (!trHitsRaf) trHitsRaf = requestAnimationFrame(placeTrophyHits);
+    await cam.go('troomN', reducedNow() ? 0.3 : 3.2);                                            // a slow walk in to the first wall
+    await revealTrophies('N');
+    this.busy = false;
+  },
+  async trophyGoWall(w) {
+    if (this.busy || !WALL_INFO[w] || w === trophyWall && !trophyFocus) return; this.busy = true;
+    audio.play('tick'); hideTrophyCard(); trophyFocus = null; trophyWall = w; paintTrophyUI();
+    await cam.go('troom' + w, reducedNow() ? 0.3 : 2.4);
+    await revealTrophies(w);
+    this.busy = false;
+  },
+  async trophyFocusSlot(s) {
+    if (this.busy) return; this.busy = true;
+    audio.play('tick'); trophyFocus = s; const room = world.trophyRoom, c = room.centerArr(s), n = room.normalArr(s.wall);
+    const flip = (trophyFlip = !trophyFlip), name = flip ? 'troomFocusA' : 'troomFocusB', pos = [c[0] + n[0] * 2.4, c[1] + n[1] * 2.4 + 0.1, c[2] + n[2] * 2.4];
+    VIEWS[name] = { pos, target: c, fov: 38, focus: 2.4, aperture: 0.0006, maxblur: 0.006, light: { key: 3.6, fill: 0.9, hemi: 0.8, env: 1.0, kp: [pos[0], 4.4, pos[2]], kt: c } };
+    hideTrophyCard(); await cam.go(name, reducedNow() ? 0.3 : 1.5);
+    const info = trophyInfo(s); $('tr-card-title').textContent = s.earned ? info.title : '? ? ?  ·  ' + (s.kind === 'match' ? 'LOCKED' : 'LOCKED');
+    $('tr-card-state').textContent = s.earned ? 'EARNED' : 'NOT YET EARNED'; $('tr-card-state').classList.toggle('locked', !s.earned); $('tr-card-how').textContent = s.earned ? info.how.replace(/^(WIN|PASS|CLEAR)/, 'EARNED BY: $1') : info.how;
+    $('tr-card').classList.add('show');
+    this.busy = false;
+  },
+  async trophyUnfocus() { if (this.busy || !trophyFocus) return; this.busy = true; hideTrophyCard(); trophyFocus = null; await cam.go('troom' + trophyWall, reducedNow() ? 0.3 : 1.4); this.busy = false; },
+  async closeTrophyRoom() {
+    if (this.busy) return; this.busy = true;
+    audio.play('back'); hideTrophyCard(); on('trophy-screen', false); cancelAnimationFrame(trHitsRaf); trHitsRaf = 0; trophyFocus = null;
+    $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 520);
+    cam.cut('trophyThrough'); fadeTrophyLight(0, true); await nextFrames(3);
+    $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 250);
+    await cam.go('trophyDoor', reducedNow() ? 0.3 : 2.2);                                         // back out through the doorway
+    audio.play('place'); await world.animateDoor(0, reducedNow() ? 0.05 : 1.2);
+    const back = cam.go('career', reducedNow() ? 0.3 : 2.0, { via: [-2.9, 1.1, 2.1] });
+    await sleep(reducedNow() ? 0 : 1300); positionBoardUI(); on('career-screen', true);
+    await back; currentView = 'career';
+    this.busy = false;
+  },
+
   // ---- cue collection
   cuesFrom: null,
   async openCues(fromScreen, fromView) {
@@ -991,6 +1042,12 @@ $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'pract
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-career').addEventListener('click', () => flow.openCareer());
 $('career-back').addEventListener('click', () => flow.closeCareer());
+$('career-trophies').addEventListener('click', () => flow.openTrophyRoom());
+$('tr-back').addEventListener('click', () => flow.closeTrophyRoom());
+$('tr-card-close').addEventListener('click', () => flow.trophyUnfocus());
+const wallStep = (d) => WALL_ORDER[(WALL_ORDER.indexOf(trophyWall) + d + WALL_ORDER.length) % WALL_ORDER.length];
+$('tr-prev').addEventListener('click', () => flow.trophyGoWall(wallStep(-1)));
+$('tr-next').addEventListener('click', () => flow.trophyGoWall(wallStep(1)));
 $('menu-settings').addEventListener('click', () => flow.menuToSettings());
 $('players-continue').addEventListener('click', () => flow.playersToSelect());
 $('players-back').addEventListener('click', () => flow.playersToMenu());
@@ -1290,6 +1347,49 @@ function renderCareer() {
 }
 
 
+// ------------------------------------------------------------------ the Trophy Room
+let trophyWall = 'N', trophyFocus = null, trHitsRaf = 0, trophyFlip = false;
+const SEEN_KEY = 'explodingpool.trophyseen.v1';
+const seenTrophies = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch { return new Set(); } };
+const markSeen = (k) => { try { const s = seenTrophies(); s.add(k); localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch { /* storage blocked */ } };
+/** What is earned, in the shape the hall wants: a flag for each of a chapter's five matches, and each rival's trophy. */
+const trophyEarned = () => ({ badges: CHAPTERS.map((_, i) => campaign.badges(i)), rivals: CHAPTERS.map((_, i) => progress.owns('trophy', i + 1)) });
+/** Fill the hall: what has been seen before is a trophy straight away; what is new waits as a shadow until its wall is revealed. */
+function trophySync() {
+  const room = world.ensureTrophyRoom(), full = trophyEarned(), seen = seenTrophies();
+  const keyOf = (i, k) => `m:${i}:${MODES5[k]}`, seenState = { badges: full.badges.map((row, i) => row.map((v, k) => v && seen.has(keyOf(i, k)))), rivals: full.rivals.map((v, i) => v && seen.has(`r:${i}`)) };
+  room.setEarned(seenState, { instant: true }); room.setEarned(full, { instant: false });
+  const all = full.badges.flat().every(Boolean) && full.rivals.every(Boolean); if (all && seen.has('g')) { const g = room.slots.find((x) => x.kind === 'grand'); if (g) { g.earned = true; g.pendingReveal = false; } }
+}
+/** Ease the hall's lights up (or down) so it warms rather than switching on. */
+function fadeTrophyLight(to, instant) {
+  const room = world.trophyRoom; if (!room) return; if (instant || reducedNow()) { room.level = to; return; }
+  const from = room.level, t0 = performance.now(), dur = 1400; const step = (now) => { const u = Math.min(1, (now - t0) / dur); room.level = from + (to - from) * (u * u * (3 - 2 * u)); if (u < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+async function revealTrophies(w) {
+  const room = world.trophyRoom; if (!room || !room.pendingOn(w)) return;
+  await sleep(reducedNow() ? 0 : 500);
+  const n = room.revealWall(w, (s) => { s.reveal.onSwap = (sl) => { audio.play('celebrate'); markSeen(sl.key); paintTrophyUI(); }; });
+  if (n) await sleep(reducedNow() ? 0 : 900 + n * 900);
+  paintTrophyUI();
+}
+function paintTrophyUI() {
+  const room = world.trophyRoom; if (!room) return; const w = trophyWall, here = room.slots.filter((s) => s.wall === w), got = here.filter((s) => s.earned || s.reveal).length;
+  $('tr-wall-name').textContent = WALL_INFO[w].name; $('tr-wall-count').textContent = `${here.filter((s) => s.earned).length} OF ${here.length} EARNED`;
+  const matches = room.slots.filter((s) => s.kind === 'match'); $('tr-total').innerHTML = `<b>${matches.filter((s) => s.earned).length}</b> OF ${matches.length} MATCH TROPHIES`; void got;
+}
+function hideTrophyCard() { $('tr-card').classList.remove('show'); }
+function buildTrophyHits() {
+  const box = $('tr-hits'); box.innerHTML = ''; const room = world.trophyRoom;
+  room.slots.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tr-hit'; b.dataset.i = i; b.setAttribute('aria-label', trophyInfo(s).title); b.addEventListener('click', () => { if ($('trophy-screen').classList.contains('on')) flow.trophyFocusSlot(s); }); box.appendChild(b); });
+}
+function placeTrophyHits() {
+  if (!$('trophy-screen').classList.contains('on')) { trHitsRaf = 0; return; }
+  const room = world.trophyRoom, hits = $('tr-hits').children;
+  room.slots.forEach((s, i) => { const h = hits[i]; if (!h) return; const show = !trophyFocus && s.wall === trophyWall && !flow.busy; if (!show) { h.style.display = 'none'; return; } const r = room.rect(s, (v) => world.project(v)); h.style.display = r.w < 14 ? 'none' : ''; h.style.left = r.x + 'px'; h.style.top = r.y + 'px'; h.style.width = r.w + 'px'; h.style.height = r.h + 'px'; });
+  trHitsRaf = requestAnimationFrame(placeTrophyHits);
+}
+
 // ------------------------------------------------------------------ campaign: the wall, its card, and the chapter flow
 const campStates = () => CHAPTERS.map((_, i) => campaign.state(i));
 const campBadges = () => CHAPTERS.map((_, i) => campaign.badges(i));
@@ -1457,6 +1557,12 @@ addEventListener('keydown', (e) => {
     else if (e.key === 'ArrowRight') { flow.focusChapter(campMode === 'focus' ? campSel + 1 : Math.min(campaign.current, CHAPTERS.length - 1)); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { flow.focusChapter(campMode === 'focus' ? campSel - 1 : Math.min(campaign.current, CHAPTERS.length - 1)); e.preventDefault(); }
     else if (e.key === 'Enter') { const b = campMode === 'focus' ? $('shelf-play') : $('cc-begin'); if (!b.disabled) b.click(); e.preventDefault(); }
+    return;
+  }
+  if ($('trophy-screen').classList.contains('on')) {                                      // the Trophy Room: arrows turn to the next wall, Escape steps back
+    if (flow.busy) return;
+    if (e.key === 'Escape') { trophyFocus ? flow.trophyUnfocus() : flow.closeTrophyRoom(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { flow.trophyGoWall(wallStep(1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { flow.trophyGoWall(wallStep(-1)); e.preventDefault(); }
     return;
   }
   if (e.key === 'Escape') {

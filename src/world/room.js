@@ -169,6 +169,43 @@ export function buildSignBoard() {
 
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * The doorway to the Trophy Room in the west wall (z 2.82 .. 3.98, floor to 1.35 m): a gilt frame, a brass sign, double doors that swing inward
+ * and a short lit passage behind them, so the camera can really go through. `setOpen(0..1)` swings the leaves.
+ */
+export function buildTrophyDoor() {
+  const g = new THREE.Group(); g.name = 'trophydoor';
+  const Z0 = 2.82, Z1 = 3.98, ZC = (Z0 + Z1) / 2, Y0 = -0.8, Y1 = 1.35, X0 = -5.2;
+  const brass = new THREE.MeshStandardMaterial({ color: 0xd4a94a, metalness: 1, roughness: 0.28, emissive: 0x3a2608, emissiveIntensity: 0.6 });
+  const wood = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 256, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 77, repeat: [1, 1] }), roughness: 0.4, clearcoat: 0.5, emissive: 0x120804 });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x1a0f0a, toneMapped: false });
+  const add = (m, w, h, d, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+  // the passage behind the doors: floor, ceiling, two sides, and a warm glowing end wall
+  add(new THREE.MeshBasicMaterial({ color: 0x2a1a10, toneMapped: false }), 1.8, 0.02, Z1 - Z0, X0 - 0.9, Y0 + 0.01, ZC);
+  add(dark, 1.8, 0.02, Z1 - Z0, X0 - 0.9, Y1 - 0.01, ZC);
+  add(new THREE.MeshBasicMaterial({ color: 0x3a2214, toneMapped: false }), 1.8, Y1 - Y0, 0.02, X0 - 0.9, (Y0 + Y1) / 2, Z0 - 0.01); add(new THREE.MeshBasicMaterial({ color: 0x3a2214, toneMapped: false }), 1.8, Y1 - Y0, 0.02, X0 - 0.9, (Y0 + Y1) / 2, Z1 + 0.01);
+  const glowC = document.createElement('canvas'); glowC.width = 64; glowC.height = 128; { const c = glowC.getContext('2d'), gr = c.createRadialGradient(32, 64, 2, 32, 64, 80); gr.addColorStop(0, '#ffe2a8'); gr.addColorStop(0.5, '#c88a3a'); gr.addColorStop(1, '#4a2a12'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }
+  const glowT = new THREE.CanvasTexture(glowC); glowT.colorSpace = THREE.SRGBColorSpace;
+  const end = new THREE.Mesh(new THREE.PlaneGeometry(Z1 - Z0, Y1 - Y0), new THREE.MeshBasicMaterial({ map: glowT, toneMapped: false })); end.rotation.y = Math.PI / 2; end.position.set(X0 - 1.8, (Y0 + Y1) / 2, ZC); g.add(end);
+  // the frame, the sign, the leaves
+  add(brass, 0.12, 0.09, Z1 - Z0 + 0.2, X0 + 0.04, Y1 + 0.05, ZC); add(brass, 0.1, Y1 - Y0, 0.09, X0 + 0.04, (Y0 + Y1) / 2, Z0 - 0.045); add(brass, 0.1, Y1 - Y0, 0.09, X0 + 0.04, (Y0 + Y1) / 2, Z1 + 0.045);
+  add(brass, 0.14, 0.03, Z1 - Z0 + 0.34, X0 + 0.05, Y1 + 0.13, ZC);
+  const signC = document.createElement('canvas'); signC.width = 512; signC.height = 96; { const c = signC.getContext('2d'); c.fillStyle = '#120806'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#c9a24a'; c.lineWidth = 4; c.strokeRect(6, 6, 500, 84); c.fillStyle = '#e8c466'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 46px "Cinzel", Georgia, serif'; c.letterSpacing = '8px'; c.fillText('TROPHY ROOM', 256, 50); }
+  const signT = new THREE.CanvasTexture(signC); signT.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.19), new THREE.MeshBasicMaterial({ map: signT, toneMapped: false })); sign.rotation.y = Math.PI / 2; sign.position.set(X0 + 0.11, Y1 + 0.36, ZC); g.add(sign);
+  const leaves = [];
+  for (const s of [-1, 1]) {                                  // hinged at the outer edges; s=-1 the near (z low) leaf, s=1 the far one
+    const hinge = new THREE.Group(); hinge.position.set(X0 + 0.01, 0, s < 0 ? Z0 + 0.03 : Z1 - 0.03); g.add(hinge);
+    const w = (Z1 - Z0) / 2 - 0.03, leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, Y1 - Y0, w), wood); leaf.position.set(0, (Y0 + Y1) / 2, (s < 0 ? 1 : -1) * w / 2); hinge.add(leaf);
+    for (let k = 0; k < 3; k++) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, w * 0.84), brass); rail.position.set(0.004, Y0 + 0.5 + k * 0.7, (s < 0 ? 1 : -1) * w / 2); hinge.add(rail); }
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), brass); knob.position.set(0.06, 0.2, (s < 0 ? 1 : -1) * (w - 0.08)); hinge.add(knob);
+    leaves.push({ hinge, sign: s });
+  }
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); spill.rotation.x = -Math.PI / 2; spill.position.set(X0 + 1.1, Y0 + 0.012, ZC); g.add(spill);
+  const api = { group: g, open: 0, spill, setOpen(k) { this.open = k; const a = k * 1.75; for (const l of leaves) l.hinge.rotation.y = l.sign < 0 ? -a : a; spill.material.opacity = 0.55 * k; } };
+  return api;
+}
+
 export function buildRoom() {
   const g = new THREE.Group(); g.name = 'room';
   // everything the overhead camera can't see lives in `dress`, so gameplay doesn't draw it
@@ -203,7 +240,15 @@ export function buildRoom() {
   }, { repeat: [6, 2] });
   const wallMat = new THREE.MeshStandardMaterial({ map: panelTex('#4a2410'), roughness: 0.75 });
   const north = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); north.position.set(1, 1.2, -2.7); dress.add(north);
-  const west = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), wallMat); west.rotation.y = Math.PI / 2; west.position.set(-5.2, 1.2, 0); dress.add(west);
+  // the west wall has a doorway in it (to the Trophy Room), at z 2.82 .. 3.98: a plane with a rectangular hole, mapped like the plain wall was
+  const west = (() => {
+    const sh = new THREE.Shape(); sh.moveTo(-7, -2); sh.lineTo(7, -2); sh.lineTo(7, 2); sh.lineTo(-7, 2); sh.lineTo(-7, -2);
+    const hole = new THREE.Path(); hole.moveTo(-3.98, -2); hole.lineTo(-2.82, -2); hole.lineTo(-2.82, 0.15); hole.lineTo(-3.98, 0.15); hole.lineTo(-3.98, -2); sh.holes.push(hole);
+    const geo = new THREE.ShapeGeometry(sh), pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 7) / 14, (pos.getY(i) + 2) / 4);
+    const m = new THREE.Mesh(geo, wallMat); m.rotation.y = Math.PI / 2; m.position.set(-5.2, 1.2, 0); dress.add(m); return m;
+  })();
+  void west;
+  const trophyDoor = buildTrophyDoor(); dress.add(trophyDoor.group);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); dress.add(south);
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), mat(0x050807, 0.9)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(1, 3.2, 0); ceiling.userData.ceiling = true; dress.add(ceiling);
   // wainscot rail + brass trim along the north wall
@@ -289,7 +334,7 @@ export function buildRoom() {
   const sprite = new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 });
   for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sprite); s.position.set(6 + Math.random() * 2, -0.3 + Math.random() * 2.2, -4 + Math.random() * 6); s.scale.setScalar(0.05 + Math.random() * 0.1); dress.add(s); }
 
-  return { group: g, dress, floorBase, art, life, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second };
+  return { group: g, dress, floorBase, art, life, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second, trophyDoor };
 }
 
 /**

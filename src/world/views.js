@@ -130,3 +130,17 @@ for (let i = 0; i < FRAME_X.length; i++) {
     light: { key: 2.6, fill: 0.7, hemi: 0.5, env: 0.35, kp: [FRAME_X[i], 2.2, 1.2], kt: [FRAME_X[i], 0.4, WALL_Z] },
   };
 }
+
+// ---- the Trophy Room: the doorway in the billiards room's west wall, the passage behind it, and the hall itself (well away at x = -40)
+const TX = -40, HALFR = 6.4;
+const hallLight = (cx, cz, tx, tz) => ({ key: 3.4, fill: 0.9, hemi: 0.8, env: 1.0, kp: [cx, 4.6, cz], kt: [tx, 1.6, tz] });
+VIEWS.trophyDoor = { pos: [-2.5, 0.8, 3.4], target: [-5.2, 0.5, 3.4], fov: 46, focus: 2.7, aperture: 0.0003, maxblur: 0.004, light: { key: 2.8, fill: 0.7, hemi: 0.5, env: 0.4, kp: [-3.6, 1.6, 3.9], kt: [-5.2, 0.4, 3.4] } };
+VIEWS.trophyThrough = { pos: [-6.7, 0.45, 3.4], target: [-7.4, 0.45, 3.4], fov: 56, focus: 1.2, aperture: 0.0, maxblur: 0.0, light: { key: 2.0, fill: 0.9, hemi: 0.6, env: 0.4, kp: [-6.2, 1.4, 3.4], kt: [-7.4, 0.4, 3.4] } };
+VIEWS.troomEntry = { pos: [TX, 1.7, 5.7], target: [TX, 1.9, -HALFR], fov: 56, focus: 8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX, 5.7, TX, -HALFR) };
+// each wall: the camera stands a little off-centre on the far side, looking square at it
+VIEWS.troomN = { pos: [TX, 2.0, 1.4], target: [TX, 2.3, -HALFR], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX, 1.4, TX, -HALFR) };
+VIEWS.troomE = { pos: [TX - 1.4, 2.0, 0], target: [TX + HALFR, 2.3, 0], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX - 1.4, 0, TX + HALFR, 0) };
+VIEWS.troomS = { pos: [TX, 1.85, -1.4], target: [TX, 2.0, HALFR], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX, -1.4, TX, HALFR) };
+VIEWS.troomW = { pos: [TX + 1.4, 2.0, 0], target: [TX - HALFR, 2.3, 0], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX + 1.4, 0, TX - HALFR, 0) };
+VIEWS.troomFocusA = { pos: [TX, 1.6, 0], target: [TX, 1.6, -4], fov: 36, focus: 2.4, aperture: 0.0006, maxblur: 0.006, light: hallLight(TX, 0, TX, -4) };      // set per trophy by main.js
+VIEWS.troomFocusB = { ...VIEWS.troomFocusA };

@@ -158,3 +158,15 @@ test('voices: every scene line, hard-mode tag, epilogue line and rival quote has
   for (const id of ids) { assert.ok(VOICE[id], 'missing clip ' + id); assert.ok(VOICE[id].d > 0.3 && VOICE[id].d < 12, id + ' length'); assert.ok(VOICE[id].src.startsWith('data:audio/mpeg;base64,')); }
   assert.equal(Object.keys(VOICE).length, ids.length, 'no stray clips');
 });
+
+import { trophyLayout, trophyInfo, WALL_INFO, MODES5 as TROPHY_MODES } from '../src/world/trophyroom.js';
+test('trophy room: 35 match trophies (5 per chapter), 7 rival trophies and the Grand Slam, each with a unique place and name, spread over four walls', () => {
+  const slots = trophyLayout();
+  assert.equal(slots.length, 43); assert.equal(new Set(slots.map((s) => s.key)).size, 43, 'unique keys');
+  const matches = slots.filter((s) => s.kind === 'match'); assert.equal(matches.length, 35);
+  for (let i = 0; i < 7; i++) assert.deepEqual(TROPHY_MODES.map((m) => matches.some((s) => s.chapter === i && s.mode === m)), [true, true, true, true, true], 'chapter ' + (i + 1));
+  assert.deepEqual([...new Set(slots.map((s) => s.wall))].sort(), ['E', 'N', 'S', 'W']); for (const w of ['N', 'E', 'S', 'W']) assert.ok(WALL_INFO[w].name);
+  assert.equal(new Set(slots.map((s) => trophyInfo(s).title)).size, 43, 'every trophy has its own name');
+  const spots = new Set(slots.map((s) => `${s.wall}:${s.u}:${s.y}`)); assert.equal(spots.size, 43, 'no two trophies share a niche');
+  assert.ok(trophyInfo(matches.find((s) => s.mode === 'challenge')).how.startsWith('PASS THE CHALLENGE'));
+});

@@ -1004,7 +1004,8 @@ body:has(#hud.show) #vignette { opacity: 1; }
 .cboard .car-powers .cp { padding: .6cqh .8cqw; font-size: 1.3cqw; letter-spacing: .06em; gap: .7cqw; color: #eadfc6; text-shadow: 0 .1cqw .2cqw #000; }
 .cboard .car-powers .cp svg, .cboard .car-powers .cp img { width: 2.3cqw; height: 2.3cqw; flex: none; }
 .cboard .car-next { margin: 0; padding: 1.1cqh 1.2cqw; font-size: 1.4cqw; letter-spacing: .14em; color: #eadfc6; text-shadow: 0 .1cqw .2cqw #000; }
-#career-back.c-back { left: 41%; width: 18%; bottom: 4%; font-size: 2cqw; padding: 1.2cqh 0; }
+#career-back.c-back { left: 24%; width: 18%; bottom: 4%; font-size: 2cqw; padding: 1.2cqh 0; }
+#career-trophies.c-trophy { position: absolute; left: 46%; width: 30%; bottom: 4%; font-size: 2cqw; padding: 1.2cqh 0; }
 
 /* ---- the main menu stays short: two-up rows for the lesser items */
 .menu-row { display: flex; align-items: baseline; gap: 2.4vw; }
@@ -1213,3 +1214,23 @@ body.rail-ui .english-pad .ep-l { display: none; }
   #cues-screen .cues-panel { width: min(60vw, 520px); }
   #cues-screen .cue-side { width: clamp(220px, 34%, 400px); top: 6%; }
 }
+
+/* ---- the Trophy Room: a title, a wall selector, click targets over the trophies, an info card and BACK */
+#trophy-screen { z-index: 12; }
+.tr-title { position: absolute; top: 3vh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 1.4vw; font-family: "Cinzel", Georgia, serif; font-size: clamp(16px, 3.4vh, 36px); letter-spacing: .26em; color: #f0dca0; text-shadow: 0 2px 14px rgba(0,0,0,.8); pointer-events: none; }
+.tr-title i { width: 5vw; height: 1px; background: linear-gradient(90deg, transparent, #c9a24a, transparent); }
+.tr-nav { position: absolute; top: 8.6vh; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2vw; }
+.tr-wall { text-align: center; min-width: 22vw; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
+.tr-wall b { display: block; font-size: clamp(14px, 2.8vh, 28px); font-weight: 500; letter-spacing: .24em; color: #fff3d0; } .tr-wall span { display: block; margin-top: .4vh; font-size: clamp(9px, 1.6vh, 15px); letter-spacing: .26em; color: #d9c48a; }
+#tr-hits { position: absolute; inset: 0; pointer-events: none; }
+.tr-hit { position: absolute; background: transparent; border: 0; padding: 0; cursor: pointer; border-radius: 6px; pointer-events: none; opacity: 0; transition: box-shadow .25s, background .25s; }
+#trophy-screen.on .tr-hit { pointer-events: auto; opacity: 1; }
+.tr-hit:hover, .tr-hit:focus-visible { outline: none; background: rgba(255,225,160,.06); box-shadow: inset 0 0 0 2px rgba(246,210,122,.8), 0 0 18px rgba(246,210,122,.3); }
+.tr-card { position: absolute; left: 50%; bottom: 11vh; transform: translate(-50%, 14px); width: min(70vw, 620px); padding: 2vh 2vw 2.2vh; text-align: center; border: 1px solid rgba(217,177,92,.6); border-radius: 10px; background: linear-gradient(180deg, rgba(18,12,8,.9), rgba(6,4,3,.94)); box-shadow: 0 10px 40px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .45s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
+.tr-card.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.tr-card h3 { margin: 0; font-size: clamp(16px, 3.2vh, 32px); font-weight: 500; letter-spacing: .12em; color: #f6ecd2; }
+.tr-state { margin-top: .8vh; font-size: clamp(10px, 1.8vh, 17px); letter-spacing: .3em; color: #9fe0a8; } .tr-state.locked { color: #cbbf9d; }
+.tr-card p { margin: 1vh 0 1.4vh; font-size: clamp(10px, 1.8vh, 17px); letter-spacing: .1em; line-height: 1.4; color: #d6ccb2; }
+.tr-bottom { position: absolute; left: 0; right: 0; bottom: 3vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; pointer-events: none; }
+.tr-bottom > * { pointer-events: auto; }
+.tr-total { padding: .9vh 1.4vw; border-radius: 999px; background: rgba(8,5,4,.78); border: 1px solid rgba(217,177,92,.45); font-size: clamp(10px, 1.8vh, 17px); letter-spacing: .24em; color: #e8d49a; } .tr-total b { color: #fff3c4; font-weight: 600; }
