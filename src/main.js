@@ -14,6 +14,7 @@ import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
 import { CHAPTER_REWARDS, CHALLENGES, HARD_REWARDS, LOOKS, lookOption, clothById, rewardLabel } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
+import { Shelf3D } from './ui/shelf3d.js';
 import { ARENAS, CAMPAIGN_ARENAS, arenaById, randomOpponent } from './world/arenas.js';
 import { drawBallFace } from './world/ballstyle.js';
 import { DailyStore, challengeFor, dayKey, secondsToReset, fmtClock, ATTEMPTS } from './progress/daily.js';
@@ -165,7 +166,7 @@ const venueUI = (arena) => {
   $('venue-caption').classList.toggle('long', arena.caption.length > 16);
 };
 // each arena has its own music: Rookie, Hustler, Elite, World Champ
-const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ', cornerbar: 'rookie', backroom: 'hustler', bowling: 'hustler', rooftop: 'elite' };
+const ARENA_TRACK = { walnut: 'rookie', break: 'hustler', prohall: 'elite', arena: 'champ', cornerbar: 'hustler', backroom: 'elite', bowling: 'hustler', rooftop: 'elite' };
 const flowState = { twoPlayer: false, mode: '8ball', arena: 'walnut', powersOn: settings.get('powersOn') === true };       // Power Rules: Powers Off unless the player chose otherwise
 // what each opponent brings: the stronger the arena, the more situational tools they carry
 // Elite brings one power (a different one each match), World Champ two; Rookie and Hustler none
@@ -1340,20 +1341,36 @@ function placeCampHits() {
   campHitsRaf = requestAnimationFrame(placeCampHits);
 }
 const SHELF_NAME = { eight: '8-BALL', nine: '9-BALL', challenge: 'CHALLENGE', eightHard: '8-BALL HARD', nineHard: '9-BALL HARD' };
-function hideCampPanels() { $('camp-card').classList.remove('show'); $('camp-shelf').classList.remove('show'); }
+let shelf3d = null, shelfFallback = false, shelfRaf = 0, shelfLast = 0, shelfHideAt = 0, shelfHover = null, shelfLocked = {};
+function ensureShelf3d() {
+  if (shelf3d || shelfFallback) return;
+  try { shelf3d = new Shelf3D($('sh-canvas')); } catch (e) { console.warn('shelf 3D unavailable, using flat art', e); shelfFallback = true; $('sh-canvas').style.display = 'none'; }
+}
+function shelfTick(now) {
+  const shown = $('camp-shelf').classList.contains('show');
+  if (!shown && now - shelfHideAt > 800) { shelfRaf = 0; return; }
+  shelfRaf = requestAnimationFrame(shelfTick);
+  if (!shelf3d || document.hidden) return;
+  const cv = $('sh-canvas'), cr = cv.getBoundingClientRect(), rects = {}, done = {};
+  document.querySelectorAll('.sh-item').forEach((b) => { const r = b.querySelector('.sh-art').getBoundingClientRect(); rects[b.dataset.mode] = { x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height }; done[b.dataset.mode] = b.classList.contains('done'); });
+  const dt = shelfLast ? (now - shelfLast) / 1000 : 0.016; shelfLast = now;
+  shelf3d.frame({ width: cr.width, height: cr.height, rects, pick: campPick, hover: shelfHover, locked: shelfLocked, done, dt });
+}
+function startShelf() { ensureShelf3d(); if (!shelfRaf) { shelfLast = 0; shelfRaf = requestAnimationFrame(shelfTick); } }
+function hideCampPanels() { $('camp-card').classList.remove('show'); if ($('camp-shelf').classList.contains('show')) shelfHideAt = performance.now(); $('camp-shelf').classList.remove('show'); }
 /** Fill the shelf for the open chapter: five items, their checks and locks, the picked one underlined, and what PLAY will do. */
 function paintShelf() {
   const i = campSel, ch = CHAPTERS[i], st = campaign.state(i), box = $('sh-items');
   if (box.dataset.i !== String(i)) {                                     // first paint of this chapter: build the five items
     box.dataset.i = String(i);
     box.innerHTML = MODES.map((m) => `<button type="button" class="sh-item" data-mode="${m}"><span class="sh-art"></span><span class="sh-name"></span><span class="sh-sub"></span></button>`).join('');
-    box.querySelectorAll('.sh-item').forEach((b) => b.addEventListener('click', () => flow.pickMode(b.dataset.mode)));
+    box.querySelectorAll('.sh-item').forEach((b) => { b.addEventListener('click', () => flow.pickMode(b.dataset.mode)); b.addEventListener('mouseenter', () => { shelfHover = b.dataset.mode; }); b.addEventListener('mouseleave', () => { if (shelfHover === b.dataset.mode) shelfHover = null; }); });
   }
   box.querySelectorAll('.sh-item').forEach((b) => {
     const m = b.dataset.mode, ok = campaign.available(i, m), done = campaign.has(i, m), need = campaign.waitingFor(i, m);
     const locked = !ok; b.classList.toggle('locked', locked); b.classList.toggle('done', done); b.classList.toggle('sel', m === campPick && ok); b.setAttribute('aria-disabled', locked);
-    const art = b.querySelector('.sh-art'), key = (locked ? 'L' : 'U') + m;
-    if (art.dataset.k !== key) { art.innerHTML = shelfArt(m, { locked: !!need }); art.dataset.k = key; }
+    shelfLocked[m] = !!need || st === 'locked';
+    if (shelfFallback) { const art = b.querySelector('.sh-art'), key = (locked ? 'L' : 'U') + m; if (art.dataset.k !== key) { art.innerHTML = shelfArt(m, { locked: !!need }); art.dataset.k = key; } }
     b.querySelector('.sh-name').innerHTML = SHELF_NAME[m] + (done ? ' <em class="chk" aria-label="completed">&#10003;</em>' : '');
     b.querySelector('.sh-sub').textContent = m === 'challenge' ? CHALLENGES[i].name.toUpperCase() : need ? `WIN ${SHELF_NAME[need]} TO UNLOCK` : st === 'locked' ? 'LOCKED' : '';
   });
@@ -1385,7 +1402,7 @@ async function showCampCard(mode, i = campSel) {
     $('sh-title').textContent = ch.title.toUpperCase();
     $('sh-sub').textContent = `${ch.rival.toUpperCase()} · ${ch.venue.toUpperCase()}`;
     $('camp-shelf').classList.toggle('locked', st === 'locked');
-    paintShelf(); shelf.classList.add('show');
+    ensureShelf3d(); paintShelf(); shelf.classList.add('show'); startShelf();
   }
 }
 /** The powers for a campaign match: the player's own loadout, and the rival's signature powers. */

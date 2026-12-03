@@ -114,12 +114,14 @@ export class AudioEngine {
     const fade = want === 'menu' ? 2.0 : 2.6, t = c.currentTime;
     if (cur) { this._fadeOut(cur, fade, false); this.pos[cur.id] = ((t - cur.startedAt) + cur.offset) % cur.buf.duration; }
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
-    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_TRIM[want], t + fade);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_TRIM[want] * (this.venue ? 1.6 : 1), t + fade);
     src.connect(g); g.connect(this.musicBus);
     const offset = (this.pos[want] || 0) % buf.duration;                  // resume where the track was left
     src.start(t, offset);
     this.cur = { id: want, src, gain: g, startedAt: t, offset, buf };
   }
+  /** In a campaign room the music is lifted so it can be heard over the room's own ambience (a jazz band in a bar), and eased back out of one. */
+  _musicLift() { const c = this.ctx, v = this.cur; if (!c || !v) return; const lift = this.venue ? 1.6 : 1; v.gain.gain.cancelScheduledValues(c.currentTime); v.gain.gain.setTargetAtTime((MUSIC_TRIM[v.id] || 1) * lift, c.currentTime, 0.9); }
   _fadeOut(v, dur, remember) {
     const c = this.ctx, t = c.currentTime;
     if (remember) this.pos[v.id] = ((t - v.startedAt) + v.offset) % v.buf.duration;
@@ -134,6 +136,7 @@ export class AudioEngine {
     const drop = () => { const v = this.venue; this.venue = null; if (!v) return; v.out.gain.setTargetAtTime(0, t, 0.45); setTimeout(() => v.stop(), 2800); };
     if (this.venue && (this.venue.id !== want || !on)) drop();
     if (want && on && !this.venue) { const b = buildVenueBed(c, this.noise, this.master, want); this.venue = { id: want, ...b }; b.out.gain.setTargetAtTime(0.85, t, 0.9); }
+    this._musicLift();
   }
   // ---- spoken lines (the story scenes and the rivals' quotes): decoded on first use, played through the effects bus, music ducked underneath
   get voiceOn() { return this.sfxOn && this.settings.get('voices') !== false; }

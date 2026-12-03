@@ -58,13 +58,13 @@ export function buildCampaignWall(portraits) {
     const words = ['THE LEAGUE', 'SEVEN RIVALS', 'ONE CHAMPION']; words.forEach((t, k) => { const x = (k + 0.5) * w / 3; c.letterSpacing = '14px'; c.fillText(t, x, h / 2 + 2); c.fillStyle = '#e0b45c'; const dx = (k + 1) * w / 3; c.save(); c.translate(dx, h / 2); c.rotate(Math.PI / 4); c.fillRect(-7, -7, 14, 14); c.restore(); });
   });
   friezeTex.wrapS = THREE.RepeatWrapping; friezeTex.repeat.set(len / 7.2, 1);
-  const frieze = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.46), decorMat(new THREE.MeshBasicMaterial({ map: friezeTex, toneMapped: false }))); frieze.position.set(lx(cx), 2.02, 0.012); root.add(frieze);
+  const frieze = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.46), decorMat(new THREE.MeshBasicMaterial({ map: friezeTex, toneMapped: false }))); frieze.position.set(lx(cx), 2.56, 0.012); root.add(frieze);
   const mold = (y, h, d, mat = wood, z = 0.03) => { const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, d), mat); m.position.set(lx(cx), y, z); root.add(m); return m; };
-  mold(1.775, 0.05, 0.06); const gl1 = mold(1.805, 0.016, 0.07, gold, 0.032); void gl1;
-  mold(2.27, 0.04, 0.06); mold(2.30, 0.016, 0.07, gold, 0.032);
-  mold(2.355, 0.07, 0.09); mold(2.41, 0.05, 0.13); mold(2.465, 0.06, 0.17); mold(2.505, 0.018, 0.19, gold, 0.095);
+  mold(2.305, 0.05, 0.06); mold(2.335, 0.016, 0.07, gold, 0.032);
+  mold(2.79, 0.04, 0.06); mold(2.82, 0.016, 0.07, gold, 0.032);
+  mold(2.875, 0.07, 0.09); mold(2.93, 0.05, 0.13); mold(2.985, 0.06, 0.17); mold(3.025, 0.018, 0.19, gold, 0.095);
   { const dg = new THREE.BoxGeometry(0.05, 0.05, 0.06), n = Math.floor(len / 0.11), im = new THREE.InstancedMesh(dg, wood, n), mt = new THREE.Matrix4();           // dentils under the cornice
-    for (let k = 0; k < n; k++) { mt.makeTranslation(lx(x0 + 0.06 + k * 0.11), 2.4, 0.075); im.setMatrixAt(k, mt); } root.add(im); }
+    for (let k = 0; k < n; k++) { mt.makeTranslation(lx(x0 + 0.06 + k * 0.11), 2.92, 0.075); im.setMatrixAt(k, mt); } root.add(im); }
 
   // ---- the five medallion faces (8-Ball, 9-Ball, Challenge, 8-Ball Hard, 9-Ball Hard), drawn once and shared by every plaque
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
@@ -113,6 +113,8 @@ export function buildCampaignWall(portraits) {
     c.strokeStyle = '#5a3c0c'; c.lineWidth = 3; c.stroke(); c.strokeStyle = 'rgba(255,240,190,.7)'; c.lineWidth = 1.5; c.strokeRect(34, 20, w - 68, h - 40);
     c.fillStyle = '#2a1706'; c.font = '700 44px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ROMAN[n], w / 2, h / 2 + 3);
   });
+  const glossTex = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w * 0.34, h * 0.3, 0, w * 0.34, h * 0.3, w * 0.62); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.5, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  const checkTex = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#e9b93f'; c.beginPath(); c.arc(32, 32, 31, 0, 7); c.fill(); c.strokeStyle = '#6a4608'; c.lineWidth = 3; c.stroke(); c.strokeStyle = '#1b2a10'; c.lineWidth = 8; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(17, 34); c.lineTo(28, 45); c.lineTo(47, 20); c.stroke(); });
   const glintTexM = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,236,170,1)'); g.addColorStop(0.35, 'rgba(255,210,120,.45)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
 
   // ---- one chapter window
@@ -132,17 +134,14 @@ export function buildCampaignWall(portraits) {
     const t = 0.05; bar(w + 2 * t, t, 0, h / 2 + t / 2); bar(w + 2 * t, t, 0, -h / 2 - t / 2); bar(t, h, -w / 2 - t / 2, 0); bar(t, h, w / 2 + t / 2, 0);
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), brass); s2.position.set(sx * (w / 2 + t / 2), sy * (h / 2 + t / 2), 0.07); f.add(s2); }
     // picture light over the frame, and the pool of light on the wall and the portrait
-    const lamp = new THREE.Group(); lamp.position.set(0, h / 2 + 0.2, 0.02); f.add(lamp);
+    const lamp = new THREE.Group(); lamp.position.set(0, h / 2 + 0.56, 0.02); f.add(lamp);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 8), brass); arm.rotation.x = Math.PI / 2; arm.position.set(0, 0, 0.11); lamp.add(arm);
     const bulbBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, Math.min(0.9, w * 0.6), 14), brass); bulbBar.rotation.z = Math.PI / 2; bulbBar.position.set(0, 0, 0.22); lamp.add(bulbBar);
     st.bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.min(0.88, w * 0.58), 10), new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, toneMapped: false })); st.bulb.rotation.z = Math.PI / 2; st.bulb.position.set(0, -0.016, 0.22); lamp.add(st.bulb);
     st.wash = glowPlane(w * 2.5, h * 1.7, [255, 190, 110], 0); st.wash.position.set(0, 0, 0.006); f.add(st.wash);
     st.spill = new THREE.Mesh(new THREE.PlaneGeometry(w, h * 0.62), new THREE.MeshBasicMaterial({ map: spillTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); st.spill.position.set(0, h * 0.19, 0.09); f.add(st.spill);
-    // the numeral crest over the lamp (the wide frame's lamp already reaches the frieze, so its crest sits on the frieze itself)
-    if (i < 6) { const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.113), decorMat(new THREE.MeshBasicMaterial({ map: crestTex(i), transparent: true, toneMapped: false }))); cr.position.set(0, h / 2 + 0.43, 0.03); f.add(cr); }
-    else { const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.158), decorMat(new THREE.MeshBasicMaterial({ map: crestTex(i), transparent: true, toneMapped: false }))); cr.position.set(0, 2.02 - FRAME_Y[i], 0.025); f.add(cr); }
-    // the plaque under the frame: five brass-ringed medallions, one per way to play, each over its own nameplate
-    const pw = w + 0.1, ph = 0.34, py = -h / 2 - 0.04 - ph / 2;
+    // the badge plaque over the frame: five brass-ringed medallions, one per way to play, each over its own nameplate
+    const pw = w + 0.1, ph = 0.38, py = h / 2 + 0.05 + ph / 2;
     const plaque = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.05), wood); plaque.position.set(0, py, 0.03); f.add(plaque);
     const trim = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.02, 0.014, 0.056), brass); trim.position.set(0, py + ph / 2, 0.03); f.add(trim);
     const sp = Math.min(0.3, (pw - 0.12) / 5), strip = canvasTex(Math.round(pw * 420), 64, (c, cw, ch) => {
@@ -154,7 +153,11 @@ export function buildCampaignWall(portraits) {
       const m = { k: 0, pop: 0, g: new THREE.Group() }; m.g.position.set((k - 2) * sp, py + 0.045, 0.058); f.add(m.g);
       const sock = new THREE.Mesh(new THREE.CircleGeometry(0.088, 30), new THREE.MeshBasicMaterial({ color: 0x080403 })); sock.position.z = -0.003; m.g.add(sock);
       m.faceMat = new THREE.MeshBasicMaterial({ map: FACES[k], color: 0x222222, transparent: true, toneMapped: false }); const face = new THREE.Mesh(new THREE.CircleGeometry(0.074, 30), m.faceMat); face.position.z = 0.004; m.g.add(face);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.081, 0.0105, 10, 36), brass); ring.position.z = 0.006; m.g.add(ring);
+      m.ringMat = new THREE.MeshStandardMaterial({ color: 0x4a3a1c, metalness: 1, roughness: 0.3, emissive: 0x000000 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.083, 0.0125, 12, 40), m.ringMat); ring.position.z = 0.007; m.g.add(ring);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.069, 0.006, 8, 40), m.ringMat); ring2.position.z = 0.004; m.g.add(ring2);
+      m.gloss = new THREE.Mesh(new THREE.CircleGeometry(0.07, 28), new THREE.MeshBasicMaterial({ map: glossTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.gloss.position.z = 0.012; m.g.add(m.gloss);
+      m.chk = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), new THREE.MeshBasicMaterial({ map: checkTex, transparent: true, toneMapped: false })); m.chk.position.set(0.07, -0.07, 0.025); m.chk.scale.setScalar(0.0001); m.g.add(m.chk);
       m.glow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: glintTexM, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); m.glow.position.z = 0.02; m.g.add(m.glow);
       st.meds.push(m);
     }
@@ -314,7 +317,8 @@ export function buildCampaignWall(portraits) {
         s.portraitMat.color.setScalar(0.12 + 0.88 * br);
         for (const m of s.meds) {                                    // a medallion: dark in its socket until earned, then lit, with a flash and a pulse as it lands
           const k = Math.max(0, Math.min(1, m.k)), kk = Math.max(0, m.k), lit = 0.2 + 0.8 * k;
-          m.faceMat.color.setScalar(lit * (0.15 + 0.85 * br)); m.g.scale.setScalar(1 + 0.18 * Math.max(0, kk - 1) + 0.12 * Math.sin(Math.min(1, m.pop) * Math.PI) * m.pop);
+          m.faceMat.color.setScalar((0.1 + 0.9 * k) * (0.15 + 0.85 * br)); m.g.scale.setScalar(1 + 0.18 * Math.max(0, kk - 1) + 0.12 * Math.sin(Math.min(1, m.pop) * Math.PI) * m.pop);
+          m.ringMat.color.setRGB(0.29 + 0.64 * k, 0.23 + 0.5 * k, 0.11 + 0.2 * k); m.ringMat.emissive.setRGB(0.3 * k, 0.2 * k, 0.04 * k); m.gloss.material.opacity = 0.7 * k * br; m.chk.scale.setScalar(Math.max(0.0001, kk * 1.0)); void lit;
           m.glow.material.opacity = (0.22 * k * br + 0.8 * m.pop * m.pop) * (0.85 + 0.15 * Math.sin(time * 1.7 + s.i + m.g.position.x * 9)); m.glow.visible = m.glow.material.opacity > 0.01;
         }
         s.bulb.material.opacity = Math.min(1, br * 1.1); s.wash.material.opacity = 0.5 * br; s.spill.material.opacity = 0.34 * br;

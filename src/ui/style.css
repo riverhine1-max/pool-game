@@ -1148,3 +1148,13 @@ body:has(#hud.show) #vignette { opacity: 1; }
 .camp-shelf .cc-arrow { flex: none; }
 .camp-card.overview .cc-intro { display: none; }
 .camp-card.overview { padding-bottom: 1.8vh; }
+/* the shelf's 3D canvas sits over the items (and a little above them, so a lifted trophy and its glow are not clipped); the items' own slots just reserve the space */
+.sh-case .sh-canvas { position: absolute; left: 0; top: -16vh; width: 100%; height: calc(100% + 16vh); z-index: 3; pointer-events: none; }
+.sh-art { aspect-ratio: 100 / 118; }
+.sh-item .sh-art svg { display: block; }
+.sh-name .chk { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1b8, #d9a53a 70%); color: #2a1a04; font-size: .8em; font-weight: 700; text-shadow: none; box-shadow: 0 0 .8vw rgba(246,210,122,.55); }
+.sh-item.done .sh-name { color: #f6dc94; }
+.sh-item.sel .sh-name { background: linear-gradient(180deg, #f6dc94, #c99a40); color: #1b1204; border-radius: 999px; padding: .5vh 1.1vw; text-shadow: none; box-shadow: 0 0 1.6vw rgba(246,210,122,.55), 0 2px 6px rgba(0,0,0,.5); }
+.sh-item.sel .sh-name .chk { background: #1b3a1f; color: #f6f0c8; box-shadow: none; }
+.sh-item.sel .sh-sub::after { display: none; }
+.sh-item:not(.sel):not(.locked):not(.done) .sh-name { color: #e6d6ac; }
