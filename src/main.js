@@ -137,6 +137,12 @@ function positionBoardUI() {
   if (settingsMode === 'floating') floatBoard($('settings-board')); else placeBoard($('settings-board'));
   requestAnimationFrame(() => placePills());       // the pills follow the board's size
 }
+/** While a camera move is still going, keep the board panel glued to the 3D board (it is placed by projecting the board), and once the move has settled put it exactly in place. */
+async function settleBoards(move) {
+  let live = true; const tick = () => { if (!live) return; positionBoardUI(); requestAnimationFrame(tick); }; tick();
+  try { await move; } finally { live = false; }
+  positionBoardUI(); requestAnimationFrame(positionBoardUI);
+}
 function relayout() { applyMargins(); scene.resize(); hud.layout(scene); if (currentView === 'select' || currentView === 'daily' || currentView === 'career' || $('settings-screen').classList.contains('on')) positionBoardUI(); moveUnderline(hotItem); }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayout, 80); });
 
@@ -708,7 +714,7 @@ const flow = {
     const dur = 2.6, move = cam.go('daily', dur, { via: DAILY_VIA });            // down the room, round the near end of the main table, to the back table
     await sleep(reducedNow() ? 0 : dur * 720);
     positionBoardUI(); on('daily-screen', true);
-    await move;
+    await settleBoards(move);
     this.busy = false;
   },
   async dailyToMenu() {
@@ -742,7 +748,7 @@ const flow = {
     renderDaily();
     const move = cam.go('daily', 2.6);
     await sleep(reducedNow() ? 0 : 1800); positionBoardUI(); on('daily-screen', true);
-    await move;
+    await settleBoards(move);
     this.busy = false;
   },
 
@@ -802,7 +808,7 @@ const flow = {
     const dur = 2.0, move = cam.go('career', dur, { via: CAREER_VIA });             // the camera turns round, away from the table, to the wall behind it
     await sleep(reducedNow() ? 0 : dur * 700);
     positionBoardUI(); on('career-screen', true);
-    await move;
+    await settleBoards(move);
     this.busy = false;
   },
   async closeCareer() {
@@ -937,16 +943,14 @@ const flow = {
   async openTrophyRoom() {
     if (this.busy || !world) return; this.busy = true;
     audio.unlock(); audio.play('tick'); on('career-screen', false);
-    const room = world.ensureTrophyRoom(); room.level = 0; trophySync(true);
-    const toDoor = cam.go('trophyDoor', 2.2, { via: [-2.9, 1.1, 2.1] });                       // along the Career wall to the door
-    await toDoor; await sleep(reducedNow() ? 0 : 350);
-    audio.play('place'); await world.animateDoor(1, reducedNow() ? 0.05 : 1.5);                  // the doors swing inward, light spills out
-    const through = cam.go('trophyThrough', reducedNow() ? 0.3 : 2.4);                           // and the camera goes through
-    await sleep(reducedNow() ? 0 : 1850); $('fade').classList.add('on'); await through; await sleep(reducedNow() ? 0 : 200);
-    cam.cut('troomEntry'); fadeTrophyLight(0, true); await nextFrames(3);
-    $('fade').classList.remove('on'); fadeTrophyLight(1, false);                                  // up out of black inside the hall, the lights warming
-    trophyWall = 'N'; trophyFocus = null; paintTrophyUI(); on('trophy-screen', true); buildTrophyHits(); if (!trHitsRaf) trHitsRaf = requestAnimationFrame(placeTrophyHits);
-    await cam.go('troomN', reducedNow() ? 0.3 : 3.2);                                            // a slow walk in to the first wall
+    const room = world.ensureTrophyRoom(); room.level = 0; trophySync();
+    const toDoor = cam.go('trophyDoor', reducedNow() ? 0.3 : 2.2, { via: [-2.9, 1.1, 2.1] });     // along the Career wall to the door
+    fadeTrophyLight(1, false);                                                                        // the hall's lights come up as the camera arrives
+    await toDoor; await sleep(reducedNow() ? 0 : 300);
+    audio.play('place'); await world.animateDoor(1, reducedNow() ? 0.05 : 1.5);                      // the doors swing inward, light spills out
+    trophyWall = 'N'; trophyFocus = null; paintTrophyUI();
+    await cam.go('troomN', reducedNow() ? 0.3 : 3.8);                                                // and the camera flies in through the doorway, down the passage and into the hall
+    on('trophy-screen', true); buildTrophyHits(); if (!trHitsRaf) trHitsRaf = requestAnimationFrame(placeTrophyHits);
     await revealTrophies('N');
     this.busy = false;
   },
@@ -972,14 +976,12 @@ const flow = {
   async closeTrophyRoom() {
     if (this.busy) return; this.busy = true;
     audio.play('back'); hideTrophyCard(); on('trophy-screen', false); cancelAnimationFrame(trHitsRaf); trHitsRaf = 0; trophyFocus = null;
-    $('fade').classList.add('on'); await sleep(reducedNow() ? 0 : 520);
-    cam.cut('trophyThrough'); fadeTrophyLight(0, true); await nextFrames(3);
-    $('fade').classList.remove('on'); await sleep(reducedNow() ? 0 : 250);
-    await cam.go('trophyDoor', reducedNow() ? 0.3 : 2.2);                                         // back out through the doorway
+    await cam.go('troomEntry', reducedNow() ? 0.3 : 1.3);                                             // turn to the doorway
+    await cam.go('trophyDoor', reducedNow() ? 0.3 : 2.8);                                             // and fly back out through it
     audio.play('place'); await world.animateDoor(0, reducedNow() ? 0.05 : 1.2);
     const back = cam.go('career', reducedNow() ? 0.3 : 2.0, { via: [-2.9, 1.1, 2.1] });
     await sleep(reducedNow() ? 0 : 1300); positionBoardUI(); on('career-screen', true);
-    await back; currentView = 'career';
+    await settleBoards(back); currentView = 'career'; fadeTrophyLight(0, true); positionBoardUI();
     this.busy = false;
   },
 

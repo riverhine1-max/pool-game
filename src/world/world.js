@@ -42,6 +42,8 @@ export function buildEnvironment(renderer) {
 
 /** Camera views inside the Trophy Room (the hall is its own space, so the billiards room is hidden while one is on). */
 export const inTrophy = (n) => typeof n === 'string' && n.startsWith('troom');
+/** The hall is drawn from the door in the west wall onward (it is joined to the billiards room, so the room stays drawn too). */
+const showHall = (n) => inTrophy(n) || n === 'trophyDoor';
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);   // gentle in and out
 const V3 = (a) => new THREE.Vector3(...a);
 
@@ -435,7 +437,7 @@ export class World {
   /** Show what belongs to the view; during a camera move, the props of both the view being left and the one being entered. */
   _stage(name, from = null) {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
-    if (this.trophyRoom) this.trophyRoom.group.visible = inTrophy(name) || (from != null && inTrophy(from));
+    if (this.trophyRoom) this.trophyRoom.group.visible = showHall(name) || (from != null && showHall(from));
     this.balls.group.visible = has('gameplay', 'entrance', 'card', 'aim3d');
     this.cue.group.visible = has('gameplay', 'aim3d') && !!this._cueWanted;
     if (this.aimGuide) this.aimGuide.visible = has('aim3d');
@@ -458,7 +460,7 @@ export class World {
     this._setCeilings(true);
     for (const v of Object.values(this.venues)) if (v.fades) for (const f of v.fades) f.traverse((m) => { if (m.material) m.material.opacity = m.userData.baseOpacity == null ? 1 : m.userData.baseOpacity; });
     this._restoreFade();
-    this.room.dress.visible = name !== 'gameplay' && !inTrophy(name);
+    this.room.dress.visible = name !== 'gameplay';
     this.state = { view: name, cur: this._viewState(name), anim: null };
     this._stage(name);
     this._applyLights(this._lightFor(name));
@@ -477,7 +479,7 @@ export class World {
       const a = this.state.cur, b = this._viewState(name);
       const d = Math.max(0.001, duration);
       const out = orbit && a.ortho && !b.ortho;      // leaving the overhead on a reverse orbit (the win / lose shot)
-      if (!out) { this._dressFade(1); this.room.dress.visible = !(inTrophy(name) && inTrophy(this.state.view)); }       // keep the room until the overhead camera has landed
+      if (!out) { this._dressFade(1); this.room.dress.visible = true; }       // keep the room until the overhead camera has landed
       this._stage(name, this.state.view);
       this._leaving = null;
       if (!out && !(b.ortho && !a.ortho)) {
@@ -664,7 +666,7 @@ export class World {
       for (const o of this._leaving || []) this._propOpacity(o, 1);
       this._leaving = null;
       this._stage(this.state.view); this._restoreFade();
-      this.room.dress.visible = this.state.view !== 'gameplay' && !inTrophy(this.state.view);
+      this.room.dress.visible = this.state.view !== 'gameplay';
       this._applyCamera(b);                       // hand over (to the ortho camera when the view is overhead)
       this._syncFloor();
       done();

@@ -186,7 +186,7 @@ export function buildTrophyDoor() {
   add(new THREE.MeshBasicMaterial({ color: 0x3a2214, toneMapped: false }), 1.8, Y1 - Y0, 0.02, X0 - 0.9, (Y0 + Y1) / 2, Z0 - 0.01); add(new THREE.MeshBasicMaterial({ color: 0x3a2214, toneMapped: false }), 1.8, Y1 - Y0, 0.02, X0 - 0.9, (Y0 + Y1) / 2, Z1 + 0.01);
   const glowC = document.createElement('canvas'); glowC.width = 64; glowC.height = 128; { const c = glowC.getContext('2d'), gr = c.createRadialGradient(32, 64, 2, 32, 64, 80); gr.addColorStop(0, '#ffe2a8'); gr.addColorStop(0.5, '#c88a3a'); gr.addColorStop(1, '#4a2a12'); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); }
   const glowT = new THREE.CanvasTexture(glowC); glowT.colorSpace = THREE.SRGBColorSpace;
-  const end = new THREE.Mesh(new THREE.PlaneGeometry(Z1 - Z0, Y1 - Y0), new THREE.MeshBasicMaterial({ map: glowT, toneMapped: false })); end.rotation.y = Math.PI / 2; end.position.set(X0 - 1.8, (Y0 + Y1) / 2, ZC); g.add(end);
+  const end = new THREE.Mesh(new THREE.PlaneGeometry(Z1 - Z0, Y1 - Y0), new THREE.MeshBasicMaterial({ map: glowT, toneMapped: false })); end.rotation.y = Math.PI / 2; end.position.set(X0 - 1.8, (Y0 + Y1) / 2, ZC); end.visible = false; g.add(end);      // the passage opens straight into the hall, so there is no end wall
   // the frame, the sign, the leaves
   add(brass, 0.12, 0.09, Z1 - Z0 + 0.2, X0 + 0.04, Y1 + 0.05, ZC); add(brass, 0.1, Y1 - Y0, 0.09, X0 + 0.04, (Y0 + Y1) / 2, Z0 - 0.045); add(brass, 0.1, Y1 - Y0, 0.09, X0 + 0.04, (Y0 + Y1) / 2, Z1 + 0.045);
   add(brass, 0.14, 0.03, Z1 - Z0 + 0.34, X0 + 0.05, Y1 + 0.13, ZC);

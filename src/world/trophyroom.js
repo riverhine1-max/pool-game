@@ -11,7 +11,7 @@ import { buildMatchTrophy, buildRivalTrophy, buildGrandSlam, setShadow, TIERS } 
 import { CHAPTERS } from '../campaign/chapters.js';
 import { CHALLENGES } from '../campaign/rewards.js';
 
-export const ROOM_ORIGIN = [-40, 0, 0];                     // where the hall sits in the scene (well away from the billiards room)
+export const ROOM_ORIGIN = [-13.4, -0.8, 3.4];                // the hall sits right behind the door in the billiards room's west wall: its door wall is at x = -7, where the passage ends, and its floor is the room's floor
 export const HALF = 6.4, HEIGHT = 5;
 export const MODES5 = ['eight', 'nine', 'challenge', 'eightHard', 'nineHard'];
 const MODE_NAME = { eight: '8-BALL', nine: '9-BALL', challenge: 'CHALLENGE', eightHard: '8-BALL HARD', nineHard: '9-BALL HARD' };
@@ -54,7 +54,7 @@ export function trophyInfo(s) {
 }
 
 export function buildTrophyRoom(portraits = []) {
-  const root = new THREE.Group(); root.name = 'trophyroom'; root.position.set(...ROOM_ORIGIN); root.visible = false;
+  const root = new THREE.Group(); root.name = 'trophyroom'; root.position.set(...ROOM_ORIGIN); root.rotation.y = Math.PI / 2; root.visible = false;      // turned so the hall's south (door) wall faces east, toward the passage
   const brass = new THREE.MeshStandardMaterial({ color: 0xd4a94a, metalness: 1, roughness: 0.26, emissive: 0x3a2608, emissiveIntensity: 0.7, envMapIntensity: 1.6 });
   const wood = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 512, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 41, repeat: [2, 1] }), roughness: 0.4, clearcoat: 0.55 });
   const box = (parent, mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m; };
@@ -86,7 +86,13 @@ export function buildTrophyRoom(portraits = []) {
   }, { repeat: [3, 1.2] });
   const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, toneMapped: false, color: 0x7a6a5a }); decor.push(wallMat);
   const L = HALF * 2, wallPlane = (x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(L, HEIGHT), wallMat); m.position.set(x, HEIGHT / 2, z); m.rotation.y = ry; root.add(m); };
-  wallPlane(0, -HALF, 0); wallPlane(0, HALF, Math.PI); wallPlane(HALF, 0, -Math.PI / 2); wallPlane(-HALF, 0, Math.PI / 2);
+  wallPlane(0, -HALF, 0); wallPlane(HALF, 0, -Math.PI / 2); wallPlane(-HALF, 0, Math.PI / 2);
+  { // the south wall has the doorway in it (the same size as the passage: 1.16 m wide, 2.15 m high)
+    const sh = new THREE.Shape(); sh.moveTo(-HALF, 0); sh.lineTo(HALF, 0); sh.lineTo(HALF, HEIGHT); sh.lineTo(-HALF, HEIGHT); sh.lineTo(-HALF, 0);
+    const hole = new THREE.Path(); hole.moveTo(-0.58, 0); hole.lineTo(0.58, 0); hole.lineTo(0.58, 2.15); hole.lineTo(-0.58, 2.15); hole.lineTo(-0.58, 0); sh.holes.push(hole);
+    const geo = new THREE.ShapeGeometry(sh), uv = geo.attributes.uv, ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) uv.setXY(i, (ps.getX(i) + HALF) / L, ps.getY(i) / HEIGHT);
+    const m = new THREE.Mesh(geo, wallMat); m.position.set(0, 0, HALF); m.rotation.y = Math.PI; root.add(m);
+  }
   const wains = new THREE.MeshPhysicalMaterial({ color: 0x3a170b, roughness: 0.42, clearcoat: 0.5 });
   for (const w of WALL_ORDER) { const g = new THREE.Group(); g.rotation.y = WALL_INFO[w].ry; g.position.set(...wallPoint(w)); root.add(g); box(g, wains, L, 0.7, 0.1, 0, 0.35, 0.05); box(g, brass, L, 0.025, 0.12, 0, 0.71, 0.06); box(g, wood, L, 0.34, 0.2, 0, HEIGHT - 0.17, 0.1); box(g, brass, L, 0.03, 0.24, 0, HEIGHT - 0.35, 0.11); box(g, brass, L, 0.02, 0.1, 0, 0.18, 0.07); }
   for (const [x, z] of [[-HALF, -HALF], [HALF, -HALF], [-HALF, HALF], [HALF, HALF]]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, HEIGHT, 24), new THREE.MeshPhysicalMaterial({ color: 0x4a1c10, roughness: 0.4, clearcoat: 0.5 })); col.position.set(x * 0.985, HEIGHT / 2, z * 0.985); root.add(col); for (const y of [0.1, HEIGHT - 0.1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), brass); cap.position.set(x * 0.985, y, z * 0.985); root.add(cap); } }
@@ -124,8 +130,8 @@ export function buildTrophyRoom(portraits = []) {
     const trophy = s.kind === 'match' ? buildMatchTrophy(s.mode, s.chapter) : s.kind === 'rival' ? buildRivalTrophy(s.chapter) : buildGrandSlam();
     const holder = new THREE.Group(); holder.position.set(0, shelfY + 0.03, 0.3); holder.add(trophy); bay.add(holder);
     // the plaque under the niche
-    const plaqueC = document.createElement('canvas'); plaqueC.width = 512; plaqueC.height = 128; const plaqueT = new THREE.CanvasTexture(plaqueC); plaqueT.colorSpace = THREE.SRGBColorSpace;
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: plaqueT, toneMapped: false })); plaque.position.set(0, -tall / 2 - 0.2, 0.1); bay.add(plaque);
+    const plaqueC = document.createElement('canvas'); plaqueC.width = 512; plaqueC.height = 128; const plaqueT = new THREE.CanvasTexture(plaqueC); plaqueT.colorSpace = THREE.SRGBColorSpace; plaqueT.anisotropy = 8;
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: plaqueT, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); plaque.position.set(0, -tall / 2 - 0.2, 0.17); bay.add(plaque);
     if (s.kind === 'rival' && portraits[s.chapter]) {                                                              // the rival's portrait over their trophy
       const pm = new THREE.MeshBasicMaterial({ color: 0x222222, toneMapped: false }), pt = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.96), pm); pt.position.set(0, tall / 2 + 0.75, 0.07); bay.add(pt);
       for (const [bw, bh, bx, by] of [[0.8, 0.045, 0, 0.5], [0.8, 0.045, 0, -0.5], [0.045, 1.04, -0.38, 0], [0.045, 1.04, 0.38, 0]]) box(pt, brass, bw, bh, 0.04, bx, by, 0.02);
@@ -142,11 +148,11 @@ export function buildTrophyRoom(portraits = []) {
     c.fillText(s.earned ? info.plaque : '?  ?  ?', w / 2, h / 2 + 2); s.plaqueT.needsUpdate = true;
   }
 
-  // ---- the front door (south wall): double doors in a gilt frame
+  // ---- the doorway in the south wall (the passage from the Career wall's door arrives here): a gilt frame and arch
   { const wg = wallGroups.S, frame = new THREE.Group(); wg.add(frame);
-    box(frame, brass, 2.1, 0.09, 0.2, 0, 2.7, 0.1); box(frame, brass, 0.09, 2.7, 0.2, -1.0, 1.35, 0.1); box(frame, brass, 0.09, 2.7, 0.2, 1.0, 1.35, 0.1);
-    for (const s of [-1, 1]) { box(frame, wood, 0.92, 2.6, 0.08, s * 0.47, 1.3, 0.06); box(frame, brass, 0.03, 0.3, 0.05, s * 0.08, 1.2, 0.13); for (let k = 0; k < 3; k++) box(frame, brass, 0.55, 0.012, 0.02, s * 0.47, 0.5 + k * 0.7, 0.11); }
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 10, 28, Math.PI), brass); arch.position.set(0, 2.78, 0.12); frame.add(arch); }
+    box(frame, brass, 1.4, 0.1, 0.22, 0, 2.2, 0.1); box(frame, brass, 0.09, 2.15, 0.22, -0.625, 1.075, 0.1); box(frame, brass, 0.09, 2.15, 0.22, 0.625, 1.075, 0.1);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 10, 28, Math.PI), brass); arch.position.set(0, 2.25, 0.12); frame.add(arch);
+    const lintel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.2), lit(new THREE.MeshBasicMaterial({ map: canvasTex(512, 96, (c) => { c.fillStyle = '#120806'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#c9a24a'; c.lineWidth = 4; c.strokeRect(6, 6, 500, 84); c.fillStyle = '#e8c466'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 44px "Cinzel", Georgia, serif'; c.letterSpacing = '8px'; c.fillText('THE LEAGUE', 256, 50); }), toneMapped: false }))); lintel.position.set(0, 2.78, 0.1); frame.add(lintel); }
 
   // ---- state and animation
   const api = {
@@ -175,7 +181,7 @@ export function buildTrophyRoom(portraits = []) {
     },
     /** The middle of a trophy and the way its wall faces, as plain arrays (for the close-up camera). */
     centerArr(s) { const p = new THREE.Vector3(); s.holder.getWorldPosition(p); return [p.x, p.y + (s.trophy.userData.height || 1) * 0.5, p.z]; },
-    normalArr(w) { const n = new THREE.Vector3(0, 0, 1).applyQuaternion(wallGroups[w].quaternion); return [n.x, n.y, n.z]; },
+    normalArr(w) { const n = new THREE.Vector3(0, 0, 1).applyQuaternion(wallGroups[w].quaternion).applyQuaternion(root.quaternion); return [n.x, n.y, n.z]; },
     /** World position of the middle of a trophy (for the close-up camera). */
     center(s) { const p = new THREE.Vector3(); s.holder.getWorldPosition(p); p.y += (s.trophy.userData.height || 1) * 0.5; return p; },
     update(dt) {

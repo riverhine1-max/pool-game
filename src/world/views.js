@@ -131,16 +131,18 @@ for (let i = 0; i < FRAME_X.length; i++) {
   };
 }
 
-// ---- the Trophy Room: the doorway in the billiards room's west wall, the passage behind it, and the hall itself (well away at x = -40)
-const TX = -40, HALFR = 6.4;
-const hallLight = (cx, cz, tx, tz) => ({ key: 3.4, fill: 0.9, hemi: 0.8, env: 1.0, kp: [cx, 4.6, cz], kt: [tx, 1.6, tz] });
+// ---- the Trophy Room: the doorway in the billiards room's west wall, the passage behind it, and the hall beyond (see ROOM_ORIGIN in trophyroom.js).
+// Hall coordinates are (x across the south wall, y up, z from the north wall to the south); the hall is turned so its south wall faces east.
+const HALFR = 6.4, OX = -13.4, OY = -0.8, OZ = 3.4;
+const H = (lx, ly, lz) => [OX + lz, OY + ly, OZ - lx];
+const hallLight = (cam, tgt) => { const c = H(...cam), t = H(...tgt); return { key: 3.4, fill: 0.9, hemi: 0.8, env: 1.0, kp: [c[0], 3.9, c[2]], kt: [t[0], OY + 1.6, t[2]] }; };
+const wallView = (cam, tgt, fov = 50) => ({ pos: H(...cam), target: H(...tgt), fov, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(cam, tgt) });
 VIEWS.trophyDoor = { pos: [-2.5, 0.8, 3.4], target: [-5.2, 0.5, 3.4], fov: 46, focus: 2.7, aperture: 0.0003, maxblur: 0.004, light: { key: 2.8, fill: 0.7, hemi: 0.5, env: 0.4, kp: [-3.6, 1.6, 3.9], kt: [-5.2, 0.4, 3.4] } };
-VIEWS.trophyThrough = { pos: [-6.7, 0.45, 3.4], target: [-7.4, 0.45, 3.4], fov: 56, focus: 1.2, aperture: 0.0, maxblur: 0.0, light: { key: 2.0, fill: 0.9, hemi: 0.6, env: 0.4, kp: [-6.2, 1.4, 3.4], kt: [-7.4, 0.4, 3.4] } };
-VIEWS.troomEntry = { pos: [TX, 1.7, 5.7], target: [TX, 1.9, -HALFR], fov: 56, focus: 8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX, 5.7, TX, -HALFR) };
+VIEWS.troomEntry = wallView([0, 1.7, 5.7], [0, 1.9, -HALFR], 56);
 // each wall: the camera stands a little off-centre on the far side, looking square at it
-VIEWS.troomN = { pos: [TX, 2.0, 1.4], target: [TX, 2.3, -HALFR], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX, 1.4, TX, -HALFR) };
-VIEWS.troomE = { pos: [TX - 1.4, 2.0, 0], target: [TX + HALFR, 2.3, 0], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX - 1.4, 0, TX + HALFR, 0) };
-VIEWS.troomS = { pos: [TX, 1.85, -1.4], target: [TX, 2.0, HALFR], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX, -1.4, TX, HALFR) };
-VIEWS.troomW = { pos: [TX + 1.4, 2.0, 0], target: [TX - HALFR, 2.3, 0], fov: 50, focus: 7.8, aperture: 0.0002, maxblur: 0.002, light: hallLight(TX + 1.4, 0, TX - HALFR, 0) };
-VIEWS.troomFocusA = { pos: [TX, 1.6, 0], target: [TX, 1.6, -4], fov: 36, focus: 2.4, aperture: 0.0006, maxblur: 0.006, light: hallLight(TX, 0, TX, -4) };      // set per trophy by main.js
+VIEWS.troomN = wallView([0, 2.0, 1.4], [0, 2.3, -HALFR]);
+VIEWS.troomE = wallView([-1.4, 2.0, 0], [HALFR, 2.3, 0]);
+VIEWS.troomS = wallView([0, 1.85, -1.4], [0, 2.0, HALFR]);
+VIEWS.troomW = wallView([1.4, 2.0, 0], [-HALFR, 2.3, 0]);
+VIEWS.troomFocusA = { ...wallView([0, 1.6, 0], [0, 1.6, -4], 36), focus: 2.4, aperture: 0.0006, maxblur: 0.006 };      // set per trophy by main.js
 VIEWS.troomFocusB = { ...VIEWS.troomFocusA };
