@@ -3,7 +3,7 @@
 import { TABLE } from '../physics/table.js';
 import { BORDER } from '../world/dims.js';
 import { powerIcon } from './icons.js';
-import { POWERS } from '../progress/data.js';
+import { POWERS, powerStats } from '../progress/data.js';
 
 const BALL_CSS = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#16161a' };
 const $ = (id) => document.getElementById(id);
@@ -145,9 +145,9 @@ export class HUD {
   /** The compact charge circles: one per power the shooter brought, with a gold glow when full. */
   powers(game) {
     const box = $('power-hud'); if (!box) return;
-    const who = game.humanTurn() ? game.owner : 1;
+    const who = game.humanTurn() ? game.rules.current : 1;                      // the rules know whose turn it is before the game has caught up
     const ps = game.powers[who - 1];
-    if (!ps || !ps.slots.length) { box.innerHTML = ''; box.classList.add('empty'); $('power-tip').classList.add('hidden'); return; }
+    if (!ps || !ps.slots.length) { box.innerHTML = ''; box._html = ''; box.classList.add('empty'); $('power-tip').classList.add('hidden'); return; }
     box.classList.remove('empty');
     const html = ps.slots.map((s) => {
       const ok = ps.ready(s.id), armed = ps.armed === s.id, resting = !s.spent && s.uses > 0 && s.rest > 0 && !ps.free;
@@ -159,8 +159,14 @@ export class HUD {
     const tip = $('power-tip');
     if (ps.armed) {
       const a = ps.armed, need = ps.needsTarget(), got = ps.target != null;
-      const line = a === 'curve' ? `Bends ${ps.dir > 0 ? 'left' : 'right'}. Press the key again to switch sides, once more to cancel` : a === 'shield' ? `Click a ball to protect it (${ps.targets.length} chosen). It cannot be pocketed until your opponent's next shot is over` : a === 'swap' ? `Click two balls to trade their places (${ps.targets.length} of 2)` : need && !got ? (a === 'ghost' ? 'Aim at the first ball: it will pass through' : 'Aim at a ball: the best pocket is picked for you') : POWERS[a].short;
-      tip.innerHTML = `<b>${POWERS[a].name.toUpperCase()}</b><span>${line}</span>`;
+      const sMax = a === 'shield' ? (powerStats('shield', ps.get('shield') ? ps.get('shield').tier : 1).maxBalls || 1) : 0;
+      // the instruction sits right under the power's name: what to pick, and how many
+      const pick = a === 'shield' ? `PICK ${sMax > 1 ? '1 TO ' + sMax : 'A'} BALL${sMax > 1 ? 'S' : ''} · ${ps.targets.length} CHOSEN`
+        : a === 'swap' ? `PICK 2 BALLS · ${ps.targets.length} OF 2`
+        : a === 'pull' ? (ps.manual && got ? 'POCKET CHOSEN · CLICK ANOTHER TO CHANGE' : 'PICK A POCKET FOR THE BALL YOU HIT')
+        : a === 'ghost' ? 'AIM AT THE BALL IT PASSES THROUGH' : '';
+      const line = a === 'curve' ? `Bends ${ps.dir > 0 ? 'left' : 'right'}. Press the key again to switch sides, once more to cancel` : a === 'shield' ? `Click a ball to protect it. It cannot be pocketed until your opponent's next shot is over` : a === 'swap' ? 'Click two balls to trade their places' : a === 'pull' ? 'Or just aim: the best pocket is picked for you' : a === 'ghost' ? 'Aim at the first ball in your line: it will pass through' : POWERS[a].short;
+      tip.innerHTML = `<b>${POWERS[a].name.toUpperCase()}</b>${pick ? `<em>${pick}</em>` : ''}<span>${line}</span>`;
       tip.classList.remove('hidden');
     } else tip.classList.add('hidden');
   }
