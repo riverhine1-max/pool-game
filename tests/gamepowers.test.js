@@ -184,3 +184,15 @@ test('powers are fresh at the start of every rack of a race, not just the match'
   assert.equal(g.powers[0].ready('explosion'), true, 'your spent power is back'); assert.equal(g.powers[1].slots[0].spent, false, "and so is the rival's"); assert.equal(g.powers[0].armed, null, 'nothing stays armed');
   assert.equal(g.powers[0].slots.length, 2, 'the same loadout');
 });
+
+test('two players each keep their own english and chalk', () => {
+  const g = newGame({ mode: '8ball', xp: false }); g.twoPlayer = true;
+  g.owner = 1; g.setEnglish(0.5, -0.25); g.chalk = 60;
+  g.owner = 2; assert.deepEqual(g.english, { x: 0, y: 0 }, 'the second player starts at centre'); assert.equal(g.chalk, 100);
+  g.setEnglish(-0.8, 0.1); g.chalk = 30;
+  g.owner = 1; assert.deepEqual(g.english, { x: 0.5, y: -0.25 }, 'the first player gets theirs back'); assert.equal(g.chalk, 60);
+  g.owner = 2; assert.deepEqual(g.english, { x: -0.8, y: 0.1 }); assert.equal(g.chalk, 30);
+  g.startMatch({ mode: '8ball', difficulty: 'easy', raceTo: 3, hold: false, powers: [[], []] });
+  g.owner = 1; assert.deepEqual(g.english, { x: 0, y: 0 }, 'a new match starts everyone fresh'); assert.equal(g.chalk, 100);
+  g.owner = 2; assert.equal(g.chalk, 100);
+});

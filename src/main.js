@@ -648,7 +648,7 @@ const flow = {
 
   async openPause() {
     if (!game.running || game.paused || (currentView !== 'gameplay' && currentView !== 'aim3d')) return;
-    game.paused = true; on('pause-screen', true);
+    game.paused = true; on('pause-screen', true); unlock3d();
   },
   closePause() { game.paused = false; on('pause-screen', false); },
 
@@ -657,7 +657,7 @@ const flow = {
     if (this.busy) return; this.busy = true;
     campRun = null; refreshMenuCampaign();
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
-    leaveChallenge();
+    leaveChallenge(); unlock3d();
     game.stop(); game.paused = false; hud.show(false);
     audio.setTrack('menu');                           // back to the menu track
     const fromPlay = currentView === 'gameplay' || currentView === 'aim3d', swap = () => { setRoom('walnut'); document.body.dataset.arena = 'walnut'; };
@@ -767,7 +767,8 @@ const flow = {
     if (turnOn && !(game.canAct && currentView === 'gameplay')) { audio.play('deny'); return; }
     if (!turnOn && currentView !== 'aim3d') { game.view3d = false; return; }
     this.aim3dBusy = true; audio.play('tick');
-    game.view3d = turnOn; if (turnOn) game.cancelCharge();
+    game.view3d = turnOn; if (turnOn) { game.cancelCharge(); if (world) world.resetAim3D(); lock3d(); } else unlock3d();       // the mouse is locked while aiming in 3D, so it can keep turning without leaving the screen
+    hud.coach(game);
     try { await cam.go(turnOn ? 'aim3d' : 'gameplay', turnOn ? 1.15 : 1.0, turnOn ? { orbit: true } : {}); } finally { this.aim3dBusy = false; }
     hud.layout(scene);
   },
@@ -1061,6 +1062,7 @@ setInterval(() => {                                          // the 3D button re
   const b = $('view3d-btn'); if (!b) return;
   b.classList.toggle('on', !!game.view3d); b.classList.toggle('off', !game.view3d && !(game.canAct && currentView === 'gameplay'));
   const t = game.view3d ? '2D' : '3D'; if (b.textContent !== t) b.textContent = t;
+  canvas.style.cursor = game.view3d ? (document.pointerLockElement ? 'none' : 'crosshair') : '';
 }, 200);
 $('zoom-btn').addEventListener('click', () => toggleZoom());
 function toggleZoom() { scene.zoomWanted = !scene.zoomWanted; settings.set && settings.set('zoomAim', scene.zoomWanted); }
@@ -1559,10 +1561,36 @@ function campaignPowers(ch) {
 const canvas = scene.canvas;
 const pt = (e) => scene.toWorld(e.clientX, e.clientY);
 const opts = (e) => ({ shift: e.shiftKey, touch: e.pointerType !== 'mouse' });
-let aim3dX = null;
+let aim3dX = null, aimPX = null;
+// 3D aim: the mouse is locked to the game (Pointer Lock), so turning never stops at the edge of the screen. Esc (or the browser) frees it; clicking the table locks it again.
+// Where locking is not allowed, moving the mouse into the left or right edge keeps turning, so it cannot run out of room either.
+function lock3d() {
+  if (!canvas.requestPointerLock || document.pointerLockElement === canvas) return;
+  const again = () => { try { canvas.requestPointerLock(); } catch (e) { /* not allowed here: the edge turning below takes over */ } };
+  try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.catch) r.catch(again); } catch (e) { again(); }
+}
+function unlock3d() { if (document.pointerLockElement) document.exitPointerLock(); }
+let lockBlocked = false;
+document.addEventListener('pointerlockchange', () => { hud.coach(game); });
+document.addEventListener('pointerlockerror', () => { lockBlocked = true; hud.coach(game); });
+let edgeT = 0;
+function edgeTurn(t) {
+  requestAnimationFrame(edgeTurn); const dt = Math.min(0.05, (t - edgeT) / 1000); edgeT = t;
+  if (!game.running || !game.view3d || document.pointerLockElement || aimPX == null || game.charging || game.paused) return;
+  const w = innerWidth, z = w * 0.13; let k = 0;
+  if (aimPX < z) k = -(1 - Math.max(0, aimPX) / z); else if (aimPX > w - z) k = (Math.min(w, aimPX) - (w - z)) / z;
+  if (k) game.aimDrag(k * 620 * dt, false);
+}
+requestAnimationFrame(edgeTurn);
 canvas.addEventListener('pointermove', (e) => {
   if (!game.running || game.paused) return;
-  if (game.view3d) { const dx = e.pointerType === 'mouse' ? e.movementX : (aim3dX == null ? 0 : e.clientX - aim3dX); aim3dX = e.clientX; if (e.pointerType === 'mouse' || e.buttons) game.aimDrag(dx, e.shiftKey); return; }
+  if (game.view3d) {
+    aimPX = e.clientX;
+    const dx = e.pointerType === 'mouse' ? e.movementX : (aim3dX == null ? 0 : e.clientX - aim3dX); aim3dX = e.clientX;
+    if (e.pointerType === 'mouse' || e.buttons) game.aimDrag(dx, e.shiftKey);
+    if (e.pointerType === 'mouse' && world && document.pointerLockElement && !game.charging) world.tuneAim3D(-e.movementY * 0.0007);          // up lifts the camera over the ball, down drops it low
+    return;
+  }
   const p = pt(e); game.pointerMove(p.x, p.y, opts(e));
 });
 canvas.addEventListener('pointerdown', (e) => {
@@ -1570,6 +1598,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   if (game.view3d) {                                         // 3D aim view: the mouse turns the aim by moving, holding the button charges, releasing shoots
     aim3dX = e.clientX; game.audio.unlock();
+    if (e.pointerType === 'mouse' && canvas.requestPointerLock && !lockBlocked && !document.pointerLockElement && e.button === 0) { lock3d(); return; }          // the click that locks the mouse does not start a shot
     if (e.button === 2) game.cancelCharge(); else if (e.pointerType === 'mouse' && game.canAct) game.chargeStart('mouse');
     return;
   }
@@ -1578,7 +1607,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerup', (e) => game.pointerUp(opts(e)));
 canvas.addEventListener('pointercancel', (e) => game.pointerUp(opts(e)));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) return; e.preventDefault(); game.nudgeAim(Math.sign(e.deltaY) * (e.shiftKey ? 0.0008 : 0.004)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) return; e.preventDefault(); if (game.view3d && world) { world.tuneAim3D(0, Math.sign(e.deltaY) * 0.045); return; } game.nudgeAim(Math.sign(e.deltaY) * (e.shiftKey ? 0.0008 : 0.004)); }, { passive: false });
 
 addEventListener('keydown', (e) => {
   if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;

@@ -359,7 +359,8 @@ export class World {
       // behind the cue ball, a little above the cloth, looking down the aim line: the ball and the cue stay in the bottom of the frame
       const p = this._aimPose || { x: TABLE.L * 0.25, y: TABLE.W / 2, angle: 0 };
       const c = planToThree(p.x, p.y, R), ahead = planToThree(p.x + Math.cos(p.angle), p.y + Math.sin(p.angle), R).sub(c).setY(0).normalize();
-      const pos = c.clone().addScaledVector(ahead, -0.52).add(new THREE.Vector3(0, 0.215, 0));
+      const tune = this._aim3dTune || (this._aim3dTune = { h: 0.215, d: 0.52 });
+      const pos = c.clone().addScaledVector(ahead, -tune.d).add(new THREE.Vector3(0, tune.h, 0));
       const target = c.clone().addScaledVector(ahead, 0.95); target.y = R * 0.4;
       return { pos, target, fov: 44, up: new THREE.Vector3(0, 1, 0), focus: 1.2, aperture: 0, maxblur: 0, dof: false, ortho: false, roll: 0 };
     }
@@ -574,6 +575,9 @@ export class World {
   // -------------------------------------------------------------------------------- the 3D aim view
   /** Where the cue ball is and which way it is aimed (plan coordinates): the 3D aim camera sits behind it. */
   setAimPose(x, y, angle) { this._aimPose = { x, y, angle }; }
+  /** The 3D aim camera orbits the cue ball: `dh` raises or lowers it, `dd` moves it nearer or farther (both clamped; the follow-smoothing eases them). */
+  tuneAim3D(dh = 0, dd = 0) { const t = this._aim3dTune || (this._aim3dTune = { h: 0.215, d: 0.52 }); t.h = Math.min(0.62, Math.max(0.09, t.h + dh)); t.d = Math.min(0.95, Math.max(0.3, t.d + dd)); }
+  resetAim3D() { this._aim3dTune = { h: 0.215, d: 0.52 }; }
 
   _buildAimGuide() {
     const g = new THREE.Group(); g.name = 'aim-guide'; g.visible = false; g.renderOrder = 5;

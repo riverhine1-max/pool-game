@@ -142,6 +142,7 @@ export class HUD {
   coach(game) {
     const touch = document.body.classList.contains('touch');
     let t = '';
+    if (game.view3d && game.canAct && !game.charging) { this.tip(document.pointerLockElement ? 'Mouse locked: move to turn, up / down to tilt · wheel zooms · Esc frees it' : 'Click the table to lock the mouse and turn freely (or push it to a screen edge)'); return; }
     if (game.phase === 'place' && game.humanTurn()) t = touch ? 'Tap to place the cue ball' : 'Click to place the cue ball · Space keeps it here';
     else if (game.canAct) {
       if (game.charging) t = 'Release to shoot';
@@ -341,6 +342,7 @@ export class HUD {
     else if (game.mode === 'practice') text = game.phase === 'place' ? 'PLACE THE CUE BALL' : 'PRACTICE';
     else if (game.phase === 'place') text = r.ballInHand && r.ballInHand.kitchen ? 'PLACE THE CUE BALL BEHIND THE HEAD STRING' : 'BALL IN HAND — PLACE THE CUE BALL';
     else if (r.phase === 'break') text = `BREAK — ${nm}`;
+    else if (game.humanTurn() && r.needsCall(who) && r.forcedPocket && r.forcedPocket(who) != null) text = two ? `${nm}: THE 8-BALL GOES IN THE LAST POCKET` : 'THE 8-BALL GOES IN THE LAST POCKET';
     else if (game.humanTurn() && r.needsCall(who)) text = two ? `${nm}: CALL THE 8-BALL — CLICK A POCKET` : 'CALL THE 8-BALL — CLICK A POCKET';
     else if (r.type === '9ball') text = `${mine(who) ? 'YOUR' : nm + "'S"} SHOT — LOWEST BALL IS THE ${r.lowest()}`;
     else text = `${mine(who) ? 'YOUR' : nm + "'S"} SHOT — ${r.groupLabel(who)}`;

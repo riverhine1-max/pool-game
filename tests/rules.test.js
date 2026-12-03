@@ -247,3 +247,34 @@ test('a spotted 8 goes on the foot spot, or just behind it when that is occupied
   p = respotPosition(e);
   assert.ok(p.x > TABLE.footSpot.x + 2 * R - 0.01, 'moved behind the occupied spot');
 });
+
+test('last pocket: the 8-ball must go in the pocket the last ball of your group went into', () => {
+  const g = midGame();
+  for (const id of [1, 2, 3, 4, 5, 6]) g.onTable.delete(id);
+  // the last solid (the 7) drops in pocket 2
+  let r = g.resolveShot({ events: [hit(0, 7), pocket(7, 2), rail(0)] });
+  assert.equal(r.foul, false);
+  assert.equal(g.current, 1, 'still shooting');
+  assert.equal(g.lastPocket.solids, 2);
+  assert.equal(g.forcedPocket(1), 2, 'the 8 now has a fixed pocket');
+  assert.equal(g.forcedPocket(2), null, 'the opponent is not on the 8 yet');
+  // the 8 in another pocket loses, even if the player "called" it
+  const loss = new EightBall({ breaker: 1 }); Object.assign(loss, { phase: 'groups', groups: { 1: 'solids', 2: 'stripes' }, ballInHand: null, lastPocket: { solids: 2, stripes: null } });
+  for (const id of [1, 2, 3, 4, 5, 6, 7]) loss.onTable.delete(id);
+  r = loss.resolveShot({ events: [hit(0, 8), pocket(8, 5)], calledPocket: 5 });
+  assert.equal(r.gameOver.winner, 2);
+  assert.match(r.gameOver.reason, /wrong pocket/);
+  // the same pocket wins
+  const win = new EightBall({ breaker: 1 }); Object.assign(win, { phase: 'groups', groups: { 1: 'solids', 2: 'stripes' }, ballInHand: null, lastPocket: { solids: 2, stripes: null } });
+  for (const id of [1, 2, 3, 4, 5, 6, 7]) win.onTable.delete(id);
+  r = win.resolveShot({ events: [hit(0, 8), pocket(8, 2)] });
+  assert.equal(r.gameOver.winner, 1);
+});
+
+test('last pocket: when it is not known any called pocket still works', () => {
+  const g = midGame();
+  for (const id of [1, 2, 3, 4, 5, 6, 7]) g.onTable.delete(id);
+  assert.equal(g.forcedPocket(1), null);
+  const win = g.resolveShot({ events: [hit(0, 8), pocket(8, 4)], calledPocket: 4 });
+  assert.equal(win.gameOver.winner, 1);
+});

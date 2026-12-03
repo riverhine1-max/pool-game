@@ -94,14 +94,22 @@ export class Scene3D {
   _tickZoom(f, inPlay) {
     if (!inPlay) { if (this._z !== 1) { this._z = 1; this._zf.x = TABLE.L / 2; this._zf.y = TABLE.W / 2; this.overlay.setZoom(1, TABLE.L / 2, TABLE.W / 2); this.world.setOverheadFrame(this.overlay.view); } return; }
     const aiming = inPlay && f.engine && f.engine.cue && !f.engine.cue.pocketed && f.canZoom;
-    const want = this.zoomWanted && aiming ? this.zoomMax : 1;
+    // how far to zoom: as far as keeps the cue ball and the end of the aim line inside the middle of the screen, clear of the side panels
+    let want = 1, ex = 0, ey = 0;
+    if (this.zoomWanted && aiming) {
+      const c = f.engine.cue, g = f.guide, a = f.aimPose ? f.aimPose.angle : 0;
+      ex = g && g.end ? g.end.x : c.x + Math.cos(a) * 0.8; ey = g && g.end ? g.end.y : c.y + Math.sin(a) * 0.8;
+      const v = this.overlay.base, sx = Math.abs(ex - c.x) * v.s, sy = Math.abs(ey - c.y) * v.s;
+      const fit = Math.min((v.width * 0.6) / Math.max(sx, 1), (v.height * 0.6) / Math.max(sy, 1));
+      want = Math.max(1.3, Math.min(this.zoomMax, fit));
+    }
     const dt = Math.min(0.05, f.dt || 1 / 60);
     const k = 1 - Math.exp(-dt * 9);
     let z = this._z + (want - this._z) * k;
     if (Math.abs(z - want) < 0.003) z = want;
     let tx = TABLE.L / 2, ty = TABLE.W / 2;
     if (want > 1 && aiming) {
-      const c = f.engine.cue, g = f.guide, a = f.aimPose ? f.aimPose.angle : 0, ex = g && g.end ? g.end.x : c.x + Math.cos(a) * 0.8, ey = g && g.end ? g.end.y : c.y + Math.sin(a) * 0.8;
+      const c = f.engine.cue;
       tx = c.x + (ex - c.x) * 0.5; ty = c.y + (ey - c.y) * 0.5;
       const v = this.overlay.base, hw = (v.width / 2) / (v.s * want), hh = (v.height / 2) / (v.s * want);     // visible half-extent in metres
       tx = Math.min(Math.max(tx, Math.min(hw * 0.75, TABLE.L / 2)), Math.max(TABLE.L - hw * 0.75, TABLE.L / 2));

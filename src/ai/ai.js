@@ -209,6 +209,8 @@ export class AIPlayer {
 
     // ------------------------------------------------ candidate shots
     let shots = findShots(engine, cuePos.x, cuePos.y, targetIds, sigmaPlan);
+    const forcedPocket = needsCall && rules.forcedPocket ? rules.forcedPocket(me) : null;
+    if (forcedPocket != null) shots = shots.filter((sh) => sh.pocket === forcedPocket);          // the 8-ball can only go in the last pocket
     if (inHand) { /* shots were found from the placement spot */ }
     const bestPhat = shots.length ? shots[0].phat : 0;
 
@@ -421,7 +423,7 @@ export class AIPlayer {
     if (!targetIds.length) return null;
     if (prof.search > 0 && forced) {
       const safe = await this._safety(engine, rules, me, me === 1 ? 2 : 1, cuePos, targetIds, prof, rng, tick, !!rules.ballInHand);
-      if (safe) return { angle: safe.angle, power: safe.power, offsetX: safe.spin[0], offsetY: safe.spin[1], calledPocket: rules.needsCall(me) ? this._nearestPocket(engine.byId[8]) : null };
+      if (safe) return { angle: safe.angle, power: safe.power, offsetX: safe.spin[0], offsetY: safe.spin[1], calledPocket: rules.needsCall(me) ? this._callFor(rules, me, engine.byId[8]) : null };
     }
     let bestId = targetIds[0], bd = Infinity;
     for (const id of targetIds) {
@@ -431,9 +433,11 @@ export class AIPlayer {
     }
     const b = engine.byId[bestId];
     const angle = Math.atan2(b.y - cuePos.y, b.x - cuePos.x) + (rng() - 0.5) * 0.06;
-    return { angle, power: 0.34 + rng() * 0.22, offsetX: 0, offsetY: 0, calledPocket: rules.needsCall(me) ? this._nearestPocket(b) : null };
+    return { angle, power: 0.34 + rng() * 0.22, offsetX: 0, offsetY: 0, calledPocket: rules.needsCall(me) ? this._callFor(rules, me, b) : null };
   }
 
+  /** The pocket to call for the 8-ball: the forced last pocket if there is one, otherwise the nearest. */
+  _callFor(rules, me, b) { const f = rules.forcedPocket ? rules.forcedPocket(me) : null; return f != null ? f : this._nearestPocket(b); }
   _nearestPocket(b) {
     let best = 0, bd = Infinity;
     for (const p of TABLE.pockets) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; best = p.index; } }
@@ -444,7 +448,7 @@ export class AIPlayer {
   async _safety(engine, rules, me, opp, cuePos, targetIds, prof, rng, tick, inHand) {
     let best = null;
     const consider = (shot, tag) => {
-      const sim = simulate(engine, rules, { ...shot, cueAt: inHand ? cuePos : null }, rules.needsCall(me) ? this._nearestPocket(engine.byId[8]) : null);
+      const sim = simulate(engine, rules, { ...shot, cueAt: inHand ? cuePos : null }, rules.needsCall(me) ? this._callFor(rules, me, engine.byId[8]) : null);
       const r = sim.result;
       if (r.gameOver && r.gameOver.winner !== me) return;
       let E;

@@ -51,8 +51,7 @@ export class Game {
     this.rngSeed = (Math.random() * 2 ** 32) >>> 0;
     this.time = 0;
     this.effects = []; this.pocketAnims = [];
-    this.chalk = 100;
-    this.english = { x: 0, y: 0 };
+    this._ps = [{ english: { x: 0, y: 0 }, chalk: 100 }, { english: { x: 0, y: 0 }, chalk: 100 }];       // each player keeps their own english and chalk (see the accessors below)
     this.power = 0; this.charging = false;
     this.chargeT = 0; this.chargeSource = null; this.touchAiming = false; this.lastMouseAngle = null;
     this.mouseWorld = { x: 1, y: 0.6 };
@@ -76,7 +75,7 @@ export class Game {
   /** Begin a match (or practice session). */
   startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false, challenge = null } = {}) {
     this.challenge = challenge;                 // a Daily Challenge puzzle (played as a one-shot Practice table)
-    this.hold = hold; this.twoPlayer = !!twoPlayer;
+    this.hold = hold; this.twoPlayer = !!twoPlayer; this._freshPlayers();        // a new match: everyone starts at centre spin and full chalk
     // powers are chosen before the match and locked for its length
     if (powers) this.powers = [new PowerSet(powers[0] || []), new PowerSet(powers[1] || [])];
     this.practice = mode === 'practice';
@@ -195,7 +194,7 @@ export class Game {
 
   /** Rebuild a saved match: the same rack, score, rules, powers and XP so far, at the start of the saved turn. */
   restoreMatch(d) {
-    this.challenge = null; this.hold = true; this.twoPlayer = !!d.twoPlayer;
+    this.challenge = null; this.hold = true; this.twoPlayer = !!d.twoPlayer; this._freshPlayers();
     this.powers = d.powers.map((p) => { const ps = new PowerSet(p.list); ps.restore(p.snap); return ps; });
     this.practice = false; this.xpMatch = !!d.xp;
     this.ledger = Object.assign(new Ledger(), { items: d.ledger.items || [], shot: d.ledger.shot || 0, oppPots: d.ledger.oppPots || 0, myPots: d.ledger.myPots || 0 });
@@ -290,6 +289,7 @@ export class Game {
   beginTurn({ intro = false } = {}) {
     const r = this.rules;
     this.owner = r.current;
+    if (this.hud) { this.hud.english(this); this.hud.chalk(this); }                    // the pad and the chalk meter show the player who is up now
     const inHand = r.ballInHand;
     // ball in hand: make sure the cue ball is on the table
     const cue = this.engine.cue;
@@ -300,6 +300,7 @@ export class Game {
       cue.x = p.x; cue.y = p.y;
     }
     this.calledPocket = null; this.autoCall = true;
+    { const fp = r.forcedPocket ? r.forcedPocket(r.current) : null; if (fp != null) { this.calledPocket = fp; this.autoCall = false; } }          // last-pocket rule: the 8-ball's pocket is already decided
     this.power = 0; this.cuePull = 0; this.cueAlpha = 1; this.strikeT = 0;
     this.charging = false;
     this.fine = 0;
@@ -349,6 +350,13 @@ export class Game {
 
   /** Advance the simulation without drawing (used by automated tests on slow renderers). */
   fastForward(seconds, step = 1 / 30) { for (let t = 0; t < seconds; t += step) { this.time += step; this._update(step); } }
+
+  /** Spin and chalk belong to whoever is shooting: in a two-player game each player keeps their own, and the opponent's AI settings never leak into yours. */
+  get english() { return this._ps[(this.owner || 1) - 1].english; }
+  set english(v) { this._ps[(this.owner || 1) - 1].english = v; }
+  get chalk() { return this._ps[(this.owner || 1) - 1].chalk; }
+  set chalk(v) { this._ps[(this.owner || 1) - 1].chalk = v; }
+  _freshPlayers() { this._ps = [{ english: { x: 0, y: 0 }, chalk: 100 }, { english: { x: 0, y: 0 }, chalk: 100 }]; }
 
   stop() { this.view3d = false; if (this._rp) { this._rp = null; if (this.replayUI) this.replayUI.hide(); } this._rec = null; this.effects = []; this.flashT0 = null; if (this.audio) this.audio.quiet = false; this.running = false; clearTimeout(this.aiTimer); this.ai.cancel(); this.hud.thinking(false); }
 
@@ -474,8 +482,10 @@ export class Game {
     if (button === 2) { this.cancelCharge(); if (ps.armed) { ps.disarm(); this.hud.powers(this); } return; }
     if (ps.armed && (ps.needsTarget() || ps.armed === 'curve') && this._pickTarget(ps, x, y)) return;
     // while the 8-ball must be called, clicking near a pocket picks it
-    if (this.rules.needsCall(1)) {
+    if (this.rules.needsCall(this.owner)) {
+      const fp = this.rules.forcedPocket ? this.rules.forcedPocket(this.owner) : null;
       for (const p of TABLE.pockets) {
+        if (fp != null && Math.hypot(p.x - x, p.y - y) < 0.12) { this.audio.play('deny'); this.hud.toast('LAST POCKET', 'warn', 'THE 8-BALL MUST GO IN THE SAME POCKET AS YOUR LAST BALL'); return; }
         if (Math.hypot(p.x - x, p.y - y) < 0.12) { this.calledPocket = p.index; this.autoCall = false; this.audio.play('tick'); this.hud.turn(this, {}); return; }
       }
     }
@@ -565,6 +575,7 @@ export class Game {
 
     // 8-ball must be called: auto-pick the pocket the aim line points at if the player didn't click one
     if (this.rules.needsCall(this.owner) && this.calledPocket == null) this.calledPocket = this._autoCallPocket(a);
+    { const fp = this.rules.forcedPocket ? this.rules.forcedPocket(this.owner) : null; if (fp != null) this.calledPocket = fp; }
 
     // what this shot is: its snapshot (for Second Chance), the power it spends, and what counted as legal beforehand
     const ps = this.powers[this.owner - 1];
@@ -1417,7 +1428,7 @@ export class Game {
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,
       calledPocket: needsCall || (this.rules.needsCall(this.rules.current) && this.phase !== 'place') ? this.calledPocket : null,
-      pocketHints: needsCall && this.humanTurn() ? TABLE.pockets.map((p) => p.index) : null,
+      pocketHints: needsCall && this.humanTurn() ? ((this.rules.forcedPocket && this.rules.forcedPocket(this.rules.current)) != null ? [this.rules.forcedPocket(this.rules.current)] : TABLE.pockets.map((p) => p.index)) : null,
       pocketAnims: this.pocketAnims,
       charge: this.charging || (this.phase === 'striking') ? { p: this.power } : (this.canAct && this.power > 0 ? { p: this.power } : null),
       effects: this.effects,

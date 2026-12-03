@@ -73,6 +73,7 @@ export class EightBall {
     this.endReason = '';
     this.shots = 0;
     this.consecutiveFouls = { 1: 0, 2: 0 };
+    this.lastPocket = { solids: null, stripes: null };   // the pocket each group's most recent ball went into (the 8-ball must go in the same one)
   }
 
   // -- queries ---------------------------------------------------------------
@@ -107,6 +108,16 @@ export class EightBall {
   /** Is the shooter now required to call a pocket for the 8-ball? */
   needsCall(player = this.current) { return this.onEight(player); }
 
+  /**
+   * "Last pocket" rule: the 8-ball has to go in the same pocket as the last ball of the shooter's group. Returns that pocket's index while the
+   * player is on the 8-ball, or null when it is not known (then any called pocket will do).
+   */
+  forcedPocket(player = this.current) {
+    if (!this.onEight(player)) return null;
+    const p = (this.lastPocket || {})[this.groups[player]];
+    return p == null ? null : p;
+  }
+
   groupLabel(player) {
     const g = this.groups[player];
     return g ? g.toUpperCase() : 'OPEN TABLE';
@@ -127,6 +138,7 @@ export class EightBall {
     const wasBreak = this.phase === 'break';
     const wasOpen = this.phase === 'open' || wasBreak;
     const hadToHit8 = this.onEight(me);
+    const forced = this.forcedPocket(me); if (forced !== null) calledPocket = forced;               // last pocket: the 8-ball goes where the last ball of the group went
     const myGroup = this.groups[me];
 
     const cuePocketed = s.pocketed.some((p) => p.id === 0);
@@ -172,7 +184,7 @@ export class EightBall {
     // --- update the table ------------------------------------------------------
     for (const p of s.pocketed) {
       if (p.id === 0) this.pocketedLog.push({ number: 0, cue: true, player: me });
-      else { this.onTable.delete(p.id); this.pocketedLog.push({ number: p.id, cue: false, player: me }); }
+      else { this.onTable.delete(p.id); this.pocketedLog.push({ number: p.id, cue: false, player: me }); if (p.id !== 8 && p.pocket != null) { this.lastPocket = this.lastPocket || { solids: null, stripes: null }; this.lastPocket[groupOf(p.id)] = p.pocket; } }
     }
 
     // --- the 8-ball ------------------------------------------------------------
