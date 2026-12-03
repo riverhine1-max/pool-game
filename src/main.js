@@ -978,17 +978,25 @@ const flow = {
   async closeTrophyRoom() {
     if (this.busy) return; this.busy = true;
     audio.play('back'); hideTrophyCard(); on('trophy-screen', false); cancelAnimationFrame(trHitsRaf); trHitsRaf = 0;
-    // 1. turn to face the door wall, a quarter turn at a time, the short way round (from the north wall: east, then south)
-    const hops = { S: [], E: ['S'], W: ['S'], N: ['E', 'S'] }[trophyWall] || [];
-    if (trophyFocus) { trophyFocus = null; if (!hops.length) await cam.go('troomS', reducedNow() ? 0.3 : 1.4); }       // out of a close-up: the next move (or this one) starts from the wall
-    for (const w of hops) await cam.go('troom' + w, reducedNow() ? 0.3 : 1.7);
-    // 2. through the doorway and a little way out, speeding up (no stop), then one smooth swing round to the Career board while the doors close behind
-    await sleep(reducedNow() ? 0 : 100);
-    const out = cam.go('trophyOutA', reducedNow() ? 0.3 : 3.0, { ease: 'in' });
-    await out;
-    const back = cam.go('career', reducedNow() ? 0.3 : 3.6, { ease: 'out', via: [-2.7, 1.2, 2.3], viaTarget: [-3.2, 0.9, 8.4] });
-    setTimeout(() => { audio.play('place'); world.animateDoor(0, reducedNow() ? 0.05 : 1.4); }, reducedNow() ? 0 : 900);
-    await sleep(reducedNow() ? 0 : 2300); positionBoardUI(); on('career-screen', true);
+    // One unbroken move from wherever the camera is: it turns toward the door (the short way round), flies down the hall and through the doorway,
+    // then bends left and glides on to the Career board. The doors swing shut behind it. (Position and look-at each run along one smooth curve.)
+    trophyFocus = null;
+    const D = reducedNow() ? 0.3 : 7.0, cur = world.state.cur, C = cur.pos, T0 = cur.target;
+    let back;
+    if (reducedNow()) back = cam.go('career', D);
+    else {
+      const sx = Math.min(-8.3, Math.max(-9.6, C.x + 1.0)), P1 = [sx, 1.0, 3.4];
+      const phi0 = Math.atan2(T0.z - C.z, T0.x - C.x);                                    // the way the camera faces now (x east, z south on the plan)
+      let left = ((phi0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);                  // how far it must turn LEFT (phi decreasing) to face east
+      const turn = left > Math.PI + 0.01 ? left - 2 * Math.PI : left;                     // over half a turn: go the short way round (to the right) instead
+      const ph1 = phi0 - turn * 0.8, far = (pt, a, r = 15) => [pt[0] + Math.cos(a) * r, 1.0, pt[2] + Math.sin(a) * r];
+      back = cam.go('career', D, {
+        via: [P1, [-7.6, 0.9, 3.4], [-5.0, 0.9, 3.4], [-2.8, 0.8, 2.4]],
+        viaTarget: [far(P1, ph1), far([-7.6, 0, 3.4], 0), far([-5.0, 0, 3.4], 0), [-1.0, 0.8, -4.0]],
+      });
+    }
+    setTimeout(() => { audio.play('place'); world.animateDoor(0, reducedNow() ? 0.05 : 1.4); }, reducedNow() ? 0 : D * 0.58 * 1000);
+    await sleep(reducedNow() ? 0 : D * 0.78 * 1000); positionBoardUI(); on('career-screen', true);
     await settleBoards(back); currentView = 'career'; fadeTrophyLight(0, true); positionBoardUI();
     this.busy = false;
   },
@@ -1630,7 +1638,7 @@ if (world) {
 venueUI(arenaById('walnut'));
 requestAnimationFrame(idle);
 $('rw-ico').innerHTML = powerIcon('second', 38);
-window.__app = { audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
+window.__app = { get world() { return world; }, audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
 
 /** The menu reveal used on first open and on every return from a match: menu controls fade in as the camera settles into the menu framing. */
 async function menuIntro() {

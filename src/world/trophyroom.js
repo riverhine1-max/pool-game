@@ -169,13 +169,13 @@ export function buildTrophyRoom(portraits = []) {
     c.fillStyle = 'rgba(217,177,92,.35)'; for (let i = 0; i < 12; i++) for (const [x, y] of [[(i + 0.5) * w / 12, 74], [(i + 0.5) * w / 12, h - 74], [74, (i + 0.5) * h / 12], [w - 74, (i + 0.5) * h / 12]]) { c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x + 10, y); c.lineTo(x, y + 14); c.lineTo(x - 10, y); c.fill(); }
     c.strokeStyle = 'rgba(217,177,92,.5)'; c.lineWidth = 3; for (let r = 90; r < 330; r += 60) { c.beginPath(); c.arc(w / 2, h / 2, r, 0, 7); c.stroke(); }
     c.fillStyle = '#6a1a24'; c.beginPath(); c.arc(w / 2, h / 2, 90, 0, 7); c.fill(); c.fillStyle = '#c9a24a'; c.font = '700 96px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', w / 2, h / 2 + 6);
-  }) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.012; root.add(rug);
+  }) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02; rug.material.polygonOffset = true; rug.material.polygonOffsetFactor = -2; rug.material.polygonOffsetUnits = -2; root.add(rug);
   // leather benches in front of every wall (low, so the plaques stay in view), brass legs
   const bench = (x, z, ry) => { const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; root.add(b);
     const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.2, 0.62), leather); seat.position.y = 0.38; b.add(seat); const cush = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.54), leather); cush.position.y = 0.52; cush.scale.set(1, 1, 1); b.add(cush);
     for (const sx of [-0.78, 0.78]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.62, 16), leather); arm.rotation.x = Math.PI / 2; arm.position.set(sx, 0.52, 0); b.add(arm); for (const sz of [-0.24, 0.24]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.28, 8), brass); leg.position.set(sx * 0.92, 0.14, sz); b.add(leg); } }
     for (let k = -3; k <= 3; k++) { const st = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), brass); st.position.set(k * 0.22, 0.39, 0.315); b.add(st); } };
-  for (const [wx, wz, ry] of [[0, -4.2, 0], [0, 4.2, Math.PI], [4.2, 0, -Math.PI / 2], [-4.2, 0, Math.PI / 2]]) for (const o of [-2.6, 2.6]) { const px = wx + (wx === 0 ? o : 0), pz = wz + (wz === 0 ? o : 0); if (wz === 4.2 && Math.abs(o) < 3) continue; bench(px, pz, ry); }
+  for (const [wx, wz, ry] of [[0, -5.8, 0], [0, 5.8, Math.PI], [5.8, 0, -Math.PI / 2], [-5.8, 0, Math.PI / 2]]) for (const o of [-2.6, 2.6]) { const px = wx + (wx === 0 ? o : 0), pz = wz + (wz === 0 ? o : 0); if (wz === 5.8 && Math.abs(o) < 3) continue; bench(px, pz, ry); }
   // potted palms and tall brass floor lamps in the corners
   const palm = (x, z, sc = 1) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); root.add(g);
     g.add(lathe([[0.001, 0], [0.22, 0], [0.3, 0.1], [0.3, 0.5], [0.34, 0.55], [0.3, 0.58], [0.001, 0.5]], potM)); const rimr = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.02, 8, 28), brass); rimr.rotation.x = Math.PI / 2; rimr.position.y = 0.55; g.add(rimr);
@@ -187,7 +187,7 @@ export function buildTrophyRoom(portraits = []) {
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.38, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd9a0, side: THREE.DoubleSide, toneMapped: false, transparent: true, opacity: 0.92 })); shade.position.y = 1.86; g.add(shade);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 20), brass); cap.position.y = 2.06; g.add(cap);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: glowTex('255,205,130'), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.y = 1.86; g.add(glow); lampLights.push(glow); };
-  for (const [x, z] of [[-5.55, -5.55], [5.55, -5.55], [-5.55, 5.55], [5.55, 5.55]]) palm(x, z, 1.05);
+  for (const [x, z] of [[-5.95, -5.95], [5.95, -5.95], [-5.95, 5.95], [5.95, 5.95]]) palm(x, z, 0.85);
   // sconces up the corner columns, and two more chandeliers
   for (const [x, z, ry] of [[-HALF * 0.985 + 0.28, -HALF * 0.985 + 0.28, Math.PI / 4], [HALF * 0.985 - 0.28, -HALF * 0.985 + 0.28, -Math.PI / 4], [-HALF * 0.985 + 0.28, HALF * 0.985 - 0.28, 3 * Math.PI / 4], [HALF * 0.985 - 0.28, HALF * 0.985 - 0.28, -3 * Math.PI / 4]]) {
     const g = new THREE.Group(); g.position.set(x, 3.0, z); g.rotation.y = ry; root.add(g); const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 8), brass); arm.rotation.x = Math.PI / 2; arm.position.z = 0.11; g.add(arm);

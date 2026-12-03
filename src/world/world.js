@@ -498,8 +498,14 @@ export class World {
         this._setCeilings(false);
       }
       this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow, kp: this.lights.key.position.toArray(), kt: this.lights.key.target.position.toArray() }, lb: this._lightFor(name) } };
-      if (via) this.state.anim.via = new THREE.Vector3(...via);
-      if (viaTarget) this.state.anim.viaT = new THREE.Vector3(...viaTarget);                 // the look-at point swings through this one too, so the camera turns round smoothly
+      // `via` / `viaTarget` is either one point (a quadratic bend) or a list of points: the camera (or its look-at) then runs along one smooth
+      // curve through all of them, so a long move with several turns is a single unbroken motion
+      const multi = (v) => Array.isArray(v) && Array.isArray(v[0]);
+      const an0 = this.state.anim;
+      if (via && multi(via)) an0.pathP = new THREE.CatmullRomCurve3([an0.a.pos.clone(), ...via.map((q) => new THREE.Vector3(...q)), b.pos.clone()], false, 'centripetal');
+      else if (via) an0.via = new THREE.Vector3(...via);
+      if (viaTarget && multi(viaTarget)) an0.pathT = new THREE.CatmullRomCurve3([an0.a.target.clone(), ...viaTarget.map((q) => new THREE.Vector3(...q)), b.target.clone()], false, 'centripetal');
+      else if (viaTarget) an0.viaT = new THREE.Vector3(...viaTarget);                 // the look-at point swings through this one too, so the camera turns round smoothly
       if (easeKind) this.state.anim.easeFn = EASES[easeKind];        // the camera curves through this point instead of cutting straight across
       if (b.ortho && !a.ortho) {
         // Into the overhead: orbit up over the table while the lens narrows, keeping the table framed the whole way,
@@ -648,7 +654,7 @@ export class World {
     const { a, b } = an;
     if (an.orbit) { this._orbit(an, e, k); return; }
     const cur = {
-      pos: an.via ? new THREE.Vector3().addScaledVector(a.pos, (1 - e) * (1 - e)).addScaledVector(an.via, 2 * (1 - e) * e).addScaledVector(b.pos, e * e) : a.pos.clone().lerp(b.pos, e), target: an.viaT ? new THREE.Vector3().addScaledVector(a.target, (1 - e) * (1 - e)).addScaledVector(an.viaT, 2 * (1 - e) * e).addScaledVector(b.target, e * e) : a.target.clone().lerp(b.target, e),
+      pos: an.pathP ? an.pathP.getPoint(e) : an.via ? new THREE.Vector3().addScaledVector(a.pos, (1 - e) * (1 - e)).addScaledVector(an.via, 2 * (1 - e) * e).addScaledVector(b.pos, e * e) : a.pos.clone().lerp(b.pos, e), target: an.pathT ? an.pathT.getPoint(e) : an.viaT ? new THREE.Vector3().addScaledVector(a.target, (1 - e) * (1 - e)).addScaledVector(an.viaT, 2 * (1 - e) * e).addScaledVector(b.target, e * e) : a.target.clone().lerp(b.target, e),
       fov: THREE.MathUtils.lerp(a.fov, b.fov, e), up: a.up.clone().lerp(b.up, e * e).normalize(),
       focus: THREE.MathUtils.lerp(a.focus, b.focus, e), aperture: THREE.MathUtils.lerp(a.aperture, b.aperture, e), maxblur: THREE.MathUtils.lerp(a.maxblur, b.maxblur, e),
       dof: (a.dof || b.dof) && !(b.ortho && k > 0.92), ortho: false,
