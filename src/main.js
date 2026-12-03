@@ -12,6 +12,8 @@ import { AudioEngine } from './audio/audio.js';
 import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
+import { versusIntro } from './ui/versus.js';
+import { fitText } from './ui/faces.js';
 import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
 import { Shelf3D } from './ui/shelf3d.js';
@@ -613,7 +615,7 @@ const flow = {
     settings.set('mode', mode);
     if (!practice && !two) settings.set('difficulty', arena.difficulty);
     const p1 = settings.get('name1') || 'PLAYER 1';
-    game.names = practice ? [p1, 'OPPONENT'] : two ? [p1, settings.get('name2') || 'PLAYER 2'] : [p1, randomOpponent([p1])];
+    game.names = practice ? [p1, 'OPPONENT'] : two ? [p1, settings.get('name2') || 'PLAYER 2'] : [p1, randomOpponent([p1])]; hud.faces = { p1: null, p2: null };
     venueUI(arena);
     audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');   // this arena's track crossfades in as the camera moves into the match
     if (practice) {
@@ -626,11 +628,16 @@ const flow = {
       game.startMatch({ mode, difficulty: arena.difficulty, raceTo: settings.get('raceTo'), hold: true, twoPlayer: two, seed: true, powers: matchPowers({ two, difficulty: arena.difficulty }), xp: !two });
       applyPlayModes();
       await expandCard(arena.id);                   // the card grows to fill the screen
+      const mine = game.names[0].toUpperCase(), theirs = game.names[1].toUpperCase();
+      const vs = versusIntro({ left: { name: mine, role: two ? 'PLAYER 1' : 'YOU', ball: 'eight' }, right: { name: theirs, role: two ? 'PLAYER 2' : 'OPPONENT', ball: 'nine' },
+        foot: { big: `RACE TO ${settings.get('raceTo')}`, small: `${arena.venue} · ${mode === '9ball' ? '9-BALL' : '8-BALL'}` }, fast: reducedNow(), onImpact: () => { audio.play('place'); if (scene.shake) scene.shake(8, 0.4); } });
+      await vs.ready;                               // the versus screen covers the card, so the match can be set up behind it
       setRoom(arena.id);
       cam.cut('entrance');                          // exactly the shot the card showed, now live
       await nextFrames(4);
       fadeOutZoom(); on('diff-screen', false);
-      await sleep(1250);                            // hold the low-angle entrance still for a beat
+      await vs.out();
+      await sleep(reducedNow() ? 400 : 800);        // hold the low-angle entrance still for a beat
       await cam.go('gameplay', 1.5);                // orbit up over the table into the overhead
     }
     hud.show(true); hud.layout(scene);
@@ -700,7 +707,7 @@ const flow = {
     const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
     if (reducedNow()) await move;
     else await sleep(dur * 780);                                          // the results panel rises as the camera settles
-    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : [], challengeInfo); on('results-screen', true); fitResults();
+    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : [], challengeInfo); on('results-screen', true); fitText($('res-title'), { minScale: 0.72, maxLines: 2 }); fitResults();       // a long winner's name still shows in full
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
@@ -734,7 +741,7 @@ const flow = {
     flowState.twoPlayer = false; flowState.arena = 'walnut';
     setRoom('walnut'); venueUI(arenaById('walnut'));
     audio.setTrack(ARENA_TRACK.walnut);
-    game.names = [settings.get('name1') || 'PLAYER 1', 'OPPONENT'];
+    game.names = [settings.get('name1') || 'PLAYER 1', 'OPPONENT']; hud.faces = { p1: null, p2: null };
     game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], challenge: def });
     applyPlayModes();
     chal = { def, best: 0 }; document.body.classList.add('challenge'); updateChalHud();
@@ -777,6 +784,7 @@ const flow = {
     $('fade').classList.add('on'); await sleep(reducedNow() ? 200 : 350);
     setRoom(arena.id);
     venueUI(arena); audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');
+    hud.faces = { p1: null, p2: campRun ? PORTRAITS[campRun.i] : null }; if (campRun) d.names = [d.names[0], CHAPTERS[campRun.i].rival.toUpperCase()];       // a saved campaign match shows the rival's portrait and full name
     try { game.restoreMatch(d); } catch (e) { console.error(e); discardSave(); $('fade').classList.remove('on'); on('menu-screen', true); this.busy = false; return; }
     applyPlayModes();
     cam.cut('entrance'); await nextFrames(4);
@@ -879,17 +887,21 @@ const flow = {
     hideCampPanels(); on('campaign-screen', false); cancelAnimationFrame(campHitsRaf); campHitsRaf = 0;
     const push = cam.go('campaignIn' + (i + 1), 1.2);
     await sleep(reducedNow() ? 0 : 820); $('fade').classList.add('on'); await push; await sleep(340);
-    await playStory(i, ch, mode);                            // the rival's short typed intro on black, then up from black onto the entrance shot
+    await playStory(i, ch, mode);                            // the rival's short typed intro on black, then the versus opening, then up onto the entrance shot
     if (world) world.campaign.dim();
     const arena = arenaById(ch.arena), p1 = settings.get('name1') || 'PLAYER 1';
-    game.names = [p1, ch.short]; flowState.twoPlayer = false; settings.set('mode', gameMode(mode)); settings.set('difficulty', ch.difficulty);
+    const vs = versusIntro({ left: { name: p1.toUpperCase(), role: 'YOU', ball: 'eight' }, right: { name: ch.rival.toUpperCase(), role: `CHAPTER ${i + 1} · ${ch.title.toUpperCase()}`, img: PORTRAITS[i] },
+      foot: { big: `FIRST TO ${ch.raceTo}`, small: `${ch.venue.toUpperCase()} · ${MODE_LABEL[mode] || ''}` }, fast: reducedNow(), onImpact: () => { audio.play('place'); if (scene.shake) scene.shake(8, 0.4); } });
+    $('fade').classList.remove('on');                        // the versus screen is opaque, so the black can lift
+    await vs.ready;
+    game.names = [p1, ch.rival.toUpperCase()]; hud.faces = { p1: null, p2: PORTRAITS[i] }; flowState.twoPlayer = false; settings.set('mode', gameMode(mode)); settings.set('difficulty', ch.difficulty);
     venueUI(arena); audio.setTrack(ARENA_TRACK[arena.id] || 'rookie');
     game.startMatch({ mode: gameMode(mode), difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
     applyPlayModes();
     setRoom(arena.id);
     cam.cut('entrance'); await nextFrames(4);
-    $('fade').classList.remove('on');                                      // up out of black onto the entrance shot
-    await sleep(1250);
+    await vs.out();                                                        // the two halves part onto the entrance shot
+    await sleep(reducedNow() ? 400 : 800);
     await cam.go('gameplay', 1.5);
     hud.show(true); hud.layout(scene); game.release();
     this.busy = false;
@@ -899,7 +911,7 @@ const flow = {
     const ch = chap(campRun.i, campRun.mode), mode = campRun.mode; audio.play('tick'); on('results-screen', false);
     campaign.attempt(campRun.i); campRun.won = false;
     $('fade').classList.add('on'); await sleep(320);
-    game.names = [settings.get('name1') || 'PLAYER 1', ch.short];
+    game.names = [settings.get('name1') || 'PLAYER 1', ch.rival.toUpperCase()]; hud.faces = { p1: null, p2: PORTRAITS[campRun.i] };
     game.startMatch({ mode: gameMode(mode), difficulty: ch.difficulty, raceTo: ch.raceTo, hold: true, twoPlayer: false, seed: true, powers: campaignPowers(ch), xp: true });
     applyPlayModes(); $('fade').classList.remove('on');
     await cam.go('gameplay', 1.1);

@@ -309,3 +309,8 @@ The story scenes, the Hard Mode tag, the epilogue and each rival's parting quote
 
 ## The window wall
 The east wall's window looks out over a rainy city at night (`src/world/room.js`): moonlit sky, three skyline layers with lit windows, an art-deco tower, neon signs, a lit bridge and a river that mirrors the lights, rain on the glass. Tower beacons blink and cars cross the bridge (sprites updated in the room's `tick`).
+
+## Match opening, faces and full names
+- **Versus opening** (`src/ui/versus.js`, `.vs` in `style.css`): campaign and normal matches open on a split screen. The two halves slam together along a gold slash with a screen shake and flash, the rival's portrait (or, for players without one, a glossy 8-ball / 9-ball carrying their initial) pushes in slowly on each side, the full names reveal beneath, a VS crest bursts with two shockwave rings and sparks, and a brass bar gives the race and venue. Click, Space, Enter or Esc skips to the end. In the campaign it follows the story scene; the match is set up behind it and the halves part onto the entrance shot. Reduced motion gets a plain fade.
+- **Scoreboard faces:** a round face sits beside each name in a match (the rival's portrait in the campaign, a ball with the player's initial otherwise); the player whose turn it is lights up. `hud.faces` carries the portraits.
+- **Full names:** names are never cut with "..." now. `fitText` (`src/ui/faces.js`) shrinks a name to fit its box and breaks it onto a second line when it must; the scoreboard widens a little for long names. The campaign shows the rival's whole name (for example Vince "Two-Fingers" Calloway) on the scoreboard, in the versus opening and on the results screen.

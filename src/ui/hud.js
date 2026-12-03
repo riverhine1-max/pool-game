@@ -4,6 +4,7 @@ import { TABLE } from '../physics/table.js';
 import { BORDER } from '../world/dims.js';
 import { powerIcon } from './icons.js';
 import { POWERS, powerStats } from '../progress/data.js';
+import { ballArt, initial, fitText } from './faces.js';
 
 const BALL_CSS = { 1: '#f5c518', 2: '#1852be', 3: '#d4302b', 4: '#5c2e92', 5: '#ee7a1c', 6: '#108048', 7: '#801c2e', 8: '#16161a' };
 const $ = (id) => document.getElementById(id);
@@ -86,6 +87,7 @@ export class HUD {
     this._tc = { x: cx, y: cy };
     if (this.game) requestAnimationFrame(() => this.english(this.game));       // the pad has just been resized: put the dot back in proportion                                // the turn card grows out of the middle of the table
     put($('status'), L + tw * 0.27, B - wood);
+    this.fitNames();
     { const sb = $(document.body.classList.contains('challenge') ? 'chal-hud' : 'scoreboard').getBoundingClientRect(); $('toast').style.top = Math.round(sb.bottom + 8) + 'px'; }       // the slot sits just under the player name areas
     const pw = $('power-hud');
     if (pw) {
@@ -267,9 +269,26 @@ export class HUD {
     this.powers(game); this.rewind(game);
   }
 
-  /** Put the player names on the scoreboard. The text is always the full name (screen readers read all of it); the eye sees an ellipsis if it does not fit. */
+  /**
+   * Put the player names on the scoreboard, each beside a round face: `this.faces` = { p1, p2 } image URLs (the campaign rival's portrait), or a glossy
+   * ball with the player's initial when there is no portrait. Names are always shown in full: they shrink or take a second line to fit.
+   */
+  faces = { p1: null, p2: null };
   setNames(names) {
     for (const [i, id] of ['name1', 'name2'].entries()) { const el = $(id), n = String(names[i] ?? ''); el.textContent = n; el.title = n; el.setAttribute('aria-label', n); }
+    for (const [i, id] of ['face1', 'face2'].entries()) {
+      const el = $(id); if (!el) continue; const src = this.faces[i ? 'p2' : 'p1'], n = String(names[i] ?? '');
+      el.classList.toggle('photo', !!src);
+      el.innerHTML = src ? `<img alt="" src="${src}" draggable="false">` : ballArt(initial(n), i ? 'nine' : 'eight');
+    }
+    requestAnimationFrame(() => this.fitNames());
+  }
+  /** Shrink (or wrap) each scoreboard name so all of it shows inside its section; a long name also widens the board a little. */
+  fitNames() {
+    const sb = $('scoreboard'); if (!sb || !sb.clientWidth) return;
+    const longest = Math.max($('name1').textContent.length, $('name2').textContent.length);
+    sb.style.setProperty('--sbw', longest > 15 ? 'min(62vw, 940px)' : longest > 11 ? 'min(54vw, 860px)' : 'min(46vw, 760px)');
+    fitText($('name1')); fitText($('name2'));
   }
 
   _scores(game) { $('s1').textContent = game.score[0]; $('s2').textContent = game.score[1]; }
@@ -279,6 +298,7 @@ export class HUD {
     $('scoreboard').classList.toggle('nine', r.type === '9ball');
     for (const p of [1, 2]) {
       $('p' + p).classList.toggle('active', r.current === p && !game.over && game.mode !== 'practice');
+      { const f = $('face' + p); if (f) f.classList.toggle('active', r.current === p && !game.over && game.mode !== 'practice'); }
       $('p' + p).querySelector('.grp').textContent = r.groupLabel(p);
     }
     if (r.type === '9ball') {

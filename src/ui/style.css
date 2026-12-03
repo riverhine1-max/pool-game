@@ -537,14 +537,14 @@ body.reduced .ld-dust i, body.reduced .ld-lamp { animation: none; }
 /* ---------------------------------------------------------------- scoreboard: every player gets two rows, the name and the ball indicators, and neither can leave the background */
 #scoreboard { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: min(46vw, 760px); }
 .pl { display: grid; grid-template-rows: auto auto; align-content: start; justify-items: stretch; min-width: 0; padding: 0 .8vw 1.2vh; }
-.pl .nm { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.pl .nm { display: block; min-width: 0; max-width: 100%; overflow: visible; white-space: nowrap; text-align: center; }
 .tray { container-type: inline-size; width: 100%; min-width: 0; height: 17px; min-height: 17px; margin-top: .6vh; gap: 2px; justify-content: center; flex-wrap: nowrap; overflow: hidden; }
 .mini { flex: 0 1 17px; width: 17px; min-width: 0; height: auto; aspect-ratio: 1 / 1; }
 .mini span { font-size: min(8px, 4.6cqw); }
 .mini::before { width: 47%; height: 47%; }
 .midwrap { position: relative; }
 #tray-mid { position: absolute; left: 50%; top: auto; bottom: .9vh; transform: translateX(-50%); width: clamp(150px, 20vw, 200px); margin-top: .6vh; }
-@media (max-width: 900px) { #scoreboard { width: min(58vw, 760px); gap: 1.4vw; } .mid { min-width: 11vw; padding: 0 1vw; } }
+@media (max-width: 900px) { #scoreboard { width: var(--sbw, min(58vw, 760px)); gap: 1.4vw; } .mid { min-width: 11vw; padding: 0 1vw; } }
 
 /* 9-ball: the nine indicators sit under the score, so that row is reserved inside the background */
 #scoreboard.nine { align-items: stretch; }
@@ -938,8 +938,8 @@ body.rail-ui .english-pad::before { top: 12%; bottom: 12%; } body.rail-ui .engli
 .car-stats.small small { letter-spacing: .1em; white-space: nowrap; }
 
 /* scoreboard: names scale with the width as well as the height, and never spill out of their column */
-.pl .nm { font-size: clamp(18px, min(4.6vh, 3.3vw), 46px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#scoreboard { width: min(46vw, 760px); }
+.pl .nm { font-size: clamp(18px, min(4.6vh, 3.3vw), 46px); white-space: nowrap; overflow: visible; }
+#scoreboard { width: var(--sbw, min(46vw, 760px)); }
 
 /* the power buttons shrink to fit the space under the spin pad (the size comes from hud.layout) */
 .pw { width: calc(54px * var(--pws, 1)); height: calc(54px * var(--pws, 1)); }
@@ -1234,3 +1234,85 @@ body.rail-ui .english-pad .ep-l { display: none; }
 .tr-bottom { position: absolute; left: 0; right: 0; bottom: 3vh; display: flex; align-items: center; justify-content: space-between; padding: 0 3vw; pointer-events: none; }
 .tr-bottom > * { pointer-events: auto; }
 .tr-total { padding: .9vh 1.4vw; border-radius: 999px; background: rgba(8,5,4,.78); border: 1px solid rgba(217,177,92,.45); font-size: clamp(10px, 1.8vh, 17px); letter-spacing: .24em; color: #e8d49a; } .tr-total b { color: #fff3c4; font-weight: 600; }
+
+
+/* ---------------------------------------------------------------- scoreboard faces: a round portrait (or a glossy ball with the player's initial) beside each name */
+#scoreboard .face { box-sizing: border-box; position: absolute; top: -1.1vh; width: clamp(40px, 9.4vh, 92px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; z-index: 4; background: #07100e; border: 2.5px solid #c9a24a;
+  box-shadow: 0 .7vh 1.6vh rgba(0,0,0,.65), inset 0 0 0 2px rgba(0,0,0,.55), 0 0 0 1px rgba(246,227,164,.25); filter: grayscale(.5) brightness(.66); transform: scale(.94); transition: filter .35s ease, transform .35s ease, box-shadow .35s ease; pointer-events: none; }
+#scoreboard .face.active { filter: none; transform: scale(1.04); border-color: #f6e3a4; box-shadow: 0 .7vh 1.8vh rgba(0,0,0,.65), inset 0 0 0 2px rgba(0,0,0,.5), 0 0 1.8vh rgba(246,227,164,.55); }
+#scoreboard .face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+#scoreboard .face svg { width: 100%; height: 100%; display: block; }
+#scoreboard .face:not(.photo) { background: radial-gradient(circle at 40% 32%, #1e3a30, #07100e); }
+#scoreboard .face:not(.photo) svg { width: 84%; height: 84%; margin: 8%; }
+#face1 { left: calc(-1.5vw - clamp(20px, 4.7vh, 46px)); }
+#face2 { right: calc(-1.5vw - clamp(20px, 4.7vh, 46px)); }
+#scoreboard.practice .face { display: none; }
+@media (max-width: 900px) { #face1 { left: calc(-1.4vw - clamp(20px, 4.7vh, 46px)); } #face2 { right: calc(-1.4vw - clamp(20px, 4.7vh, 46px)); } }
+
+/* ---------------------------------------------------------------- the versus opening (see ui/versus.js) */
+.vs { position: fixed; inset: 0; z-index: 61; overflow: hidden; background: #020403; font-family: 'Oswald', 'Arial Narrow', sans-serif; color: #f4ead2; animation: vsShake .38s .52s both; }
+.vs-half { position: absolute; inset: 0; will-change: transform; }
+.vs-l { clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); background: radial-gradient(ellipse at 28% 42%, #236640 0%, #0d2d1e 52%, #040f09 100%); animation: vsInL .66s .04s cubic-bezier(.14,1,.3,1) both; }
+.vs-r { clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); background: radial-gradient(ellipse at 72% 42%, #7a2331, #37090f 56%, #150409 100%); animation: vsInR .66s .12s cubic-bezier(.14,1,.3,1) both; }
+.vs-half::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(201,162,74,.07) 0 2px, transparent 2px 26px); }
+.vs-art { position: absolute; top: 0; bottom: 0; width: 62%; animation: vsPush 3.6s linear both; }
+.vs-l .vs-art { left: 0; transform-origin: 30% 40%; } .vs-r .vs-art { right: 0; transform-origin: 70% 40%; }
+.vs-photo { position: absolute; inset: 0; background-size: cover; background-position: 50% 14%; filter: contrast(1.06) saturate(1.1); -webkit-mask-image: linear-gradient(180deg, #000 62%, rgba(0,0,0,.2) 100%); mask-image: linear-gradient(180deg, #000 62%, rgba(0,0,0,.2) 100%); }
+.vs-ball { position: absolute; top: 50%; width: 52vh; aspect-ratio: 1; transform: translateY(-64%); filter: drop-shadow(0 4vh 5vh rgba(0,0,0,.65)) drop-shadow(0 0 5vh rgba(246,227,164,.16)); }
+.vs-l .vs-ball { left: 11%; } .vs-r .vs-ball { right: 11%; }
+.vs-ball svg { width: 100%; height: 100%; display: block; }
+.vs-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 52%, rgba(0,0,0,.82) 100%), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.5) 100%); }
+.vs-slash { position: absolute; inset: 0; clip-path: polygon(56.1% 0, 58% 0, 43.9% 100%, 42% 100%); background: linear-gradient(180deg, #fff6d6, #e6c36a 40%, #c9a24a); filter: drop-shadow(0 0 1.4vh rgba(246,227,164,.9)); transform-origin: 50% 50%; animation: vsSlash .3s .5s cubic-bezier(.2,1,.3,1) both; }
+.vs-tag { position: absolute; bottom: 15vh; width: 44vw; }
+.vs-tl { left: 4.5vw; text-align: left; animation: vsTagL .6s .85s cubic-bezier(.2,1,.3,1) both; }
+.vs-tr { right: 4.5vw; text-align: right; animation: vsTagR .6s .98s cubic-bezier(.2,1,.3,1) both; }
+.vs-tag em { display: block; font-style: normal; font-size: clamp(11px, 2.3vh, 22px); letter-spacing: .34em; color: #e6c36a; text-shadow: 0 2px 8px #000; margin-bottom: .6vh; }
+.vs-name { display: block; font-weight: 700; font-size: clamp(30px, 8.6vh, 92px); line-height: 1.02; letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 .4vh 0 rgba(0,0,0,.55), 0 1vh 3vh rgba(0,0,0,.8); white-space: nowrap; }
+.vs-mark { position: absolute; left: 50%; top: 45%; width: 0; height: 0; animation: vsMark .55s .56s cubic-bezier(.2,1.6,.4,1) both; }
+.vs-mark span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) skewX(-8deg); font-size: clamp(60px, 22vh, 230px); font-weight: 700; letter-spacing: .02em; line-height: 1; color: #fff6d6;
+  text-shadow: 0 0 .8vh #fff, 0 0 3vh rgba(246,227,164,.95), 0 .6vh 0 #8a6a2a, 0 1.4vh 4vh rgba(0,0,0,.9); animation: vsPulse 1.7s 1.2s ease-in-out infinite; -webkit-text-stroke: 1px rgba(201,162,74,.7); }
+.vs-ring { position: absolute; left: 0; top: 0; width: 36vh; aspect-ratio: 1; margin: -18vh 0 0 -18vh; border-radius: 50%; border: .6vh solid rgba(246,227,164,.9); box-shadow: 0 0 3vh rgba(246,227,164,.7), inset 0 0 3vh rgba(246,227,164,.5); opacity: 0; animation: vsRing 1s .6s cubic-bezier(.1,.7,.3,1) both; }
+.vs-ring.r2 { animation-delay: .78s; border-width: .35vh; }
+.vs-sparks { position: absolute; left: 50%; top: 45%; width: 0; height: 0; }
+.vs-sparks i { position: absolute; left: 0; top: 0; width: .9vh; height: .9vh; margin: -.45vh; border-radius: 50%; background: #fff3c2; box-shadow: 0 0 1.4vh #f6e3a4; opacity: 0; animation: vsSpark .95s .58s cubic-bezier(.1,.8,.3,1) both; }
+.vs-foot { position: absolute; left: 0; right: 0; bottom: 3.6vh; display: flex; align-items: center; justify-content: center; gap: 1.6vw; padding: 1.3vh 0; background: linear-gradient(90deg, transparent, rgba(8,6,3,.82) 14%, rgba(8,6,3,.82) 86%, transparent); border-top: 1.5px solid rgba(201,162,74,.85); border-bottom: 1.5px solid rgba(201,162,74,.85); animation: vsFoot .6s 1.45s cubic-bezier(.2,1,.3,1) both; }
+.vs-foot b { font-size: clamp(16px, 3.4vh, 34px); letter-spacing: .24em; color: #f6e3a4; }
+.vs-foot span { font-size: clamp(12px, 2.5vh, 26px); letter-spacing: .26em; color: #d9cfb8; }
+.vs-foot span::before { content: "◆"; margin-right: 1.6vw; color: #c9a24a; font-size: .8em; }
+.vs-flash { position: absolute; inset: 0; background: #fff8e0; opacity: 0; pointer-events: none; animation: vsFlash .5s .5s ease-out both; }
+.vs-skip { position: absolute; right: 2vw; top: 2vh; font-size: clamp(10px, 1.7vh, 15px); letter-spacing: .26em; color: rgba(244,234,210,.55); animation: vsSkip .6s 1.6s both; }
+
+.vs.out { background: transparent; animation: none; }
+.vs.out .vs-l { animation: vsOutL .62s cubic-bezier(.7,0,.9,.4) both; }
+.vs.out .vs-r { animation: vsOutR .62s cubic-bezier(.7,0,.9,.4) both; }
+.vs.out .vs-slash, .vs.out .vs-tag, .vs.out .vs-foot, .vs.out .vs-skip, .vs.out .vs-sparks, .vs.out .vs-ring { animation: vsGone .26s ease-in both; }
+.vs.out .vs-mark { animation: vsMarkOut .4s ease-in both; }
+.vs.out .vs-flash { animation: none; opacity: 0; }
+
+@keyframes vsInL { from { transform: translateX(-108%); } to { transform: none; } }
+@keyframes vsInR { from { transform: translateX(108%); } to { transform: none; } }
+@keyframes vsOutL { to { transform: translateX(-112%); } }
+@keyframes vsOutR { to { transform: translateX(112%); } }
+@keyframes vsPush { from { transform: scale(1.18); } to { transform: scale(1.03); } }
+@keyframes vsShake { 0% { transform: translate(0,0); } 14% { transform: translate(-1.1vh,.5vh); } 30% { transform: translate(.9vh,-.7vh); } 48% { transform: translate(-.6vh,.4vh); } 66% { transform: translate(.4vh,-.3vh); } 100% { transform: none; } }
+@keyframes vsFlash { 0% { opacity: 0; } 12% { opacity: .92; } 100% { opacity: 0; } }
+@keyframes vsSlash { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes vsMark { 0% { transform: scale(3.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes vsPulse { 0%, 100% { text-shadow: 0 0 .8vh #fff, 0 0 3vh rgba(246,227,164,.95), 0 .6vh 0 #8a6a2a, 0 1.4vh 4vh rgba(0,0,0,.9); } 50% { text-shadow: 0 0 1.2vh #fff, 0 0 6vh rgba(255,236,170,1), 0 .6vh 0 #8a6a2a, 0 1.4vh 4vh rgba(0,0,0,.9); } }
+@keyframes vsRing { 0% { transform: scale(.25); opacity: .95; } 100% { transform: scale(3.8); opacity: 0; } }
+@keyframes vsSpark { 0% { transform: translate(0,0) scale(var(--s)); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; } }
+@keyframes vsTagL { from { clip-path: inset(0 100% 0 0); transform: translateX(-4vw); letter-spacing: .3em; } to { clip-path: inset(-10% -2% -10% 0); transform: none; } }
+@keyframes vsTagR { from { clip-path: inset(0 0 0 100%); transform: translateX(4vw); } to { clip-path: inset(-10% 0 -10% -2%); transform: none; } }
+@keyframes vsFoot { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes vsSkip { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vsGone { to { opacity: 0; } }
+@keyframes vsMarkOut { to { transform: scale(2.2); opacity: 0; } }
+
+/* reduced motion / calm: no slams, just the pairing, faded in and out */
+.vs.fast, .vs.fast * { animation: none !important; }
+.vs.fast { opacity: 0; transition: opacity .2s ease; animation: none; } .vs.fast.out { opacity: 0; }
+.vs.fast:not(.out) { opacity: 1; }
+@media (max-width: 760px) { .vs-tag { width: 46vw; bottom: 17vh; } .vs-name { font-size: clamp(22px, 7.4vh, 70px); } .vs-foot { bottom: 2.4vh; } }
+
+#p1 { padding-left: 1.7vw; } #p2 { padding-right: 1.7vw; }
+#res-title { overflow: visible; align-self: stretch; min-width: 0; }
