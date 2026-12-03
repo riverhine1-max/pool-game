@@ -982,14 +982,13 @@ const flow = {
     const hops = { S: [], E: ['S'], W: ['S'], N: ['E', 'S'] }[trophyWall] || [];
     if (trophyFocus) { trophyFocus = null; if (!hops.length) await cam.go('troomS', reducedNow() ? 0.3 : 1.4); }       // out of a close-up: the next move (or this one) starts from the wall
     for (const w of hops) await cam.go('troom' + w, reducedNow() ? 0.3 : 1.7);
-    // 2. through the doorway and out, still facing the way we are going
-    await sleep(reducedNow() ? 0 : 150);
-    await cam.go('trophyOutA', reducedNow() ? 0.3 : 3.4);
-    // 3. turn round, slowly, to look back at the door (via facing south), then the doors close
-    await cam.go('trophyOutB', reducedNow() ? 0.3 : 1.3); await cam.go('trophyDoor', reducedNow() ? 0.3 : 1.3);
-    audio.play('place'); await world.animateDoor(0, reducedNow() ? 0.05 : 1.2);
-    const back = cam.go('career', reducedNow() ? 0.3 : 2.0, { via: [-2.9, 1.1, 2.1] });
-    await sleep(reducedNow() ? 0 : 1300); positionBoardUI(); on('career-screen', true);
+    // 2. through the doorway and a little way out, speeding up (no stop), then one smooth swing round to the Career board while the doors close behind
+    await sleep(reducedNow() ? 0 : 100);
+    const out = cam.go('trophyOutA', reducedNow() ? 0.3 : 3.0, { ease: 'in' });
+    await out;
+    const back = cam.go('career', reducedNow() ? 0.3 : 3.6, { ease: 'out', via: [-2.7, 1.2, 2.3], viaTarget: [-3.2, 0.9, 8.4] });
+    setTimeout(() => { audio.play('place'); world.animateDoor(0, reducedNow() ? 0.05 : 1.4); }, reducedNow() ? 0 : 900);
+    await sleep(reducedNow() ? 0 : 2300); positionBoardUI(); on('career-screen', true);
     await settleBoards(back); currentView = 'career'; fadeTrophyLight(0, true); positionBoardUI();
     this.busy = false;
   },

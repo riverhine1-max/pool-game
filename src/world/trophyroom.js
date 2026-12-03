@@ -58,6 +58,7 @@ export function buildTrophyRoom(portraits = []) {
   const brass = new THREE.MeshStandardMaterial({ color: 0xd4a94a, metalness: 1, roughness: 0.26, emissive: 0x3a2608, emissiveIntensity: 0.7, envMapIntensity: 1.6 });
   const wood = new THREE.MeshPhysicalMaterial({ map: woodTexture({ w: 512, h: 512, base: '#3a170b', dark: '#120502', light: '#6a3016', seed: 41, repeat: [2, 1] }), roughness: 0.4, clearcoat: 0.55 });
   const box = (parent, mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const lathe = (pts, mat, seg = 36) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), mat);
   const decor = [];                                         // basic materials that follow the room's light level (fade in as you enter)
   const lit = (m) => { decor.push(m); return m; };
 
@@ -156,6 +157,47 @@ export function buildTrophyRoom(portraits = []) {
     const key = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.1, 6), brass); key.position.set(0, 2.2, 0.22); key.rotation.x = Math.PI / 2; frame.add(key);
     const lintel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.2), lit(new THREE.MeshBasicMaterial({ map: canvasTex(512, 96, (c) => { c.fillStyle = '#120806'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#c9a24a'; c.lineWidth = 4; c.strokeRect(6, 6, 500, 84); c.fillStyle = '#e8c466'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 44px "Cinzel", Georgia, serif'; c.letterSpacing = '8px'; c.fillText('THE LEAGUE', 256, 50); }), toneMapped: false }))); lintel.position.set(0, 2.62, 0.08); frame.add(lintel); }
 
+  // ---- furnishing: a rug, a round table with flowers, leather benches, potted palms, floor lamps, corner sconces, two more chandeliers
+  const leather = new THREE.MeshPhysicalMaterial({ color: 0x5a1a1c, roughness: 0.5, clearcoat: 0.3, sheen: 0.6, sheenColor: new THREE.Color(0x9a4a4a) });
+  const marbleM = new THREE.MeshPhysicalMaterial({ color: 0xe8e2d4, roughness: 0.18, clearcoat: 0.8, metalness: 0.05 });
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x1f5a34, roughness: 0.55 }), leafM2 = new THREE.MeshStandardMaterial({ color: 0x2c7a44, roughness: 0.5 });
+  const potM = new THREE.MeshPhysicalMaterial({ color: 0x14302a, roughness: 0.25, clearcoat: 0.9 });
+  const lampLights = [];                                                                       // glows that breathe a little
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), new THREE.MeshStandardMaterial({ roughness: 0.95, map: canvasTex(1024, 1024, (c, w, h) => {
+    c.fillStyle = '#4a0f18'; c.fillRect(0, 0, w, h);
+    for (const [ins, col, lw] of [[24, '#c9a24a', 10], [52, '#8a6a2a', 3], [96, '#c9a24a', 4]]) { c.strokeStyle = col; c.lineWidth = lw; c.strokeRect(ins, ins, w - 2 * ins, h - 2 * ins); }
+    c.fillStyle = 'rgba(217,177,92,.35)'; for (let i = 0; i < 12; i++) for (const [x, y] of [[(i + 0.5) * w / 12, 74], [(i + 0.5) * w / 12, h - 74], [74, (i + 0.5) * h / 12], [w - 74, (i + 0.5) * h / 12]]) { c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x + 10, y); c.lineTo(x, y + 14); c.lineTo(x - 10, y); c.fill(); }
+    c.strokeStyle = 'rgba(217,177,92,.5)'; c.lineWidth = 3; for (let r = 90; r < 330; r += 60) { c.beginPath(); c.arc(w / 2, h / 2, r, 0, 7); c.stroke(); }
+    c.fillStyle = '#6a1a24'; c.beginPath(); c.arc(w / 2, h / 2, 90, 0, 7); c.fill(); c.fillStyle = '#c9a24a'; c.font = '700 96px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', w / 2, h / 2 + 6);
+  }) })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.012; root.add(rug);
+  // leather benches in front of every wall (low, so the plaques stay in view), brass legs
+  const bench = (x, z, ry) => { const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; root.add(b);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.2, 0.62), leather); seat.position.y = 0.38; b.add(seat); const cush = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.54), leather); cush.position.y = 0.52; cush.scale.set(1, 1, 1); b.add(cush);
+    for (const sx of [-0.78, 0.78]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.62, 16), leather); arm.rotation.x = Math.PI / 2; arm.position.set(sx, 0.52, 0); b.add(arm); for (const sz of [-0.24, 0.24]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.28, 8), brass); leg.position.set(sx * 0.92, 0.14, sz); b.add(leg); } }
+    for (let k = -3; k <= 3; k++) { const st = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), brass); st.position.set(k * 0.22, 0.39, 0.315); b.add(st); } };
+  for (const [wx, wz, ry] of [[0, -4.2, 0], [0, 4.2, Math.PI], [4.2, 0, -Math.PI / 2], [-4.2, 0, Math.PI / 2]]) for (const o of [-2.6, 2.6]) { const px = wx + (wx === 0 ? o : 0), pz = wz + (wz === 0 ? o : 0); if (wz === 4.2 && Math.abs(o) < 3) continue; bench(px, pz, ry); }
+  // potted palms and tall brass floor lamps in the corners
+  const palm = (x, z, sc = 1) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); root.add(g);
+    g.add(lathe([[0.001, 0], [0.22, 0], [0.3, 0.1], [0.3, 0.5], [0.34, 0.55], [0.3, 0.58], [0.001, 0.5]], potM)); const rimr = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.02, 8, 28), brass); rimr.rotation.x = Math.PI / 2; rimr.position.y = 0.55; g.add(rimr);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.02, 20), new THREE.MeshStandardMaterial({ color: 0x1a0f08, roughness: 1 })); soil.position.y = 0.55; g.add(soil);
+    const leafGeo = new THREE.SphereGeometry(1, 10, 6);
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2 + Math.random() * 0.3, tilt = 0.5 + Math.random() * 0.7, len = 0.7 + Math.random() * 0.5; const lf = new THREE.Mesh(leafGeo, k % 2 ? leafM : leafM2); lf.scale.set(0.07, len * 0.5, 0.018); const dir = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)); lf.position.set(0, 0.6, 0).addScaledVector(dir, len * 0.5); lf.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.add(lf); } return g; };
+  const lampStand = (x, z) => { const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+    g.add(lathe([[0.001, 0], [0.2, 0], [0.22, 0.03], [0.08, 0.1], [0.03, 0.2], [0.03, 1.7], [0.05, 1.74]], brass));
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.38, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd9a0, side: THREE.DoubleSide, toneMapped: false, transparent: true, opacity: 0.92 })); shade.position.y = 1.86; g.add(shade);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 20), brass); cap.position.y = 2.06; g.add(cap);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: glowTex('255,205,130'), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.position.y = 1.86; g.add(glow); lampLights.push(glow); };
+  for (const [x, z] of [[-5.55, -5.55], [5.55, -5.55], [-5.55, 5.55], [5.55, 5.55]]) palm(x, z, 1.05);
+  // sconces up the corner columns, and two more chandeliers
+  for (const [x, z, ry] of [[-HALF * 0.985 + 0.28, -HALF * 0.985 + 0.28, Math.PI / 4], [HALF * 0.985 - 0.28, -HALF * 0.985 + 0.28, -Math.PI / 4], [-HALF * 0.985 + 0.28, HALF * 0.985 - 0.28, 3 * Math.PI / 4], [HALF * 0.985 - 0.28, HALF * 0.985 - 0.28, -3 * Math.PI / 4]]) {
+    const g = new THREE.Group(); g.position.set(x, 3.0, z); g.rotation.y = ry; root.add(g); const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 8), brass); arm.rotation.x = Math.PI / 2; arm.position.z = 0.11; g.add(arm);
+    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd9a0, side: THREE.DoubleSide, toneMapped: false })); sh.position.set(0, 0.06, 0.24); g.add(sh);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: glowTex('255,205,130'), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); gl.position.set(0, 0.08, 0.3); g.add(gl); lampLights.push(gl); }
+  const miniChand = (z) => { const g = new THREE.Group(); g.position.set(0, HEIGHT - 0.6, z); root.add(g); const r = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.03, 8, 36), brass); r.rotation.x = Math.PI / 2; g.add(r); const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.6, 6), brass); ch.position.y = 0.3; g.add(ch);
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, f = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd58a, toneMapped: false })); f.scale.y = 1.5; f.position.set(Math.cos(a) * 0.5, 0.1, Math.sin(a) * 0.5); g.add(f); chand.userData.flames.push(f); }
+    const hl = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: glowTex('255,200,120'), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); hl.rotation.x = -Math.PI / 2; hl.position.y = 0.1; g.add(hl); lampLights.push(hl); };
+  miniChand(-3.8); miniChand(3.8);
+
   // ---- state and animation
   const api = {
     group: root, slots, walls: wallGroups, chand, time: 0, level: 0,
@@ -190,6 +232,7 @@ export function buildTrophyRoom(portraits = []) {
       dt = Math.min(dt, 0.1); this.time += dt; const t = this.time;
       if (!root.visible) return;
       const dk = 0.2 + 0.8 * this.level; for (const m of decor) if (m.color) m.color.setScalar(m === wallMat ? 0.48 * dk : m === velvet ? 0.6 * dk : dk);
+      lampLights.forEach((g, i) => { g.material.opacity = (0.34 + 0.08 * Math.sin(t * 1.3 + i * 2.1)) * this.level; });
       chand.userData.flames.forEach((f, i) => { f.scale.y = 1.5 + 0.25 * Math.sin(t * 7 + i * 1.7) + 0.1 * Math.sin(t * 13 + i); }); chand.userData.halo.material.opacity = (0.24 + 0.04 * Math.sin(t * 2.2)) * this.level;
       for (const s of slots) {
         const e = s.earned || s.reveal;

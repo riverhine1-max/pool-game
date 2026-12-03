@@ -44,6 +44,8 @@ export function buildEnvironment(renderer) {
 export const inTrophy = (n) => typeof n === 'string' && n.startsWith('troom');
 /** The hall is drawn from the door in the west wall onward (it is joined to the billiards room, so the room stays drawn too). */
 const showHall = (n) => inTrophy(n) || n === 'trophyDoor';
+/** Other easings for moves that are chained into one: 'in' only speeds up (no stop at the end), 'out' only slows down (no stop at the start). */
+const EASES = { in: (t) => Math.pow(t, 1.7), out: (t) => 1 - Math.pow(1 - t, 1.7) };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);   // gentle in and out
 const V3 = (a) => new THREE.Vector3(...a);
 
@@ -473,7 +475,7 @@ export class World {
    * gameplay view is a dolly-zoom: the lens narrows while the camera rises, so by the end the
    * perspective frame is indistinguishable from the orthographic one, and the hand-over is exact.
    */
-  goTo(name, { duration = 0.8, orbit = false, via = null } = {}) {
+  goTo(name, { duration = 0.8, orbit = false, via = null, viaTarget = null, ease: easeKind = null } = {}) {
     return new Promise((resolve) => {
       const from = { pos: this.camera === this.ortho ? this._viewState('gameplay').pos.clone() : this.persp.position.clone(), target: null, st: this.state.cur };
       const a = this.state.cur, b = this._viewState(name);
@@ -496,7 +498,9 @@ export class World {
         this._setCeilings(false);
       }
       this.state = { view: name, cur: a, anim: { from: this.state.view, to: name, a: this._snapshot(a), b, t: 0, d, start: performance.now(), resolve, la: { ...this.lightNow, kp: this.lights.key.position.toArray(), kt: this.lights.key.target.position.toArray() }, lb: this._lightFor(name) } };
-      if (via) this.state.anim.via = new THREE.Vector3(...via);        // the camera curves through this point instead of cutting straight across
+      if (via) this.state.anim.via = new THREE.Vector3(...via);
+      if (viaTarget) this.state.anim.viaT = new THREE.Vector3(...viaTarget);                 // the look-at point swings through this one too, so the camera turns round smoothly
+      if (easeKind) this.state.anim.easeFn = EASES[easeKind];        // the camera curves through this point instead of cutting straight across
       if (b.ortho && !a.ortho) {
         // Into the overhead: orbit up over the table while the lens narrows, keeping the table framed the whole way,
         // so the perspective view converges on the orthographic one with no jump (and never leaves the room's walls).
@@ -640,11 +644,11 @@ export class World {
     const an = this.state.anim;
     if (!an) return;
     an.t = (performance.now() - an.start) / 1000;      // wall clock: a 0.8 s move is 0.8 s at any frame rate
-    const k = Math.min(1, an.t / an.d), e = ease(k);
+    const k = Math.min(1, an.t / an.d), e = (an.easeFn || ease)(k);
     const { a, b } = an;
     if (an.orbit) { this._orbit(an, e, k); return; }
     const cur = {
-      pos: an.via ? new THREE.Vector3().addScaledVector(a.pos, (1 - e) * (1 - e)).addScaledVector(an.via, 2 * (1 - e) * e).addScaledVector(b.pos, e * e) : a.pos.clone().lerp(b.pos, e), target: a.target.clone().lerp(b.target, e),
+      pos: an.via ? new THREE.Vector3().addScaledVector(a.pos, (1 - e) * (1 - e)).addScaledVector(an.via, 2 * (1 - e) * e).addScaledVector(b.pos, e * e) : a.pos.clone().lerp(b.pos, e), target: an.viaT ? new THREE.Vector3().addScaledVector(a.target, (1 - e) * (1 - e)).addScaledVector(an.viaT, 2 * (1 - e) * e).addScaledVector(b.target, e * e) : a.target.clone().lerp(b.target, e),
       fov: THREE.MathUtils.lerp(a.fov, b.fov, e), up: a.up.clone().lerp(b.up, e * e).normalize(),
       focus: THREE.MathUtils.lerp(a.focus, b.focus, e), aperture: THREE.MathUtils.lerp(a.aperture, b.aperture, e), maxblur: THREE.MathUtils.lerp(a.maxblur, b.maxblur, e),
       dof: (a.dof || b.dof) && !(b.ortho && k > 0.92), ortho: false,
