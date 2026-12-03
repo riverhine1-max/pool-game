@@ -1173,3 +1173,43 @@ body:has(#hud.show) #vignette { opacity: 1; }
 .english-pad.risk .english-dot { background: #e0561a; border-color: #ffd37a; box-shadow: 0 0 8px rgba(255,120,40,.8); }
 body.rail-ui .english-pad .ep-l { display: none; }
 .english-pad::before, .english-pad::after { background: rgba(40,34,24,.32); }
+
+/* ---- the results panel fits the screen (see fitResults in main.js): each step tightens it a little more, so nothing needs scrolling */
+#results-screen.fit-measure .results-panel > * { transform: none !important; animation: none !important; opacity: 1 !important; }
+.main-panel.fit1 .res-brand, .main-panel.fit1 .laurel { display: none; }
+.main-panel.fit2 .res-kicker, .main-panel.fit2 .res-rule { display: none; }
+.main-panel.fit2 #res-title { font-size: clamp(22px, 5vh, 52px); margin-top: .8vh; } .main-panel.fit2 .res-score { font-size: clamp(18px, 3.8vh, 40px); margin-top: .6vh; }
+.main-panel.fit3 .res-rewards { margin-top: .8vh; padding: .7vh .8vw .8vh; } .main-panel.fit3 .rw-head { margin-bottom: .6vh; } .main-panel.fit3 .rw-list { gap: .5vh .5vw; } .main-panel.fit3 .rw-chip { padding: .3vh .6vw .3vh .35vw; }
+.main-panel.fit3 .res-xp { margin-top: .8vh; padding: .6vh .8vw .7vh; } .main-panel.fit3 .xp-rows { gap: .2vh; } .main-panel.fit3 .xp-level { margin-top: .6vh; }
+.main-panel.fit3 #rematch-button { height: 5.2vh; margin-top: 1vh; } .main-panel.fit3 #results-menu { height: 4.8vh; margin-top: .7vh; }
+.main-panel.fit4 .xp-rows, .main-panel.fit4 .xp-text { display: none; } .main-panel.fit4 .xp-total { margin-top: 0; padding-top: 0; border-top: 0; }
+.main-panel.fit5 .rw-chip small, .main-panel.fit5 .res-noxp { display: none; } .main-panel.fit5 .rw-chip .rw-ic { height: 2.2vh; min-width: 26px; } .main-panel.fit5 .rw-challenge { margin-bottom: .4vh; }
+
+/* ---- cue collection, laid out from the bottom up so nothing runs under the cue strip at any screen size */
+#cues-screen { --strip: clamp(96px, 21vh, 210px); }
+#cues-screen .cue-strip { height: var(--strip); bottom: 1.6%; }
+#cues-screen .cues-panel { top: auto; bottom: calc(var(--strip) + 1.6% + 1.8vh); width: min(46vw, 600px); max-height: calc(100% - var(--strip) - 14%); overflow: hidden; }
+#cues-screen #cue-name { margin-top: 1vh; font-size: clamp(24px, 6.2vh, 66px); }
+#cues-screen .cue-rule { margin: 1.4vh 0 1.4vh; }
+#cues-screen .cue-finish { margin-top: 1.2vh; }
+#cues-screen .looks { max-width: min(100%, 540px); margin-top: 1.2vh; }
+#cues-screen .cue-side { top: 8.5%; bottom: calc(var(--strip) + 1.6% + 1.8vh); width: clamp(220px, 25%, 400px); display: flex; flex-direction: column; overflow: hidden; }
+#cues-screen .cue-side .tiers { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+#cues-screen .cue-side .tier { flex: 0 1 auto; min-height: 0; }
+#cues-screen .cue-side .equip-btn { margin-top: auto; flex: none; }
+#cues-screen .cue-side .tier-note { flex: none; }
+#cues-screen .cue-card .lock { top: 4px; right: 4px; font-size: clamp(7px, 1.25vh, 12px); letter-spacing: .06em; padding: 1px 4px; }
+#cues-screen .cue-card .nm { letter-spacing: clamp(.04em, .6vw, .22em); }
+@media (max-height: 520px) {
+  #cues-screen .cue-rule, #cues-screen .cues-label { display: none; }
+  #cues-screen .cue-side .side-label, #cues-screen .cue-side .tier-note { display: none; }
+  #cues-screen .cue-side { padding: 1.2vh 1vw; top: 7%; } #cues-screen .cue-side .tiers { margin-top: .8vh; gap: 4px; }
+  #cues-screen .cue-side .tier { padding: .6vh .8vw; font-size: clamp(10px, 2.6vh, 14px); } #cues-screen .power-row { padding: .6vh .8vw; font-size: clamp(11px, 2.8vh, 15px); }
+  #cues-screen .cue-side .equip-btn { padding: 1vh 0; font-size: clamp(12px, 3.2vh, 18px); }
+  #cues-screen .looks-tab { padding: .3vh .8vw; } #cues-screen .cloth-swatches .swatch { height: 22px; width: 36px; }
+  #cues-screen .cue-card .nm { font-size: clamp(8px, 2.4vh, 12px); padding: .3vh 0; }
+}
+@media (max-aspect-ratio: 5/4) {
+  #cues-screen .cues-panel { width: min(60vw, 520px); }
+  #cues-screen .cue-side { width: clamp(220px, 34%, 400px); top: 6%; }
+}

@@ -28,9 +28,8 @@ if job=='bar':
     x=load('bar3.mp3'); sc,s=best(x,26); print('bar3',sc,s); write('amb_cornerbar',loopify(x,s,26))
 elif job=='bowl':
     x=load('bowl.mp3'); sc,s=best(x,28); print('bowl',sc,s); write('amb_bowling',loopify(x,s,28))
-elif job=='roof':
-    x=load('roof1.mp3'); sc,s=best(x,26); print('roof',sc,s); write('amb_rooftop',loopify(x,s,26))
-elif job=='back':
-    x=load('bar2.mp3'); y=lp(x,1500); r=load('room.mp3'); sc,s=best(r,18); rr=r[int(s*SR):int(s*SR)+len(y)]
-    n=min(len(y),len(rr)); mix=y[:n]*0.8/np.sqrt(np.mean(y[:n]**2))+rr[:n]*0.9/np.sqrt(np.mean(rr[:n]**2)); L=(n/SR)-3
-    write('amb_backroom',loopify(mix,0,L,2.0))
+elif job=='roof':                      # rain on the glass canopy over a night city: a real rainstorm recording with traffic
+    x=load('storm.mp3'); sc,s0=best(x,30,2.0); print('roof (storm)',sc,s0); write('amb_rooftop',loopify(x,s0,30,3.0))
+elif job=='back':                      # a smoky back room on a wet night: low talk through the wall, rain on the window (no fan hiss)
+    w=lp(load('bar2.mp3'),2200); n=len(w); st=load('storm.mp3'); sc,s0=best(st,n/SR+0.5,2.0); rr=lp(st[int(s0*SR):int(s0*SR)+n],3200)
+    mix=w/np.sqrt(np.mean(w**2))*1.0+rr/np.sqrt(np.mean(rr**2))*0.75; print('back rain window',sc,s0); write('amb_backroom',loopify(mix,0,(n/SR)-3,2.0))

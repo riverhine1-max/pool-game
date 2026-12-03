@@ -393,6 +393,17 @@ function showStats(info, earned) {
   $('rs-streak-best').style.visibility = counted ? '' : 'hidden';
 }
 /** The first win over a rival (and a passed challenge) pays out: chips fly in one after another under the score. */
+/** The results panel never scrolls: if the content is taller than the screen, tighten it step by step (fit1..fit5 in the stylesheet) until it fits. */
+function fitResults() {
+  const scr = $('results-screen'), panel = scr.querySelector('.main-panel'); if (!panel || !scr.classList.contains('on') || scr.classList.contains('chal-mode')) return;
+  scr.classList.add('fit-measure');
+  for (let k = 0; k <= 5; k++) {
+    for (let j = 1; j <= 5; j++) panel.classList.toggle('fit' + j, j <= k);
+    if (panel.scrollHeight <= panel.clientHeight + 1) break;
+  }
+  scr.classList.remove('fit-measure');
+}
+addEventListener('resize', () => { if ($('results-screen').classList.contains('on')) fitResults(); });
 function showRewards(list, challenge = null) {
   const box = $('res-rewards'), panel = document.querySelector('#results-screen .main-panel');
   const any = (list && list.length) || challenge;
@@ -681,7 +692,7 @@ const flow = {
     const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
     if (reducedNow()) await move;
     else await sleep(dur * 780);                                          // the results panel rises as the camera settles
-    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : [], challengeInfo); on('results-screen', true);
+    showStats(info, earned); showXP(earned); showRewards(campRun ? campRun.rewards : [], challengeInfo); on('results-screen', true); fitResults();
     audio.play(game.twoPlayer || info.winner === 1 ? 'win' : 'lose');
     await move;
     if (earned && (earned.after.level > earned.before.level || earned.unlocks.some((u) => u.kind === 'cue'))) { await sleep(900); audio.play('celebrate'); }
