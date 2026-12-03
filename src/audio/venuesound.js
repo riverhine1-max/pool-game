@@ -16,7 +16,7 @@ function decodeBed(ctx, id) {
   const promise = new Promise((res, rej) => { const r = ctx.decodeAudioData(bytes.buffer, res, rej); if (r && r.catch) r.catch(rej); });
   decoded.set(id, { ctx, promise }); return promise;
 }
-const LEVEL = { cornerbar: 1.0, backroom: 1.2, bowling: 1.2, rooftop: 1.5 };      // the crowd sits under the music in the rooms that have a band      // how much each loop is lifted (they are stored at a common, quiet level)
+const LEVEL = { cornerbar: 0.85, backroom: 1.05, bowling: 1.1, rooftop: 1.5 };      // the crowd sits under the music in the rooms that have a band      // how much each loop is lifted (they are stored at a common, quiet level)
 
 export function buildVenueBed(ctx, noise, dest, id) {
   const out = ctx.createGain(); out.gain.value = 0; out.connect(dest);

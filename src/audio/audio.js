@@ -114,14 +114,14 @@ export class AudioEngine {
     const fade = want === 'menu' ? 2.0 : 2.6, t = c.currentTime;
     if (cur) { this._fadeOut(cur, fade, false); this.pos[cur.id] = ((t - cur.startedAt) + cur.offset) % cur.buf.duration; }
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
-    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_TRIM[want] * (this.venue ? 1.6 : 1), t + fade);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MUSIC_TRIM[want] * (this.venue ? 2.0 : 1), t + fade);
     src.connect(g); g.connect(this.musicBus);
     const offset = (this.pos[want] || 0) % buf.duration;                  // resume where the track was left
     src.start(t, offset);
     this.cur = { id: want, src, gain: g, startedAt: t, offset, buf };
   }
   /** In a campaign room the music is lifted so it can be heard over the room's own ambience (a jazz band in a bar), and eased back out of one. */
-  _musicLift() { const c = this.ctx, v = this.cur; if (!c || !v) return; const lift = this.venue ? 1.6 : 1; v.gain.gain.cancelScheduledValues(c.currentTime); v.gain.gain.setTargetAtTime((MUSIC_TRIM[v.id] || 1) * lift, c.currentTime, 0.9); }
+  _musicLift() { const c = this.ctx, v = this.cur; if (!c || !v) return; const lift = this.venue ? 2.0 : 1; v.gain.gain.cancelScheduledValues(c.currentTime); v.gain.gain.setTargetAtTime((MUSIC_TRIM[v.id] || 1) * lift, c.currentTime, 0.9); }
   _fadeOut(v, dur, remember) {
     const c = this.ctx, t = c.currentTime;
     if (remember) this.pos[v.id] = ((t - v.startedAt) + v.offset) % v.buf.duration;
