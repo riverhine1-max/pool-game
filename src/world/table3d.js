@@ -247,9 +247,7 @@ export function buildTable() {
 
   // --- pockets: brass lip, leather cup, black well
   for (const p of TABLE.pockets) {
-    const lip = new THREE.Mesh(brassLip(p), brass);
-    lip.name = 'brass-' + p.name;
-    g.add(lip);
+    // (no brass lip or plate around the pocket: it sits plainly in the rail)
     const r = p.kind === 'corner' ? VIS.corner : VIS.side;
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.16, 36, 1, true), leather);
     cup.position.copy(planToThree(p.x, p.y, -0.07));
@@ -265,8 +263,7 @@ export function buildTable() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(wm, hm), mat);
     m.rotation.x = -Math.PI / 2; m.scale.set(sx, sy, 1); m.position.copy(planToThree(cx, cy, RAIL_TOP + 0.0149)); m.name = 'plate'; m.renderOrder = 2; return m;
   };
-  for (const sx of [1, -1]) for (const sy of [1, -1]) g.add(mkPlate(plateMat, 0.26, 0.26, sx > 0 ? -BORDER + 0.13 : L + BORDER - 0.13, sy > 0 ? -BORDER + 0.13 : W + BORDER - 0.13, sx, sy));
-  g.add(mkPlate(sidePlateMat, 0.32, 0.075, L / 2, -BORDER + 0.0375, 1, 1), mkPlate(sidePlateMat, 0.32, 0.075, L / 2, W + BORDER - 0.0375, 1, -1));
+  void mkPlate;                                   // the brass plates around the pockets are gone (the materials stay: venues still recolour them)
 
   // --- brass diamond sights flush in the rail top
   const off = CUSHION_W + WOOD_W * 0.5;
