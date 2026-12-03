@@ -235,21 +235,19 @@ export function buildTable() {
   for (const wall of TABLE.walls) { const m = new THREE.Mesh(cushionGeometry(wall), clothMat); m.receiveShadow = true; cushionGroup.add(m); }
   {
     const parts = [];
-    for (const k of TABLE.knuckles) {
+    for (const k of []) {                                  // the rounded knuckle posts at the pocket mouths are not drawn any more
       const cyl = new THREE.CylinderGeometry(k.r, k.r, NOSE_H, 18).toNonIndexed(); cyl.translate(...planToThree(k.x, k.y, NOSE_H / 2).toArray());
       const cap = new THREE.SphereGeometry(k.r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(); cap.translate(...planToThree(k.x, k.y, NOSE_H).toArray());
       parts.push(cyl, cap);
     }
     const uv = (geo) => { const pos = geo.attributes.position, a = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { a[i * 2] = pos.getX(i) + L / 2; a[i * 2 + 1] = -pos.getZ(i) + W / 2; } geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return geo; };
-    cushionGroup.add(new THREE.Mesh(mergeGeometries(parts.map(uv)), clothMat));
+    if (parts.length) cushionGroup.add(new THREE.Mesh(mergeGeometries(parts.map(uv)), clothMat));
   }
   g.add(cushionGroup);
 
   // --- pockets: brass lip, leather cup, black well
   for (const p of TABLE.pockets) {
-    const lip = new THREE.Mesh(brassLip(p), brass);                  // the brass ring around the pocket (the plates beside it stay removed)
-    lip.name = 'brass-' + p.name;
-    g.add(lip);
+    // (no brass ring, plate or round knuckle posts at the pocket: it sits plainly in the rail)
     const r = p.kind === 'corner' ? VIS.corner : VIS.side;
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.16, 36, 1, true), leather);
     cup.position.copy(planToThree(p.x, p.y, -0.07));

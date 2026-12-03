@@ -212,10 +212,7 @@ export function paintTable(g, view) {
     g.beginPath(); g.moveTo(...q0); g.lineTo(...q1); g.lineTo(...q2); g.lineTo(...q3); g.closePath(); g.fill();
   }
   // rounded rubber knuckles
-  for (const k of TABLE.knuckles) {
-    g.fillStyle = PALETTE.cushionNose;
-    g.beginPath(); g.arc(X(k.x), Y(k.y), m(k.r), 0, Math.PI * 2); g.fill();
-  }
+  // (the round knuckle posts at the pocket mouths are not drawn any more)
 
   // (no brass corner caps or side plates: the pockets sit plainly in the rail)
 

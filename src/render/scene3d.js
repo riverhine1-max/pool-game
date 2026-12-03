@@ -164,11 +164,14 @@ export class Scene3D {
     // ...and near a rail it rides high enough to pass OVER the wood (a real player raises the butt there), instead of cutting through the rail top
     const ux = -dx, uy = -dy, far = 99;
     const dWood = Math.min(ux > 1e-6 ? (TABLE.L + CUSHION_W - tx) / ux : ux < -1e-6 ? (tx + CUSHION_W) / -ux : far, uy > 1e-6 ? (TABLE.W + CUSHION_W - ty) / uy : uy < -1e-6 ? (ty + CUSHION_W) / -uy : far);
-    const slope = Math.min(0.78, Math.max(0.085, (RAIL_TOP + 0.016 - (R + 0.003)) / Math.max(0.03, dWood)));
+    const view3d = w.state.view === 'aim3d';
+    const slope = view3d ? 0.085 : Math.min(0.78, Math.max(0.085, (RAIL_TOP + 0.016 - (R + 0.003)) / Math.max(0.03, dWood)));          // (in the 3D view the camera sits behind the cue: no raising it into the picture)
     this._buttDir.set(-dx, slope, dy).normalize();
     w.cue.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this._buttDir);
-    w.cue.setOpacity(c.alpha == null ? 1 : c.alpha);
-    w.cue.group.visible = (c.alpha == null ? 1 : c.alpha) > 0.02;
+    // in the 3D view the cue runs back toward the camera, so it is drawn faint while aiming (it would hide the table) and solid for the stroke
+    const a3 = (c.alpha == null ? 1 : c.alpha) * (view3d ? 0.3 + 0.7 * Math.min(1, (c.pull || 0) / 0.08) : 1);
+    w.cue.setOpacity(a3);
+    w.cue.group.visible = a3 > 0.02;
     w._cueWanted = true;
   }
 }
