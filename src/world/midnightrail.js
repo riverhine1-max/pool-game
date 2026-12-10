@@ -95,14 +95,14 @@ export function buildMidnightRail(portraits = {}) {
     add(shaft, brass(), STAIR.width * 0.98, 0.012, 0.025, STAIR.x, yTop + 0.003, zc - run / 2 + 0.02);       // a brass nosing
   }
   const sx0 = STAIR.x - STAIR.width / 2, sx1 = STAIR.x + STAIR.width / 2, shaftLen = STAIR.zTop - STAIR.zBottom;
-  for (const sx of [sx0 - 0.04, sx1 + 0.04]) { add(shaft, panel, 0.08, riseTotal + 1.2, shaftLen + 0.2, sx, FLOOR_Y - riseTotal / 2 - 0.2, (STAIR.zTop + STAIR.zBottom) / 2); }
+  for (const sx of [sx0 - 0.04, sx1 + 0.04]) { add(shaft, panel, 0.08, riseTotal + 0.6, shaftLen + 0.2, sx, FLOOR_Y - (riseTotal + 0.6) / 2 - 0.004, (STAIR.zTop + STAIR.zBottom) / 2); }
   add(shaft, concrete, STAIR.width + 0.2, 0.1, shaftLen - (HATCH.z1 - HATCH.z0), STAIR.x, FLOOR_Y - 0.1, (HATCH.z0 + STAIR.zBottom) / 2);        // the ceiling of the tunnel, a hand under the upstairs floor
   for (const sx of [sx0 + 0.02, sx1 - 0.02]) for (const z of [3.0, 1.9, 0.8, -0.3, -1.4]) {                     // wall lights down the shaft (glow only: no real light)
-    const lampM = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false })); lampM.position.set(sx, stairY(z) + 1.5, z); shaft.add(lampM);
+    const lampM = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false })); lampM.position.set(sx, Math.min(stairY(z) + 1.5, FLOOR_Y - 0.45), z); shaft.add(lampM);
     const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8, color: 0xffcf8a })); gl.scale.setScalar(0.45); gl.material.opacity = 0.4; gl.position.copy(lampM.position); shaft.add(gl);
   }
   const shaftLight = new THREE.PointLight(0xffc98a, 14, 9, 1.4); shaftLight.position.set(STAIR.x, stairY(0.6) + 2.2, 0.6); shaft.add(shaftLight);
-  const shaftLight2 = new THREE.PointLight(0xffc98a, 8, 7, 1.4); shaftLight2.position.set(STAIR.x, stairY(3.0) + 1.6, 3.0); shaft.add(shaftLight2);
+  const shaftLight2 = new THREE.PointLight(0xffc98a, 8, 7, 1.4); shaftLight2.position.set(STAIR.x, Math.min(stairY(3.0) + 1.6, FLOOR_Y - 0.5), 3.0); shaft.add(shaftLight2);
 
   // ---- the hall IS the upstairs room: a second copy of it, carried down here and re-dressed for the club (its table sits where the match table will)
   const rm = buildRoom({ club: false }); rm.group.position.set(GRAND.x, GRAND.y, GRAND.z); root.add(rm.group); root.userData.room = rm;

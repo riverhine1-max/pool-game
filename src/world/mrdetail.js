@@ -62,7 +62,6 @@ export function dressClub(c) {
     const rug = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 4.1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); rug.rotation.x = -Math.PI / 2; rug.position.set(GRAND.x, floorY + 0.012, GRAND.z); root.add(rug); }
   // coffered ceiling with violet cove light
   for (const z of [zMin + 1.0, zMin + 2.5, zMin + 4.0, zMin + 5.5, zMax - 0.45]) add(root, wood(62, [6, 1]), zMax - zMin > 0 ? c.width : 12, 0.2, 0.26, cx, ceilY - 0.1, z);
-  for (const z of [zMin + 0.12]) { const m = add(root, new THREE.MeshBasicMaterial({ color: 0x5a2a9a, toneMapped: false }), c.width - 0.4, 0.03, 0.05, cx, ceilY - 0.3, z); void m; for (let k = 0; k < 6; k++) glow(x0 + 1.2 + k * ((c.width - 2.4) / 5), ceilY - 0.45, z, 1.4, 0.25, 0x9a4cff); }
   // the chandelier over the table: two rings of candle bulbs on chains
   { const g = new THREE.Group(); g.position.set(GRAND.x, ceilY, GRAND.z); root.add(g);
     for (const [r, y] of [[0.85, -0.95], [0.5, -0.75]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 8, 48), brass()); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
@@ -79,12 +78,12 @@ export function dressClub(c) {
     for (let i = 0; i < STAIR.steps; i++) { const zc = STAIR.zTop - (i + 0.5) * run, yTop = FLOOR_Y - (i + 1) * step; add(shaft, rm1, 0.78, 0.014, run * 0.96, STAIR.x, yTop + 0.008, zc); for (const s of [-0.4, 0.4]) add(shaft, edge, 0.02, 0.016, run * 0.96, STAIR.x + s, yTop + 0.009, zc); }
     const sx0 = STAIR.x - STAIR.width / 2, sx1 = STAIR.x + STAIR.width / 2;
     for (const sx of [sx0 + 0.07, sx1 - 0.07]) {
-      const a = new THREE.Vector3(sx, stairY(STAIR.zTop) + 0.92, STAIR.zTop), b = new THREE.Vector3(sx, stairY(STAIR.zBottom) + 0.92, STAIR.zBottom), dir = b.clone().sub(a), len = dir.length();
+      const a = new THREE.Vector3(sx, stairY(2.3) + 0.92, 2.3), b = new THREE.Vector3(sx, stairY(STAIR.zBottom) + 0.92, STAIR.zBottom), dir = b.clone().sub(a), len = dir.length();
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, len, 10), brass()); rail.position.copy(a.clone().add(b).multiplyScalar(0.5)); rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); shaft.add(rail);
-      for (const z of [3.2, 1.2, -0.8]) add(shaft, brass(), 0.03, 0.4, 0.03, sx, stairY(z) + 0.72, z);
-      for (const z of [3.0, 1.9, 0.8, -0.3, -1.4]) { const y = stairY(z) + 1.55; add(shaft, brass(), 0.07, 0.26, 0.11, sx + (sx < STAIR.x ? -0.0 : 0.0), y, z); const gl = add(shaft, new THREE.MeshBasicMaterial({ color: 0xffc66a, toneMapped: false }), 0.05, 0.18, 0.07, sx + (sx < STAIR.x ? 0.035 : -0.035), y, z); void gl; }
+      for (const z of [1.2, -0.8]) add(shaft, brass(), 0.03, 0.4, 0.03, sx, stairY(z) + 0.72, z);
+      for (const z of [3.0, 1.9, 0.8, -0.3, -1.4]) { const y = Math.min(stairY(z) + 1.55, FLOOR_Y - 0.45); add(shaft, brass(), 0.07, 0.26, 0.11, sx + (sx < STAIR.x ? -0.0 : 0.0), y, z); const gl = add(shaft, new THREE.MeshBasicMaterial({ color: 0xffc66a, toneMapped: false }), 0.05, 0.18, 0.07, sx + (sx < STAIR.x ? 0.035 : -0.035), y, z); void gl; }
       for (const z of [2.45, 0.25]) { const tex = canvasTex(256, 200, (k, W, H) => { const gr = k.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#1a1010'); gr.addColorStop(1, '#2a1a1a'); k.fillStyle = gr; k.fillRect(0, 0, W, H); k.fillStyle = '#0c0c0c'; k.beginPath(); k.arc(W * 0.4, H * 0.55, 46, 0, 7); k.fill(); k.fillStyle = 'rgba(255,230,190,.5)'; k.beginPath(); k.arc(W * 0.4 - 14, H * 0.55 - 16, 12, 0, 7); k.fill(); k.fillStyle = '#d9d0b0'; k.beginPath(); k.arc(W * 0.4, H * 0.55, 20, 0, 7); k.fill(); k.fillStyle = '#111'; k.font = '700 26px Georgia'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('8', W * 0.4, H * 0.55 + 2); });
-        const g = new THREE.Group(); g.position.set(sx + (sx < STAIR.x ? 0.03 : -0.03), stairY(z) + 1.95, z); g.rotation.y = sx < STAIR.x ? Math.PI / 2 : -Math.PI / 2; shaft.add(g); frame(g, 0.62, 0.48, 0, 0, 0, tex, { lit: false }); } }
+        const g = new THREE.Group(); g.position.set(sx + (sx < STAIR.x ? 0.03 : -0.03), Math.min(stairY(z) + 1.95, FLOOR_Y - 0.5), z); g.rotation.y = sx < STAIR.x ? Math.PI / 2 : -Math.PI / 2; shaft.add(g); frame(g, 0.62, 0.48, 0, 0, 0, tex, { lit: false }); } }
     // the arch where the stairs arrive: a brass-trimmed surround on the south wall
     box(S, brass(), 0.06, 2.3, 0.1, 0.78, 1.15, 0.06); box(S, brass(), 0.06, 2.3, 0.1, -0.78, 1.15, 0.06); box(S, brass(), 1.62, 0.07, 0.1, 0, 2.33, 0.06);
     tor(S, brass(), 0.8, 0.035, 0, 2.3, 0.06, 'z', Math.PI); box(S, walnut, 1.5, 0.12, 0.12, 0, 2.28, 0.04); }
