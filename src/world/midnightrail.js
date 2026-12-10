@@ -15,7 +15,7 @@ export const RUG = { x: 2.6, z: 3.3, w: 2.6, d: 2.0 };           // the carpet t
 const riseTotal = FLOOR_Y - CLUB.floorY;           // 4.4 m
 /** The top surface of the stairs at depth z (a straight run from the hatch's south edge down to the club door). */
 export const stairY = (z) => FLOOR_Y - Math.min(1, Math.max(0, (STAIR.zTop - z) / (STAIR.zTop - STAIR.zBottom))) * riseTotal;
-const GRAND = { x: CLUB.cx, y: CLUB.floorY + 0.8, z: (CLUB.zMin + CLUB.zMax) / 2 };           // where the Grand Table's cloth sits
+export const GRAND = { x: CLUB.cx, y: CLUB.floorY + 0.8, z: (CLUB.zMin + CLUB.zMax) / 2 };           // where the Grand Table's cloth sits
 
 /** Camera route down the stairs: a point per metre of run, eye above the treads (low where the slab above is close). */
 function stairPoints() {
@@ -80,7 +80,7 @@ export function buildMidnightRail(portraits = {}) {
   const root = new THREE.Group(); root.name = 'midnight-rail'; root.visible = false;
   const wood = (seed, rep = [1, 1], tint = {}) => new THREE.MeshStandardMaterial({ map: woodTexture({ w: 512, h: 512, seed, repeat: rep, ...tint }), roughness: 0.5 });
   const wall = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.75 }), panel = new THREE.MeshStandardMaterial({ color: 0x3a2216, roughness: 0.6 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x120a07, roughness: 0.9 }), concrete = new THREE.MeshStandardMaterial({ color: 0x2a211d, roughness: 0.95 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1e120c, roughness: 0.9 }), concrete = new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.95 });
   const add = (parent, mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m; };
   const { floorY, height, cx, zMin, zMax, width } = CLUB, x0 = cx - width / 2, x1 = cx + width / 2, depth = zMax - zMin, cyMid = floorY + height / 2, cz = (zMin + zMax) / 2;
 
@@ -96,15 +96,16 @@ export function buildMidnightRail(portraits = {}) {
   const sx0 = STAIR.x - STAIR.width / 2, sx1 = STAIR.x + STAIR.width / 2, shaftLen = STAIR.zTop - STAIR.zBottom;
   for (const sx of [sx0 - 0.04, sx1 + 0.04]) { add(shaft, panel, 0.08, riseTotal + 1.2, shaftLen + 0.2, sx, FLOOR_Y - riseTotal / 2 - 0.2, (STAIR.zTop + STAIR.zBottom) / 2); }
   add(shaft, concrete, STAIR.width + 0.2, 0.1, shaftLen - (HATCH.z1 - HATCH.z0), STAIR.x, FLOOR_Y - 0.1, (HATCH.z0 + STAIR.zBottom) / 2);        // the ceiling of the tunnel, a hand under the upstairs floor
-  for (const sx of [sx0 + 0.02, sx1 - 0.02]) for (const z of [1.4, -0.4, -2.0]) {                     // wall lights down the shaft (glow only: no real light)
+  for (const sx of [sx0 + 0.02, sx1 - 0.02]) for (const z of [3.0, 1.9, 0.8, -0.3, -1.4]) {                     // wall lights down the shaft (glow only: no real light)
     const lampM = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false })); lampM.position.set(sx, stairY(z) + 1.5, z); shaft.add(lampM);
-    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8, color: 0xffcf8a })); gl.scale.setScalar(0.9); gl.position.copy(lampM.position); shaft.add(gl);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8, color: 0xffcf8a })); gl.scale.setScalar(0.45); gl.material.opacity = 0.4; gl.position.copy(lampM.position); shaft.add(gl);
   }
-  const shaftLight = new THREE.PointLight(0xffc98a, 6, 7, 1.6); shaftLight.position.set(STAIR.x, stairY(0.6) + 2.2, 0.6); shaft.add(shaftLight);
+  const shaftLight = new THREE.PointLight(0xffc98a, 14, 9, 1.4); shaftLight.position.set(STAIR.x, stairY(0.6) + 2.2, 0.6); shaft.add(shaftLight);
+  const shaftLight2 = new THREE.PointLight(0xffc98a, 8, 7, 1.4); shaftLight2.position.set(STAIR.x, stairY(3.0) + 1.6, 3.0); shaft.add(shaftLight2);
 
   // ---- the hall: floor, ceiling, four walls (the south one with the stair door), skirting and cornice
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), wood(54, [5, 4], { base: '#2a1409', dark: '#0e0503', light: '#4a2512' })); floor.rotation.x = -Math.PI / 2; floor.position.set(cx, floorY, cz); root.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), dark); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, floorY + height, cz); root.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), dark); ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, floorY + height, cz); ceil.userData.clubCeiling = true; root.add(ceil);
   add(root, wall, width, height, 0.2, cx, cyMid, zMin - 0.1);                                // north
   add(root, wall, 0.2, height, depth, x0 - 0.1, cyMid, cz); add(root, wall, 0.2, height, depth, x1 + 0.1, cyMid, cz);         // west, east
   const door = 1.5, sw = (width - door) / 2;                                                    // south wall with a doorway where the stairs arrive

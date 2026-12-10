@@ -82,7 +82,7 @@ const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').match
 // Everything animates unless the player chose "follow my system" and their system asks for reduced motion.
 const mrState = new MidnightRailState();
 const ms = new MidnightState();                                   // the club's chapters, Style Points and cosmetics
-let mrRun = null; const mrWin = { sp: 0 }; let mrStation = null, mrSel = { i: 0, game: '8ball' };
+let mrLast = null; let mrRun = null; const mrWin = { sp: 0 }; let mrStation = null, mrSel = { i: 0, game: '8ball' };
 const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrCosm', challenges: 'mrChal', lab: 'mrLab', theater: 'mrLounge' };
 const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
 const applyMotionClass = () => document.body.classList.toggle('reduced', reducedNow());
@@ -668,6 +668,7 @@ const flow = {
 
   /** Back to the main menu from a match, pause or the results: one continuous camera glide into the menu framing, with the menu appearing as it settles (no fade to black). */
   async gameToMenu() {
+    if (world && world._clubMatch) return this.clubMatchToHub();
     if (this.busy) return; this.busy = true;
     campRun = null; mrRun = null; refreshMenuCampaign();
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
@@ -821,6 +822,7 @@ const flow = {
   },
 
   async rematch() {
+    if (world && world._clubMatch && mrLast) return this.startMidnightMatch(mrLast.i, mrLast.mode, mrLast.opts);
     if (campRun) return campRun.won ? this.resultsToCampaign() : this.retryChapter();       // in the campaign the left-hand button is CONTINUE (to the wall) or TRY AGAIN
     if (this.busy) return; this.busy = true;
     audio.play('tick'); on('results-screen', false);
@@ -1006,18 +1008,37 @@ const flow = {
   /** Play a Midnight Rail match: the camera climbs out of the club and across the hall to the table (one continuous move), then the normal match. */
   async startMidnightMatch(i, mode, { casual = false, game9 = false } = {}) {
     if (this.busy || !world) return; this.busy = true;
-    const r = RIVALS[i], nine = casual ? game9 : (mode === 'nine' || mode === 'nineHard'), p1 = settings.get('name1') || 'PLAYER 1';
-    audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
+    const r = RIVALS[i], nine = casual ? game9 : (mode === 'nine' || mode === 'nineHard'), p1 = settings.get('name1') || 'PLAYER 1', inClubNow = !!world._clubMatch;
+    audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false); on('results-screen', false);
+    mrLast = { i, mode, opts: { casual, game9 } };
     mrRun = { i, mode, casual, won: false, fouls: 0, powers: 0, kinds: new Set(), id: Math.random().toString(36).slice(2, 8), sp: 0 };
     game.names = [p1, r.name.toUpperCase()]; hud.faces = { p1: null, p2: MR_PORTRAITS[r.id] }; flowState.twoPlayer = false;
     const gm = nine ? '9ball' : '8ball', race = casual ? r.race : raceFor(r, mode);
-    settings.set('mode', gm); flowState.mode = gm; setRoom('walnut'); venueUI(arenaById('walnut')); audio.setTrack('rookie');
+    settings.set('mode', gm); flowState.mode = gm; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
     game.startMatch({ mode: gm, difficulty: r.difficulty, raceTo: race, hold: true, twoPlayer: false, seed: false, powers: matchPowers({ two: false, difficulty: 'easy' }).map((x, k) => (k ? [] : x)), xp: false, aiStyle: r.bias });
-    applyPlayModes(); const rt = routeOut(); currentView = 'entrance';
-    setTimeout(() => world.animateHatch(0, 1.6), 2400);
-    await world.goTo('entrance', { duration: reducedNow() ? 3 : 6.2, via: rt.pos, viaTarget: rt.target });
-    await sleep(reducedNow() ? 0 : 500); await cam.go('gameplay', 1.5);
+    applyPlayModes(); $('venue-name').textContent = 'The Midnight Rail'; $('venue-tier').textContent = 'MIDNIGHT'; $('venue-caption').classList.toggle('long', true);
+    // the match is played on the club's own Grand Table: the camera steps up to it, then the hall is carried so the table lands on the match table (the picture does not change)
+    if (!inClubNow) {
+      currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 });
+      world.balls.setFade(0); world.setClubMatch(true);
+    }
+    currentView = 'entrance';
+    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
+    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.6 }); await fade;
+    await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
     hud.show(true); hud.layout(scene); game.release(); this.busy = false;
+  },
+  /** Leave a club match for the Midnight Rail hub (the hall is carried back first; the picture does not change). */
+  async clubMatchToHub() {
+    if (this.busy) return; this.busy = true;
+    mrRun = null; on('pause-screen', false); on('results-screen', false); leaveChallenge(); unlock3d();
+    game.stop(); game.paused = false; hud.show(false); audio.setTrack('menu');
+    const fromPlay = currentView === 'gameplay' || currentView === 'aim3d';
+    if (fromPlay) { await cam.go('entrance', reducedNow() ? 0.3 : 1.3); }
+    world.setClubMatch(false); currentView = 'mrHub';
+    await world.goTo('mrHub', { duration: reducedNow() ? 1.2 : 2.6 });
+    mrStation = null; $('mr-hub-btn').classList.add('hidden'); on('mr-screen', true);
+    this.busy = false;
   },
   async closeMidnightRail() {
     if (this.busy || !world) return; this.busy = true;

@@ -19,7 +19,7 @@ import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
 import { ballTexture, setBallSet } from './textures.js';
 import { VIEWS } from './views.js';
 import { buildCampaignWall } from './campaignwall.js';
-import { buildMidnightRail } from './midnightrail.js';
+import { buildMidnightRail, GRAND } from './midnightrail.js';
 import { buildTrophyRoom } from './trophyroom.js';
 import { PORTRAITS } from '../campaign/portraits.js';
 
@@ -443,7 +443,8 @@ export class World {
   _stage(name, from = null) {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
     if (this.trophyRoom) this.trophyRoom.group.visible = showHall(name) || (from != null && showHall(from));
-    if (this.club) this.club.group.visible = inClub(name) || (from != null && inClub(from)) || !!this._clubForce;
+    if (this.club) this.club.group.visible = inClub(name) || (from != null && inClub(from)) || !!this._clubForce || !!this._clubMatch;
+    if (this._clubMatch) this.room.group.visible = false;          // a match in the club is played in the club: the upstairs hall is out of the picture
     this.balls.group.visible = has('gameplay', 'entrance', 'card', 'aim3d');
     this.cue.group.visible = has('gameplay', 'aim3d') && !!this._cueWanted;
     if (this.aimGuide) this.aimGuide.visible = has('aim3d');
@@ -556,7 +557,21 @@ export class World {
   }
 
   /** The ceiling is hidden whenever the camera can rise above it (during the move to the overhead). */
+  /**
+   * Play a match on the club's own table. The club hall is slid so its Grand Table lands exactly where the match table is, and the camera is carried
+   * along by the same amount, so the picture does not change at all: the scenery table simply becomes the real one. Call it with the camera at rest.
+   */
+  setClubMatch(on) {
+    if (!this.club || !!this._clubMatch === !!on) return;
+    const d = new THREE.Vector3(-GRAND.x, -GRAND.y, -GRAND.z); if (!on) d.negate();
+    this._clubMatch = !!on; this.club.group.position.set(on ? -GRAND.x : 0, on ? -GRAND.y : 0, on ? -GRAND.z : 0);
+    this.club.table.visible = !on; this.club.group.traverse((o) => { if (o.userData.clubCeiling) o.userData.hideInMatch = true; });
+    const cur = this.state.cur; if (cur && !this.state.anim) { cur.pos.add(d); cur.target.add(d); this._applyCamera(cur); }
+    this._setCeilings(true); this._stage(this.state.view);
+  }
+
   _setCeilings(on) {
+    if (this.club) this.club.group.traverse((o) => { if (o.userData.clubCeiling) o.visible = on || !this._clubMatch; });
     for (const v of Object.values(this.venues)) v.group.traverse((o) => { if (o.userData.ceiling) o.visible = on; });
   }
 
