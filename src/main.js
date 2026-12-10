@@ -57,7 +57,7 @@ addEventListener('pageshow', () => audio.unlock());
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
 
-const hostedPlaytest = isHostedPlaytest(location.hostname);
+const hostedPlaytest = isHostedPlaytest(location.hostname) || !new URLSearchParams(location.search).has('locked');       // everything is open for testing wherever this runs (add ?locked to play with normal progression)
 const testStorage = hostedPlaytest ? playtestStorage() : undefined;
 const progress = new Progress(testStorage);
 const campaign = new CampaignProgress(testStorage, { unlockAll: hostedPlaytest });
@@ -962,7 +962,7 @@ const flow = {
 
   // ---- The Midnight Rail: the club under the hall, reached by ONE continuous camera move (rug slides off, hatch opens, down the stairs); no fade, no cut
   async openMidnightRail() {
-    if (this.busy || !world || !mrState.isUnlocked(campaign)) return; this.busy = true;
+    if (this.busy || !world || !(hostedPlaytest || mrState.isUnlocked(campaign))) return; this.busy = true;
     audio.unlock(); audio.play('tick'); on('menu-screen', false);
     world.ensureMidnightRail(MR_PORTRAITS);
     const first = !mrState.revealSeen, dur = reducedNow() ? 3.2 : first ? 8.5 : 4.6, r = routeIn();
@@ -1495,7 +1495,7 @@ async function playScene({ portrait, kicker, name, lines, race, emblem = false }
 }
 const playStory = (i, ch, mode = 'eight') => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${mode === 'eight' ? '' : ' · ' + MODE_LABEL[mode]}`, name: ch.rival.toUpperCase(), lines: SCENES[i].map(([w, t], k) => [w, t, 's' + i + (k ? 'r' : 'n')]).concat(ch.hard ? [['', HARD_SCENE_TAG, 'hard']] : []), race: `${ch.venue.toUpperCase()} · ${mode === 'challenge' ? CHALLENGES[i].name.toUpperCase() + ' · ' : ''}FIRST TO ${ch.raceTo}` });
 const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t, k) => ['', t, 'e' + k]), race: '' });
-function refreshMidnight() { const b = $('menu-midnight'); if (b) b.classList.toggle('hidden', !mrState.isUnlocked(campaign)); }
+function refreshMidnight() { const b = $('menu-midnight'); if (b) b.classList.toggle('hidden', !(hostedPlaytest || mrState.isUnlocked(campaign))); }
 function refreshMenuCampaign() {
   refreshMidnight();
   const el = $('menu-campaign-sub'); if (!el) return;
