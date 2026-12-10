@@ -502,6 +502,9 @@ export class Game {
     if (this.charging && this.chargeSource === 'mouse') this.chargeEnd();
   }
 
+  /** An interrupted pointer or lost focus must never fire a shot. */
+  cancelPointer() { this.touchAiming = false; if (this.charging) this.cancelCharge(); }
+
   nudgeAim(delta) { if (this.canAct && !this.charging) this.aim += delta; }
 
   /** 3D aim view: sideways pointer movement turns the aim (to the right turns the view right). Shift = fine. */

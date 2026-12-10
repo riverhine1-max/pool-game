@@ -7,6 +7,14 @@ export function isHostedPlaytest(host) {
 }
 
 // Copy an existing save on first use, but never write test grants into its original key.
+// Web previews stay unlocked; a packaged/offline build uses normal progression.
+export function shouldUnlockPlaytest({ hostname = '', protocol = '', search = '' } = {}) {
+  const params = new URLSearchParams(search);
+  if (params.has('locked')) return false;
+  if (params.has('playtest')) return true;
+  return isHostedPlaytest(hostname) || protocol === 'http:' || protocol === 'https:';
+}
+
 export function playtestStorage(storage) {
   if (storage === undefined) { try { storage = globalThis.localStorage; } catch { storage = null; } }
   const memory = new Map(), prefix = 'explodingpool.hosted-playtest.';
@@ -16,6 +24,7 @@ export function playtestStorage(storage) {
       if (memory.has(k)) return memory.get(k);
       try { return storage?.getItem(k) ?? storage?.getItem(key) ?? null; } catch { return null; }
     },
+    removeItem(key) { this.setItem(key, ''); }, // tombstone prevents a deleted test save falling back to the original
     setItem(key, value) {
       const k = prefix + key;
       memory.set(k, value);

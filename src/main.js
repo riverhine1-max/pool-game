@@ -25,7 +25,7 @@ import { drawChallengeMini } from './ui/dailyart.js';
 import { ReplayUI } from './ui/replay.js';
 import { readSave, writeSave, clearSave, describeSave } from './game/savegame.js';
 import { Progress } from './progress/progress.js';
-import { isHostedPlaytest, playtestStorage, unlockPlaytestRewards } from './progress/playtest.js';
+import { shouldUnlockPlaytest, playtestStorage, unlockPlaytestRewards } from './progress/playtest.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
 import { CampaignProgress, MODES, MODE_LABEL, UNLOCKED_BY, isHard, gameMode } from './progress/campaign.js';
@@ -54,7 +54,7 @@ addEventListener('pageshow', () => audio.unlock());
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
 
-const hostedPlaytest = isHostedPlaytest(location.hostname) || !new URLSearchParams(location.search).has('locked');       // everything is open for testing wherever this runs (add ?locked to play with normal progression)
+const hostedPlaytest = shouldUnlockPlaytest(location);       // everything is open for testing wherever this runs (add ?locked to play with normal progression)
 const testStorage = hostedPlaytest ? playtestStorage() : undefined;
 const progress = new Progress(testStorage);
 const campaign = new CampaignProgress(testStorage, { unlockAll: hostedPlaytest });
@@ -62,9 +62,6 @@ progress.syncCampaign(campaign);                    // anything an older save wa
 let campRun = null;                                   // { i, mode, won, rewards, cleared } while a campaign match (or its results) is on screen
 let campPick = 'eight';                               // the match picked on the chapter shelf
 let campSel = -1, campMode = 'overview', campHitsRaf = 0;
-// Testing build: start at the top level so every cue, power and arena can be tried. Set to 0 to play the real progression.
-const TEST_LEVEL = 25;
-if (TEST_LEVEL && progress.level < TEST_LEVEL) progress.setLevelForTesting(TEST_LEVEL);
 if (hostedPlaytest) unlockPlaytestRewards(progress);
 // an older save kept the wood finish in Settings
 if (['padauk', 'ebony'].includes(settings.get('cue')) && progress.finish === 'maple') progress.setFinish(settings.get('cue'));
@@ -201,7 +198,7 @@ function matchPowers({ practice, two, difficulty }) {
 }
 
 // ------------------------------------------------------------------ Save & Resume
-let saved = readSave();                                   // the match in progress, if any (kept in memory so the menu never has to read storage again)
+let saved = readSave(testStorage);                                   // the match in progress, if any (kept in memory so the menu never has to read storage again)
 function refreshContinue() {
   const btn = $('menu-continue'); if (!btn) return;
   saved = saved && Array.isArray(saved.balls) ? saved : null;
@@ -214,19 +211,19 @@ function saveNow() {
   const snap = game.snapshotMatch(); if (!snap) return;
   snap.arena = campRun ? chap(campRun.i).arena : flowState.arena; snap.powersOn = flowState.powersOn;
   snap.campaign = campRun ? { i: campRun.i, mode: campRun.mode } : null;          // a campaign match resumes into its chapter, so it keeps its place on the wall
-  if (writeSave(snap)) { saved = readSave(); refreshContinue(); }
+  if (writeSave(snap, testStorage)) { saved = readSave(testStorage); refreshContinue(); }
 }
-function discardSave() { clearSave(); saved = null; refreshContinue(); }
+function discardSave() { clearSave(testStorage); saved = null; refreshContinue(); }
 game.events.onTurnStart = saveNow;
 game.events.onView3dOff = () => flow.leaveAim3D();
 addEventListener('pagehide', saveNow);                    // closing the tab or the phone sleeping: save if the table is at rest (otherwise the last turn start is kept)
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { game.cancelPointer(); saveNow(); } });
 
 // ------------------------------------------------------------------ Daily Challenge
 const CAREER_VIA = [-1.6, 0.9, 2.0];                      // the camera swings out round the south side to turn from the table to the wall behind it
 const CAMPAIGN_ENTER_VIA = [-2.5, 1.55, -1.9];            // out round the west end of the main table and up, to the north side of the room, looking back south at the campaign wall
 const DAILY_VIA = [1.5, 0.95, 1.9];                       // the camera swings round the south side of the main table on its way to the back table
-const daily = new DailyStore();
+const daily = new DailyStore(testStorage);
 let chal = null;                                        // the challenge being played: { def, best }
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'], WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const dots = (n, total) => Array.from({ length: total }, (_, i) => `<u class="${i < n ? '' : 'off'}"></u>`).join('');
@@ -784,7 +781,7 @@ const flow = {
   /** MAIN MENU -> CONTINUE: back to the saved match, at the start of the saved turn. */
   async continueMatch() {
     if (this.busy) return;
-    const d = readSave(); if (!d) { saved = null; refreshContinue(); return; }
+    const d = readSave(testStorage); if (!d) { saved = null; refreshContinue(); return; }
     this.busy = true; audio.unlock(); audio.play('tick');
     flowState.twoPlayer = !!d.twoPlayer; flowState.arena = d.arena || 'walnut'; flowState.powersOn = !!d.powersOn; flowState.mode = d.mode;
     const arena = arenaById(flowState.arena);
@@ -1614,7 +1611,8 @@ canvas.addEventListener('pointerdown', (e) => {
   const p = pt(e); game.pointerMove(p.x, p.y, opts(e)); game.pointerDown(p.x, p.y, e.button, opts(e));
 });
 canvas.addEventListener('pointerup', (e) => game.pointerUp(opts(e)));
-canvas.addEventListener('pointercancel', (e) => game.pointerUp(opts(e)));
+canvas.addEventListener('pointercancel', () => game.cancelPointer());
+canvas.addEventListener('lostpointercapture', () => { if (game.charging && game.chargeSource === 'mouse') game.cancelPointer(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) return; e.preventDefault(); if (game.view3d && world) { const k = Math.max(-90, Math.min(90, e.deltaY)); world.tuneAim3D(k * 0.0005, k * 0.001); return; }          /* scroll (wheel or trackpad): out and up, or back in and down */
   game.nudgeAim(Math.sign(e.deltaY) * (e.shiftKey ? 0.0008 : 0.004)); }, { passive: false });
@@ -1665,7 +1663,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'p' || e.key === 'P') && !e.repeat) game.togglePushOut();
 });
 addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.chargeSource === 'key') game.chargeEnd(); });
-addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
+addEventListener('blur', () => game.cancelPointer());
 
 // ------------------------------------------------------------------ boot: build everything while the loading screen shows
 document.querySelectorAll('.sel-card').forEach((c) => { const sel = c.dataset.mode === settings.get('mode'); c.classList.toggle('selected', sel); });
