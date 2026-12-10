@@ -25,6 +25,7 @@ import { drawChallengeMini } from './ui/dailyart.js';
 import { ReplayUI } from './ui/replay.js';
 import { readSave, writeSave, clearSave, describeSave } from './game/savegame.js';
 import { Progress } from './progress/progress.js';
+import { isHostedPlaytest, playtestStorage, unlockPlaytestRewards } from './progress/playtest.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
 import { CampaignProgress, MODES, MODE_LABEL, UNLOCKED_BY, isHard, gameMode } from './progress/campaign.js';
@@ -53,8 +54,10 @@ addEventListener('pageshow', () => audio.unlock());
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
 
-const progress = new Progress();
-const campaign = new CampaignProgress();
+const hostedPlaytest = isHostedPlaytest(location.hostname);
+const testStorage = hostedPlaytest ? playtestStorage() : undefined;
+const progress = new Progress(testStorage);
+const campaign = new CampaignProgress(testStorage, { unlockAll: hostedPlaytest });
 progress.syncCampaign(campaign);                    // anything an older save was owed under the new reward lists
 let campRun = null;                                   // { i, mode, won, rewards, cleared } while a campaign match (or its results) is on screen
 let campPick = 'eight';                               // the match picked on the chapter shelf
@@ -62,6 +65,7 @@ let campSel = -1, campMode = 'overview', campHitsRaf = 0;
 // Testing build: start at the top level so every cue, power and arena can be tried. Set to 0 to play the real progression.
 const TEST_LEVEL = 25;
 if (TEST_LEVEL && progress.level < TEST_LEVEL) progress.setLevelForTesting(TEST_LEVEL);
+if (hostedPlaytest) unlockPlaytestRewards(progress);
 // an older save kept the wood finish in Settings
 if (['padauk', 'ebony'].includes(settings.get('cue')) && progress.finish === 'maple') progress.setFinish(settings.get('cue'));
 window.__progress = progress;
@@ -1535,7 +1539,7 @@ async function showCampCard(mode, i = campSel) {
     const cur = Math.min(campaign.current, CHAPTERS.length - 1), st = campStates();
     $('cc-chap').textContent = 'THE CAMPAIGN'; $('cc-state').textContent = `${campBeaten()} OF ${CHAPTERS.length} RIVALS BEATEN`;
     $('cc-title').textContent = campaign.complete ? 'THE LEAGUE IS YOURS' : 'CLIMB THE WALL';
-    $('cc-intro').textContent = campaign.complete ? 'Every frame is sealed. Pick any rival to earn the badges you are missing.' : 'Beat seven rivals to open new chapters and earn badges.';
+    $('cc-intro').textContent = hostedPlaytest ? 'PLAYTEST: all chapters and match types are open. Earn badges by playing.' : campaign.complete ? 'Every frame is sealed. Pick any rival to earn the badges you are missing.' : 'Beat seven rivals to open new chapters and earn badges.';
     $('cc-pips').innerHTML = st.map((s, k) => `<button type="button" class="cc-chip ${s}${k === cur && !campaign.complete ? ' now' : ''}" data-i="${k}" aria-label="Chapter ${k + 1}: ${CHAPTERS[k].title}"${s === 'locked' ? ' disabled' : ''}><b>${s === 'beaten' ? '&#10003;' : k + 1}</b><small>${campaign.badges(k).filter(Boolean).length}/${MODES.length}</small></button>`).join('');
     $('cc-pips').querySelectorAll('.cc-chip').forEach((b) => b.addEventListener('click', () => flow.focusChapter(Number(b.dataset.i))));
     $('cc-bar').style.width = (100 * campaign.badgeCount / campaign.badgeTotal).toFixed(1) + '%';

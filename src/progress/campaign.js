@@ -15,7 +15,8 @@ export const gameMode = (mode) => (mode === 'nine' || mode === 'nineHard' ? '9ba
 const blank = () => ({ eight: false, nine: false, challenge: false, eightHard: false, nineHard: false });
 
 export class CampaignProgress {
-  constructor(storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  constructor(storage = (typeof localStorage !== 'undefined' ? localStorage : null), { unlockAll = false } = {}) {
+    this.unlockAll = unlockAll;
     this.storage = storage; this.done = Array.from({ length: CHAPTER_COUNT }, blank); this.tries = new Array(CHAPTER_COUNT).fill(0); this.epilogueSeen = false;
     try {
       const raw = storage && storage.getItem(KEY), d = raw && JSON.parse(raw);
@@ -28,7 +29,7 @@ export class CampaignProgress {
         }
         this.epilogueSeen = !!d.epilogueSeen;
       }
-      for (let i = 0; i < CHAPTER_COUNT; i++) {                                                // repair: never ahead of the chapter in front, a Hard win needs its standard win
+      if (!this.unlockAll) for (let i = 0; i < CHAPTER_COUNT; i++) {                                                // repair: never ahead of the chapter in front, a Hard win needs its standard win
         const open = i === 0 || this.cleared(i - 1), x = this.done[i];
         if (!open) Object.assign(x, blank());
         if (x.eightHard && !x.eight) x.eightHard = false; if (x.nineHard && !x.nine) x.nineHard = false;
@@ -44,12 +45,12 @@ export class CampaignProgress {
   get complete() { return this.current >= CHAPTER_COUNT; }
   get started() { return this.cleared(0) || this.tries.some((t) => t > 0); }
   /** 'beaten', 'current' or 'locked'. */
-  state(i) { return this.cleared(i) ? 'beaten' : i === this.current ? 'current' : 'locked'; }
+  state(i) { return this.cleared(i) ? 'beaten' : (this.unlockAll || i === this.current) ? 'current' : 'locked'; }
   has(i, mode) { return !!(this.done[i] && this.done[i][mode]); }
   /** Can this match be played now? Standard matches and the challenge need the chapter open; a Hard match also needs its standard win. */
-  available(i, mode) { if (!this.done[i] || !MODES.includes(mode) || this.state(i) === 'locked') return false; const need = UNLOCKED_BY[mode]; return !need || this.has(i, need); }
+  available(i, mode) { if (!this.done[i] || !MODES.includes(mode) || this.state(i) === 'locked') return false; const need = UNLOCKED_BY[mode]; return this.unlockAll || !need || this.has(i, need); }
   /** What a locked Hard match is waiting for (a mode name), or null. */
-  waitingFor(i, mode) { const need = UNLOCKED_BY[mode]; return need && !this.has(i, need) ? need : null; }
+  waitingFor(i, mode) { const need = UNLOCKED_BY[mode]; return !this.unlockAll && need && !this.has(i, need) ? need : null; }
   /** The earned badges of one chapter, in shelf order. */
   badges(i) { return MODES.map((m) => this.has(i, m)); }
   count(mode) { return this.done.filter((x) => x[mode]).length; }
