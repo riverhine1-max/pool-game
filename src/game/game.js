@@ -73,7 +73,8 @@ export class Game {
   // ------------------------------------------------------------------ lifecycle
 
   /** Begin a match (or practice session). */
-  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false, challenge = null } = {}) {
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false, challenge = null, aiStyle = null } = {}) {
+    this.aiStyle = aiStyle;                       // a Midnight Rail specialist's favourite shot type ('bank' | 'spin' | 'combo' | 'kick' | 'all')
     this.challenge = challenge;                 // a Daily Challenge puzzle (played as a one-shot Practice table)
     this.hold = hold; this.twoPlayer = !!twoPlayer; this._freshPlayers();        // a new match: everyone starts at centre spin and full chalk
     // powers are chosen before the match and locked for its length
@@ -375,7 +376,7 @@ export class Game {
     const token = ++this._aiToken || (this._aiToken = 1);
     this.hud.thinking(true, this.names[1]);
     const plan = await this.ai.choose({
-      engine: this.engine, rules: this.rules, difficulty: this.difficulty, assist: this.settings.get('aimAssist') || 'normal', rng: this.rng,
+      engine: this.engine, rules: this.rules, difficulty: this.difficulty, assist: this.settings.get('aimAssist') || 'normal', rng: this.rng, style: this.aiStyle || null,
       calledPocketFor8: (p) => { this.calledPocket = p; },
     });
     this.hud.thinking(false);

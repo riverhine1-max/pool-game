@@ -33,12 +33,12 @@ const body = src.slice(src.indexOf('<body>') + 6, src.indexOf('</body>'))
   .trim();
 
 if (fragmentOut) {
-  const frag = `<title>Pocket Push</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n${body}\n<script type="module">${js}</script>\n`;
+  const frag = `<title>Pocket Puh</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n${body}\n<script type="module">${js}</script>\n`;
   mkdirSync(dirname(fragmentOut), { recursive: true });
   writeFileSync(fragmentOut, frag);
   console.log(`fragment -> ${fragmentOut} (${(frag.length / 1024).toFixed(0)} KB)`);
 } else {
-  const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<meta name="theme-color" content="#070a09">\n<title>Pocket Push</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n</head>\n<body>\n${body}\n<script type="module">${js}</script>\n</body>\n</html>\n`;
+  const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<meta name="theme-color" content="#070a09">\n<title>Pocket Puh</title>\n<style>:root{color-scheme:dark}\n${css}</style>\n</head>\n<body>\n${body}\n<script type="module">${js}</script>\n</body>\n</html>\n`;
   const out = join(root, 'dist/exploding-pool.html');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);

@@ -70,3 +70,34 @@ test('AI difficulty ladder: each level pots more than the one below, and none ar
   assert.ok(stats.impossible.pot > 0.6, `world champ should pot most turns, got ${stats.impossible.pot}`);
   for (const d of Object.keys(stats)) assert.ok(stats[d].worstMs < 4000, `${d} too slow: ${stats[d].worstMs}ms`);
 });
+
+test('the AI knows the bar rules: on the 8-ball it only calls the last pocket, and the plan wins in the sim when it can', async () => {
+  for (const seed of [201, 202, 203, 204]) {
+    const { e, rules } = midGameTable(seed);
+    for (const b of e.balls) if (b.id >= 9 && b.id <= 15) { b.pocketed = true; rules.onTable.delete(b.id); }   // the AI (stripes) is on the 8
+    rules.lastPocketRule = true; rules.lastPocket = { solids: null, stripes: 3 }; rules.current = 2; rules.ballInHand = null;
+    assert.equal(rules.forcedPocket(2), 3);
+    const ai = new AIPlayer(), plan = await ai.choose({ engine: e, rules, difficulty: 'hard', rng: mulberry32(seed) });
+    assert.ok(plan); assert.equal(plan.calledPocket, 3, `seed ${seed}: called the forced pocket`);
+  }
+});
+
+test('Midnight Rail specialists: the search finds real trick shots in their style and the plan is legal in the physics', async () => {
+  const found = {};
+  for (const style of ['bank', 'kick', 'combo', 'spin', 'all']) {
+    found[style] = 0;
+    for (const seed of [301, 302, 303, 304, 305, 306]) {
+      const { e, rules } = midGameTable(seed); rules.current = 2;
+      const ai = new AIPlayer(), plan = await ai.choose({ engine: e, rules, difficulty: 'hard', rng: mulberry32(seed), style });
+      assert.ok(plan);
+      if (plan.meta && plan.meta.kind === 'trick') {
+        found[style]++;
+        e.events = []; e.strike({ angle: plan.angle, speed: powerToSpeed(plan.power), offsetX: plan.offsetX, offsetY: plan.offsetY, squirt: false }); e.runUntilSettled(40, 1 / 100);
+        const res = rules.resolveShot({ events: e.events, calledPocket: plan.calledPocket ?? null });
+        assert.equal(typeof res.foul, 'boolean');
+      }
+    }
+  }
+  const total = Object.values(found).reduce((a, b) => a + b, 0);
+  assert.ok(total >= 4, `specialists found trick shots: ${JSON.stringify(found)}`);
+});

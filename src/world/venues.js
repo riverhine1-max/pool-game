@@ -190,7 +190,7 @@ function buildProHall() {
   { const wash = glowPlane(16, 4.4, [60, 90, 255], 0.5); wash.position.set(1.4, 1.1, -5.2); d.add(wash); }
   { const spill = glowPlane(3.4, 1.9, [190, 215, 255], 0.3, { floor: true }); spill.position.set(0, 0.006, -0.35); d.add(spill); }
   // signs and plants
-  const sign = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#0d0d11'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9a8750'; c.lineWidth = 5; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#e4dcc4'; c.font = '600 46px Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('POCKET PUSH', w / 2, h / 2 + 8); c.fillStyle = '#c9a24a'; c.beginPath(); c.moveTo(w / 2 - 40, 52); c.lineTo(w / 2 - 25, 30); c.lineTo(w / 2, 50); c.lineTo(w / 2 + 25, 30); c.lineTo(w / 2 + 40, 52); c.fill(); });
+  const sign = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#0d0d11'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9a8750'; c.lineWidth = 5; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#e4dcc4'; c.font = '600 46px Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('POCKET PUH', w / 2, h / 2 + 8); c.fillStyle = '#c9a24a'; c.beginPath(); c.moveTo(w / 2 - 40, 52); c.lineTo(w / 2 - 25, 30); c.lineTo(w / 2, 50); c.lineTo(w / 2 + 25, 30); c.lineTo(w / 2 + 40, 52); c.fill(); });
   for (const x of [-1.4, 2.6]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false })); s.position.set(x, 1.0, -2.67); d.add(s); }
   for (const x of [-0.5, 1.7]) { const p = buildPlant(0.8); p.position.set(x, FLOOR_Y, -2.4); d.add(p); }
   return v;

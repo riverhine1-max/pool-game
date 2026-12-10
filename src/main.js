@@ -993,13 +993,13 @@ const flow = {
   async mrStationOpen(st) {
     if (this.busy || !world) return; this.busy = true;
     audio.play('tick'); mrStation = st; $('mr-panel').classList.add('hidden');
-    [...$('mr-nav').children].forEach((b) => b.classList.toggle('on', b.dataset.st === st));
+    $('mr-hub-btn').classList.remove('hidden');
     const v = MR_VIEW[st]; if (v && currentView !== v) { currentView = v; await world.goTo(v, { duration: reducedNow() ? 1.2 : 2.2 }); }
     paintMrPanel(); this.busy = false;
   },
   async mrStationBack() {
     if (this.busy || !world) return; this.busy = true;
-    $('mr-panel').classList.add('hidden'); mrStation = null; [...$('mr-nav').children].forEach((b) => b.classList.remove('on'));
+    $('mr-panel').classList.add('hidden'); mrStation = null; $('mr-hub-btn').classList.add('hidden');
     if (currentView !== 'mrHub') { currentView = 'mrHub'; await world.goTo('mrHub', { duration: reducedNow() ? 1.2 : 2.0 }); }
     this.busy = false;
   },
@@ -1012,7 +1012,7 @@ const flow = {
     game.names = [p1, r.name.toUpperCase()]; hud.faces = { p1: null, p2: MR_PORTRAITS[r.id] }; flowState.twoPlayer = false;
     const gm = nine ? '9ball' : '8ball', race = casual ? r.race : raceFor(r, mode);
     settings.set('mode', gm); flowState.mode = gm; setRoom('walnut'); venueUI(arenaById('walnut')); audio.setTrack('rookie');
-    game.startMatch({ mode: gm, difficulty: r.difficulty, raceTo: race, hold: true, twoPlayer: false, seed: false, powers: matchPowers({ two: false, difficulty: 'easy' }).map((x, k) => (k ? [] : x)), xp: false });
+    game.startMatch({ mode: gm, difficulty: r.difficulty, raceTo: race, hold: true, twoPlayer: false, seed: false, powers: matchPowers({ two: false, difficulty: 'easy' }).map((x, k) => (k ? [] : x)), xp: false, aiStyle: r.bias });
     applyPlayModes(); const rt = routeOut(); currentView = 'entrance';
     setTimeout(() => world.animateHatch(0, 1.6), 2400);
     await world.goTo('entrance', { duration: reducedNow() ? 3 : 6.2, via: rt.pos, viaTarget: rt.target });
@@ -1157,9 +1157,8 @@ setInterval(() => {                                          // zoom button stat
 }, 150);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-midnight').addEventListener('click', () => flow.openMidnightRail());
-$('mr-back').addEventListener('click', () => { if (mrStation) flow.mrStationBack(); else flow.closeMidnightRail(); });
-function paintMrPanel() { const el = $('mr-panel'); if (!mrStation) { el.classList.add('hidden'); return; } el.innerHTML = renderPanel(mrStation, ms, mrSel); el.classList.remove('hidden'); $('mr-back').innerHTML = mrStation ? '&#9664; HUB' : '&#9650; UPSTAIRS'; }
-$('mr-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-st]'); if (b) flow.mrStationOpen(b.dataset.st); });
+function paintMrPanel() { const el = $('mr-panel'); if (!mrStation) { el.classList.add('hidden'); return; } el.innerHTML = renderPanel(mrStation, ms, mrSel); el.classList.remove('hidden'); $('mr-hub-btn').classList.toggle('hidden', !mrStation); }
+$('mr-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-st]'); if (!b) return; const st = b.dataset.st; if (st === 'up') flow.closeMidnightRail(); else if (st === 'hub') flow.mrStationBack(); else flow.mrStationOpen(st); });
 $('mr-panel').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act, d = b.dataset;
   if (a === 'rival') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'play') flow.startMidnightMatch(+d.i, d.m);

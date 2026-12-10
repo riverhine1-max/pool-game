@@ -235,7 +235,7 @@ export function buildTable() {
   for (const wall of TABLE.walls) { const m = new THREE.Mesh(cushionGeometry(wall), clothMat); m.receiveShadow = true; cushionGroup.add(m); }
   {
     const parts = [];
-    for (const k of []) {                                  // the rounded knuckle posts at the pocket mouths are not drawn any more
+    for (const k of TABLE.knuckles) {                       // the rounded cushion ends at the pocket mouths: they are real (the balls bounce off them), so they are drawn
       const cyl = new THREE.CylinderGeometry(k.r, k.r, NOSE_H, 18).toNonIndexed(); cyl.translate(...planToThree(k.x, k.y, NOSE_H / 2).toArray());
       const cap = new THREE.SphereGeometry(k.r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(); cap.translate(...planToThree(k.x, k.y, NOSE_H).toArray());
       parts.push(cyl, cap);

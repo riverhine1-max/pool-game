@@ -1,4 +1,4 @@
-# Pocket Push — 8-ball and 9-ball pool
+# Pocket Puh — 8-ball and 9-ball pool
 
 A pool game with real cue-sports physics, a lit 3D billiards room, a four-level AI opponent, and a camera
 that moves through the room between screens. Plain ES modules plus Three.js; no build step for development.
@@ -340,4 +340,4 @@ After the original campaign is complete a **THE MIDNIGHT RAIL** entry appears on
 
 ## The Midnight Rail (phase 2)
 The club is furnished (lounge sofas, 8 / 9 board, theatre screen, dressing wardrobe with mirror and mannequin, challenge plaques, workbench, chandelier, sconces, cue racks) and has working stations reached by continuous camera moves from the hub: **Inner Circle** (five rivals, five match types each with the real gates, challenge objectives), **Lounge** (casual 8 / 9-ball against any open rival), **Cosmetics** (Style Point shop for all 30 regular items, owned / equip) and the **Vault** (9 accomplishments with progress). Data and rules: `src/midnight/` (catalogue, state with idempotent Style Point settlement, shot classifier) with tests. Matches start by the camera climbing the stairs and crossing the hall to the main table (the upstairs table is the match table for now), then play as normal; legal bank / kick / combination / double / triple pots earn Style Points, and wins clear chapters and grant rewards. **Not built:** Challenge Wall puzzles, Laboratory, Replay Theater and the saved-replay library, the avatar and its poses, the ten hidden objects, specialist trickshot AI profiles (the rivals use existing difficulties), cosmetics showing in matches.
-The game is now called **Pocket Push** (storage keys and the file name are unchanged so saves carry over).
+The game is now called **Pocket Puh** (storage keys and the file name are unchanged so saves carry over).
