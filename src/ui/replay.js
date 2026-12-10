@@ -8,7 +8,8 @@ export class ReplayUI {
   constructor() {
     this.g = null; this.root = $('replay-ui');
     if (!this.root) return;
-    this.root.addEventListener('click', (e) => { if (!e.target.closest('button, .rp-bar')) this.g && this.g.replayFinish(); });
+    // a click only continues when the replay has finished AND it lands on the table; controls and blank screen never resume play
+    this.root.addEventListener('click', (e) => { const g = this.g; if (!g || !g._rp || !g._rp.ended || e.target.closest('button, .rp-bar')) return; if (g.replayTableHit(e.clientX, e.clientY)) g.replayFinish(); });
     $('rp-cont').addEventListener('click', () => this.g && this.g.replayFinish());
     $('rp-again').addEventListener('click', () => this.g && this.g.replayAgain());
     $('rp-speed').addEventListener('click', () => this.g && this.g.replaySpeed());
@@ -22,7 +23,8 @@ export class ReplayUI {
     addEventListener('keydown', (e) => {
       const g = this.g; if (!g || g.phase !== 'replay') return;
       const k = e.key;
-      if (k === 'Escape' || k === 'Enter') { g.replayFinish(); }
+      if (k === 'Enter') { g.replayFinish(); }
+      else if (k === 'Escape') { g.replaySkip(); }                       // a safe stop on the last frame, not live play
       else if (k === ' ') { g.replayTogglePause(); }
       else if (k === 'r' || k === 'R') { g.replayAgain(); }
       else if (k === 'ArrowLeft') { g.replayStep(-1); } else if (k === 'ArrowRight') { g.replayStep(1); }

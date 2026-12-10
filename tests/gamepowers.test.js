@@ -220,3 +220,15 @@ test('rule choices: a push out can be handed back, and a re-rack starts a fresh 
   g._applyChoice({ choice: { kind: 'illegalBreak', chooser: 2, breaker: 1 } }, 'rerackMe', 1);
   assert.equal(g.rules.current, 2, 'the incoming player breaks'); assert.equal(g.lastBreaker, 1, 'racks still alternate from the original breaker');
 });
+
+test('a replay never resumes by itself: it holds on its last frame until Continue', () => {
+  const g = newGame({ mode: '8ball' });
+  const frames = Array.from({ length: 10 }, (_, i) => ({ t: i * 0.1, s: new Float32Array(16 * 7) }));
+  g._rp = { rec: { frames, events: [] }, t0: 0, t1: 0.9, t: 0, speed: 1, paused: false, ended: false, endAt: 0, ei: 0, final: [], info: {} };
+  g.phase = 'replay'; g.replayUI = { busy: false, update() {}, hide() {} }; g._rec = {};
+  g.time = 1; g._tickReplay(2);                            // plays to the end
+  assert.equal(g._rp.ended, true);
+  g.time = 100; g._tickReplay(0.016);                      // far later: still held
+  assert.equal(g.phase, 'replay'); assert.ok(g._rp);
+  g.replayFinish(); assert.equal(g.phase, 'resolve');
+});

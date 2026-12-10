@@ -163,11 +163,14 @@ export class Game {
       this._applyReplay(r.t);
       if (r.t >= r.t1) { r.ended = true; r.endAt = this.time; }
     }
-    // after the last frame: hold a moment on the buttons, then carry on by itself (unless the person is using them)
-    if (r.ended && !r.paused && !this.replayUI.busy && this.time - r.endAt > 2.6) { this.replayFinish(); return; }
+    // after the last frame the replay HOLDS on its final frame, however long: only an explicit Continue (or a click on the table) carries on
     if (this.replayUI) this.replayUI.update({ k: (r.t - r.t0) / (r.t1 - r.t0), speed: r.speed, paused: r.paused, ended: r.ended });
   }
 
+  /** Skip to the held end of the replay (never straight back into live play). */
+  replaySkip() { const r = this._rp; if (!r || r.ended) return; r.t = r.t1; this._applyReplay(r.t, true); r.ended = true; r.endAt = this.time; r.paused = false; }
+  /** Is a screen point on the table (inside the cushions)? */
+  replayTableHit(x, y) { const p = this.scene.toWorld(x, y); return !!p && p.x >= 0 && p.x <= TABLE.L && p.y >= 0 && p.y <= TABLE.W; }
   replayAgain() { const r = this._rp; if (!r) return; r.t = r.t0; r.ended = false; r.paused = false; this._applyReplay(r.t, true); }
   replayTogglePause() { const r = this._rp; if (!r) return; if (r.ended) { this.replayAgain(); return; } r.paused = !r.paused; }
   replaySpeed() { const r = this._rp; if (!r) return; const s = [0.25, 0.5, 1]; r.speed = s[(s.indexOf(r.speed) + 1) % s.length]; }
