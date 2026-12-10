@@ -13,6 +13,9 @@ import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
 import { versusIntro } from './ui/versus.js';
+import { MidnightRailState } from './progress/midnightrail.js';
+import { MR_PORTRAITS } from './campaign/mrportraits.js';
+import { routeIn, routeOut } from './world/midnightrail.js';
 import { fitText, ballFor, lookFor } from './ui/faces.js';
 import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
@@ -69,6 +72,7 @@ const touchUI = matchMedia('(pointer: coarse)').matches;
 document.body.classList.add(touchUI ? 'touch' : 'rail-ui');
 const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Everything animates unless the player chose "follow my system" and their system asks for reduced motion.
+const mrState = new MidnightRailState();
 const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
 const applyMotionClass = () => document.body.classList.toggle('reduced', reducedNow());
 applyMotionClass();
@@ -953,6 +957,28 @@ const flow = {
     this.busy = false;
   },
 
+  // ---- The Midnight Rail: the club under the hall, reached by ONE continuous camera move (rug slides off, hatch opens, down the stairs); no fade, no cut
+  async openMidnightRail() {
+    if (this.busy || !world || !mrState.isUnlocked(campaign)) return; this.busy = true;
+    audio.unlock(); audio.play('tick'); on('menu-screen', false);
+    world.ensureMidnightRail(MR_PORTRAITS);
+    const first = !mrState.revealSeen, dur = reducedNow() ? 3.2 : first ? 8.5 : 4.6, r = routeIn();
+    world.animateHatch(1, Math.min(2.6, dur * 0.3));                     // the carpet slides aside and the hatch opens while the camera is on its way
+    currentView = 'mrHub';
+    await world.goTo('mrHub', { duration: dur, via: r.pos, viaTarget: r.target });
+    mrState.markRevealSeen(); on('mr-screen', true);
+    this.busy = false;
+  },
+  async closeMidnightRail() {
+    if (this.busy || !world) return; this.busy = true;
+    audio.play('back'); on('mr-screen', false);
+    const dur = reducedNow() ? 3.2 : 4.4, r = routeOut(); currentView = 'menu';
+    setTimeout(() => world.animateHatch(0, 1.6), dur * 550);                     // the hatch shuts and the carpet slides back once the camera is up the stairs
+    await world.goTo('menu', { duration: dur, via: r.pos, viaTarget: r.target });
+    await sleep(reducedNow() ? 0 : 1200); on('menu-screen', true);
+    this.busy = false;
+  },
+
   // ---- the Trophy Room: out of Career through a door in the west wall, into a hall of its own, wall by wall
   async openTrophyRoom() {
     if (this.busy || !world) return; this.busy = true;
@@ -1072,6 +1098,8 @@ setInterval(() => {                                          // zoom button stat
   const a = $('aim-angle'); if (a && game.running) { const d = (((-game.aim * 180 / Math.PI) % 360) + 360) % 360; const t = d.toFixed(1) + '°'; if (a.textContent !== t) a.textContent = t; }
 }, 150);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
+$('menu-midnight').addEventListener('click', () => flow.openMidnightRail());
+$('mr-back').addEventListener('click', () => flow.closeMidnightRail());
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-career').addEventListener('click', () => flow.openCareer());
@@ -1464,7 +1492,9 @@ async function playScene({ portrait, kicker, name, lines, race, emblem = false }
 }
 const playStory = (i, ch, mode = 'eight') => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${mode === 'eight' ? '' : ' · ' + MODE_LABEL[mode]}`, name: ch.rival.toUpperCase(), lines: SCENES[i].map(([w, t], k) => [w, t, 's' + i + (k ? 'r' : 'n')]).concat(ch.hard ? [['', HARD_SCENE_TAG, 'hard']] : []), race: `${ch.venue.toUpperCase()} · ${mode === 'challenge' ? CHALLENGES[i].name.toUpperCase() + ' · ' : ''}FIRST TO ${ch.raceTo}` });
 const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t, k) => ['', t, 'e' + k]), race: '' });
+function refreshMidnight() { const b = $('menu-midnight'); if (b) b.classList.toggle('hidden', !mrState.isUnlocked(campaign)); }
 function refreshMenuCampaign() {
+  refreshMidnight();
   const el = $('menu-campaign-sub'); if (!el) return;
   el.textContent = campaign.complete ? `${campaign.badgeCount} / ${campaign.badgeTotal} BADGES` : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW';
 }

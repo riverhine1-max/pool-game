@@ -19,6 +19,7 @@ import { Balls3D, Cue3D, CUE_LEN } from './balls3d.js';
 import { ballTexture, setBallSet } from './textures.js';
 import { VIEWS } from './views.js';
 import { buildCampaignWall } from './campaignwall.js';
+import { buildMidnightRail } from './midnightrail.js';
 import { buildTrophyRoom } from './trophyroom.js';
 import { PORTRAITS } from '../campaign/portraits.js';
 
@@ -43,6 +44,7 @@ export function buildEnvironment(renderer) {
 /** Camera views inside the Trophy Room (the hall is its own space, so the billiards room is hidden while one is on). */
 export const inTrophy = (n) => typeof n === 'string' && n.startsWith('troom');
 /** The hall is drawn from the door in the west wall onward (it is joined to the billiards room, so the room stays drawn too). */
+export const inClub = (n) => typeof n === 'string' && n.startsWith('mr');
 const showHall = (n) => inTrophy(n) || n === 'trophyDoor';
 /** Other easings for moves that are chained into one: 'in' only speeds up (no stop at the end), 'out' only slows down (no stop at the start). */
 const EASES = { in: (t) => Math.pow(t, 1.7), out: (t) => 1 - Math.pow(1 - t, 1.7) };
@@ -441,6 +443,7 @@ export class World {
   _stage(name, from = null) {
     const has = (...n) => n.includes(name) || (from != null && n.includes(from));
     if (this.trophyRoom) this.trophyRoom.group.visible = showHall(name) || (from != null && showHall(from));
+    if (this.club) this.club.group.visible = inClub(name) || (from != null && inClub(from)) || !!this._clubForce;
     this.balls.group.visible = has('gameplay', 'entrance', 'card', 'aim3d');
     this.cue.group.visible = has('gameplay', 'aim3d') && !!this._cueWanted;
     if (this.aimGuide) this.aimGuide.visible = has('aim3d');
@@ -630,6 +633,11 @@ export class World {
 
   /** The Trophy Room is built the first time it is needed (it is a lot of geometry). */
   ensureTrophyRoom() { if (!this.trophyRoom) { this.trophyRoom = buildTrophyRoom(PORTRAITS); this.scene.add(this.trophyRoom.group); } return this.trophyRoom; }
+  /** The Midnight Rail is built the first time it is needed (a lot of geometry), then stays in the one scene. */
+  ensureMidnightRail(portraits) { if (!this.club) { this.club = buildMidnightRail(portraits); this.scene.add(this.club.group); } return this.club; }
+  get clubEntrance() { return this.venues.walnut.clubEntrance; }
+  /** Slide the rug and open (1) or shut (0) the hatch over `dur` seconds. */
+  animateHatch(to, dur = 2.2) { return new Promise((resolve) => { this._hatchAnim = { from: this.clubEntrance.open, to, t: 0, dur: Math.max(0.01, dur), resolve }; }); }
   get trophyDoor() { return this.venues.walnut.trophyDoor; }
   /** Swing the trophy-room doors to `to` (0 shut, 1 open) over `dur` seconds. */
   animateDoor(to, dur = 1.3) { return new Promise((resolve) => { this._doorAnim = { from: this.trophyDoor.open, to, t: 0, dur: Math.max(0.01, dur), resolve }; }); }
@@ -642,6 +650,7 @@ export class World {
   update(dt) {
     this._tickPulse();
     if (this.trophyRoom && this.trophyRoom.group.visible) this.trophyRoom.update(dt);
+    if (this._hatchAnim) { const h = this._hatchAnim; h.t += Math.min(dt, 0.1); const u = Math.min(1, h.t / h.dur); this.clubEntrance.setOpen(h.from + (h.to - h.from) * (u * u * (3 - 2 * u))); if (u >= 1) { this._hatchAnim = null; h.resolve(); } }
     if (this._doorAnim) { const d = this._doorAnim; d.t += Math.min(dt, 0.1); const u = Math.min(1, d.t / d.dur), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; this.trophyDoor.setOpen(d.from + (d.to - d.from) * e); if (u >= 1) { this._doorAnim = null; d.resolve(); } }
     if (this.campaign && this.room === this.venues.walnut && this.room.dress.visible) this.campaign.update(dt);
     this._tickLamps(dt);
