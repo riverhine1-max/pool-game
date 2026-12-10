@@ -196,3 +196,27 @@ test('two players each keep their own english and chalk', () => {
   g.owner = 1; assert.deepEqual(g.english, { x: 0, y: 0 }, 'a new match starts everyone fresh'); assert.equal(g.chalk, 100);
   g.owner = 2; assert.equal(g.chalk, 100);
 });
+
+test('two players: the second player can place the cue ball after a foul (ball in hand)', () => {
+  const g = newGame({ mode: '8ball' }); g.twoPlayer = true;
+  g.rules.phase = 'groups'; g.rules.groups = { 1: 'solids', 2: 'stripes' };
+  g.rules.current = 2; g.rules.ballInHand = { kitchen: false };
+  g.beginTurn();
+  assert.equal(g.owner, 2); assert.equal(g.phase, 'place', 'player 2 gets to move the ball');
+  g.rules.current = 1; g.rules.ballInHand = { kitchen: false }; g.beginTurn();
+  assert.equal(g.phase, 'place');
+  // against the computer, the computer's ball in hand is placed by the AI, not by hand
+  g.twoPlayer = false; g.rules.current = 2; g.rules.ballInHand = { kitchen: false }; g.beginTurn();
+  assert.equal(g.phase, 'aim');
+});
+
+test('rule choices: a push out can be handed back, and a re-rack starts a fresh table', () => {
+  const g = newGame({ mode: '9ball' }); g.twoPlayer = true;
+  g.rules.current = 2; g.lastBreaker = 1; g.resolveT = 5;
+  g._applyChoice({ choice: { kind: 'pushOut', chooser: 2, shooter: 1 } }, 'pass', 1);
+  assert.equal(g.rules.current, 1, 'handed back to the player who pushed out'); assert.equal(g.resolveT, 0.3);
+  g._applyChoice({ choice: { kind: 'illegalBreak', chooser: 2, breaker: 1 } }, 'rerackThem', 1);
+  assert.equal(g.rules.current, 1, 'the offender breaks again'); assert.equal(g.lastBreaker, 1);
+  g._applyChoice({ choice: { kind: 'illegalBreak', chooser: 2, breaker: 1 } }, 'rerackMe', 1);
+  assert.equal(g.rules.current, 2, 'the incoming player breaks'); assert.equal(g.lastBreaker, 1, 'racks still alternate from the original breaker');
+});

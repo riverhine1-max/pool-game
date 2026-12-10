@@ -1,4 +1,4 @@
-// 8-ball rules (WPA / BCA style, with the 8-ball "called pocket" rule).
+// 8-ball rules: the US national (BCA) rules, with the 8-ball "called pocket" rule. See docs/RULES.md for the rule-by-rule list.
 //
 // The rules engine never touches the physics. It is handed what happened during a shot
 // (the physics event log plus which balls were on the table beforehand) and decides:
@@ -73,6 +73,7 @@ export class EightBall {
     this.endReason = '';
     this.shots = 0;
     this.consecutiveFouls = { 1: 0, 2: 0 };
+    this.lastPocketRule = false;                         // an optional house rule (Settings): the 8 must go in the pocket of the group's last ball
     this.lastPocket = { solids: null, stripes: null };   // the pocket each group's most recent ball went into (the 8-ball must go in the same one)
   }
 
@@ -113,7 +114,7 @@ export class EightBall {
    * player is on the 8-ball, or null when it is not known (then any called pocket will do).
    */
   forcedPocket(player = this.current) {
-    if (!this.onEight(player)) return null;
+    if (!this.lastPocketRule || !this.onEight(player)) return null;
     const p = (this.lastPocket || {})[this.groups[player]];
     return p == null ? null : p;
   }
@@ -140,6 +141,7 @@ export class EightBall {
     const hadToHit8 = this.onEight(me);
     const forced = this.forcedPocket(me); if (forced !== null) calledPocket = forced;               // last pocket: the 8-ball goes where the last ball of the group went
     const myGroup = this.groups[me];
+    const eightFirst = !wasBreak && wasOpen && s.firstContact === 8;                     // open table, the 8 was hit first
 
     const cuePocketed = s.pocketed.some((p) => p.id === 0);
     const objectPocketed = s.pocketed.filter((p) => p.id !== 0);
@@ -149,7 +151,7 @@ export class EightBall {
     if (s.firstContact === null) fouls.push(FOUL.NO_CONTACT);
     else if (!wasBreak) {
       if (wasOpen) {
-        if (s.firstContact === 8) fouls.push(FOUL.EIGHT_FIRST);
+        // BCA: on an open table it is legal to hit the 8 first, but nothing can score for the shooter (see `eightFirst` below); it is not a foul
       } else if (hadToHit8) {
         if (s.firstContact !== 8) fouls.push(FOUL.WRONG_BALL);
       } else if (groupOf(s.firstContact) !== myGroup) {
@@ -196,6 +198,8 @@ export class EightBall {
         this.pocketedLog = this.pocketedLog.filter((e) => e.number !== 8);
         result.respot8 = true;
         result.messages.push('8-ball spotted');
+        // BCA: the breaker may ask for a re-rack instead; after a scratch with it the incoming player chooses (re-rack, or the 8 spotted and ball in hand)
+        result.choice = { kind: 'eightOnBreak', chooser: cuePocketed ? opp : me, breaker: me };
       } else {
         let loss = null;
         if (!hadToHit8) loss = 'Pocketed the 8-ball early';
@@ -216,7 +220,7 @@ export class EightBall {
     }
 
     // --- group assignment ------------------------------------------------------
-    if (this.phase === 'open' && !foul) {
+    if (this.phase === 'open' && !foul && !eightFirst) {
       const first = objectPocketed.filter((p) => p.id !== 8).sort((a, b) => a.t - b.t)[0];
       if (first) {
         const g = groupOf(first.id);
@@ -234,9 +238,10 @@ export class EightBall {
       result.nextPlayer = opp;
       result.continues = false;
       if (wasBreak && !cuePocketed && fouls.every((f) => f === FOUL.ILLEGAL_BREAK || f === FOUL.NO_CONTACT)) {
-        // An illegal break (nothing pocketed and fewer than four balls to a rail) is not a free placement: the balls are re-racked and the
-        // incoming player breaks. Only a scratch on the break gives ball in hand, and then only behind the head string.
-        result.reRack = true; result.ballInHand = null; result.messages.push('Re-rack: opponent breaks');
+        // An illegal break (nothing pocketed and fewer than four balls to a rail) is not a free placement; only a scratch on the break gives
+        // ball in hand, and then only behind the head string.
+        // BCA: it is a foul, and the incoming player chooses: play the table as it stands, or have it re-racked (and decide who breaks)
+        result.ballInHand = null; result.messages.push('Illegal break'); result.choice = { kind: 'illegalBreak', chooser: opp, breaker: me };
       } else {
         // behind the head string only after a scratch on the break; otherwise anywhere
         result.ballInHand = { kitchen: wasBreak && cuePocketed };
@@ -245,7 +250,8 @@ export class EightBall {
     } else {
       this.consecutiveFouls[me] = 0;
       let kept = false;
-      if (wasBreak) kept = (objectPocketed.length > 0 && !eightIn) || (!!eightIn && result.respot8);
+      if (eightFirst) { kept = false; result.messages.push('8-ball hit first: nothing scores, turn over'); }
+      else if (wasBreak) kept = (objectPocketed.length > 0 && !eightIn) || (!!eightIn && result.respot8);
       else if (this.phase === 'groups' || result.assigned) {
         const g = this.groups[me];
         kept = objectPocketed.some((p) => groupOf(p.id) === g);

@@ -241,7 +241,7 @@ export class Game {
       this.rules = new Practice(); this.rules.ballInHand = null;
     }
     else if (this.mode === 'practice') { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new Practice(); this.rules.ballInHand = null; }
-    else { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new EightBall({ breaker }); }
+    else { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new EightBall({ breaker }); this.rules.lastPocketRule = this.settings.get('lastPocket') === true; }
     this._applyModeToEngine();
     this.effects = []; this.pocketAnims = [];
     this.calledPocket = null;
@@ -299,6 +299,7 @@ export class Game {
       const p = nearestPlacement(this.engine, TABLE.headSpot.x, TABLE.headSpot.y, !!(inHand && inHand.kitchen));
       cue.x = p.x; cue.y = p.y;
     }
+    this.pushOutArmed = false; if (this.hud && this.hud.pushOut) this.hud.pushOut(this);
     this.calledPocket = null; this.autoCall = true;
     { const fp = r.forcedPocket ? r.forcedPocket(r.current) : null; if (fp != null) { this.calledPocket = fp; this.autoCall = false; } }          // last-pocket rule: the 8-ball's pocket is already decided
     this.power = 0; this.cuePull = 0; this.cueAlpha = 1; this.strikeT = 0;
@@ -308,7 +309,7 @@ export class Game {
     this.engine.events.length = 0;
     this.hud.power(this);
 
-    if (inHand && this.owner === 1) {
+    if (inHand && this.humanTurn()) {                    // ball in hand: a human places it (both players in two-player, not just the first)
       this.phase = 'place';
       const p = nearestPlacement(this.engine, cue.x, cue.y, !!inHand.kitchen);
       this.ghost = { x: p.x, y: p.y, valid: true };
@@ -548,6 +549,13 @@ export class Game {
   /** Step the spin by a little (the 3D view's keys): dy < 0 is top / follow, dy > 0 is bottom / draw. */
   nudgeEnglish(dx, dy) { if (!this.canAct) return; this.setEnglish(this.english.x + dx, this.english.y + dy); this.hud.english(this); }
 
+  /** 9-ball: declare a push out for the second shot of the rack (wrong ball first and no rail after contact are not fouls for it). */
+  togglePushOut() {
+    if (!this.canAct || !this.rules.pushOutAvailable || !this.rules.pushOutAvailable()) { this.audio.play('deny'); return; }
+    this.pushOutArmed = !this.pushOutArmed; this.audio.play('tick');
+    this.hud.toast(this.pushOutArmed ? 'PUSH OUT' : 'PUSH OUT OFF', this.pushOutArmed ? 'good' : '', this.pushOutArmed ? 'THIS SHOT HAS NO WRONG-BALL OR RAIL FOUL · THE OTHER PLAYER CHOOSES WHO SHOOTS NEXT' : ''); this.hud.pushOut(this);
+  }
+
   chalkUp() { this.chalk = 100; this.audio.play('chalk'); this.hud.chalk(this); }
 
   // ------------------------------------------------------------------ shooting
@@ -580,6 +588,7 @@ export class Game {
     if (this.rules.needsCall(this.owner) && this.calledPocket == null) this.calledPocket = this._autoCallPocket(a);
     { const fp = this.rules.forcedPocket ? this.rules.forcedPocket(this.owner) : null; if (fp != null) this.calledPocket = fp; }
 
+    this._pushOutShot = human && this.pushOutArmed && !!(this.rules.pushOutAvailable && this.rules.pushOutAvailable()); this.pushOutArmed = false; if (this.hud.pushOut) this.hud.pushOut(this);
     // what this shot is: its snapshot (for Second Chance), the power it spends, and what counted as legal beforehand
     const ps = this.powers[this.owner - 1];
     const snap = this._takeSnapshot();
@@ -775,7 +784,8 @@ export class Game {
     const called = this.calledPocket;
     const prevPlayer = this.rules.current;
     eng.hooks = null; eng.powerField = null; eng.finishGhost();
-    const result = this.rules.resolveShot({ events: this.shotEvents, calledPocket: called });
+    const pushOut = !!this._pushOutShot; this._pushOutShot = false;
+    const result = this.rules.resolveShot({ events: this.shotEvents, calledPocket: called, pushOut });
     this.lastResult = result;
     if (this.challenge) {                          // a Daily Challenge shot: judge it, then the screen decides what comes next (another attempt, a win or a loss)
       this.audio.setRolling(0); this.phase = 'resolve'; this.resolveT = 1e9;
@@ -798,11 +808,10 @@ export class Game {
       b.vx = b.vy = 0; b.wx = b.wy = b.wz = 0;
     }
     if (result.cleared) { this.hud.toast('TABLE CLEARED', 'good', 'RE-RACKING'); setTimeout(() => this.newRack(1), 1200); }
-    if (result.reRack && !result.gameOver) {          // an illegal break: the balls are re-racked and the other player breaks (no free placement)
-      this.hud.afterShot(this, result, prevPlayer); this.audio.setRolling(0); this.audio.play('foul');
-      this.hud.toast('ILLEGAL BREAK', 'foul', 'RE-RACK · OPPONENT BREAKS');
-      this.phase = 'resolve'; this.resolveT = 1e9; const original = this.lastBreaker;
-      setTimeout(() => { if (this.running && this.phase === 'resolve') { this.newRack(result.nextPlayer); this.lastBreaker = original; } }, 2000);       // the next rack still alternates from the original breaker
+    if (result.choice && !result.gameOver) {             // a national-rules decision for the incoming player (or the breaker): accept the table, re-rack, spot the 8, push out...
+      this.hud.afterShot(this, result, prevPlayer); this.audio.setRolling(0); if (result.foul) this.audio.play('foul');
+      this.phase = 'resolve'; this.resolveT = 1e9;
+      this._offerChoice(result, prevPlayer);
       return;
     }
     this.hud.afterShot(this, result, prevPlayer);
@@ -828,6 +837,45 @@ export class Game {
     { const info = this._replayInfo(result, prevPlayer); if (info && this.startReplay(info)) return; }
     this.phase = 'resolve';
     this.resolveT = result.foul || result.messages.length ? 1.15 : 0.45;
+  }
+
+  /** The decisions the national rules hand to a player after a shot. A human is asked; the computer decides at once. */
+  _offerChoice(result, prevPlayer) {
+    const c = result.choice, who = c.chooser, nm = (p) => (this.twoPlayer ? this.names[p - 1] : p === 1 ? 'YOU' : this.names[1]);
+    const human = this.twoPlayer || who === 1;
+    let title = '', text = '', options = [], auto = null;
+    if (c.kind === 'illegalBreak') {
+      title = 'ILLEGAL BREAK'; text = `${nm(c.breaker)} did not pocket a ball or drive four to the rails. ${this.twoPlayer ? this.names[who - 1] : 'You'} choose:`;
+      options = [{ id: 'accept', label: 'PLAY THE TABLE AS IT IS' }, { id: 'rerackMe', label: 'RE-RACK · I BREAK' }, { id: 'rerackThem', label: `RE-RACK · ${this.twoPlayer ? this.names[c.breaker - 1] : 'THEY'} BREAK${this.twoPlayer ? 'S' : ''} AGAIN` }];
+      auto = 'rerackMe';
+    } else if (c.kind === 'eightOnBreak') {
+      const scratch = c.chooser !== c.breaker;
+      title = scratch ? '8-BALL AND A SCRATCH ON THE BREAK' : '8-BALL ON THE BREAK'; text = `${this.twoPlayer ? this.names[who - 1] : 'You'} choose:`;
+      options = [{ id: 'spot', label: scratch ? 'SPOT THE 8 · BALL IN HAND' : 'SPOT THE 8 · KEEP SHOOTING' }, { id: 'rerack', label: scratch ? 'RE-RACK · BREAKER BREAKS AGAIN' : 'RE-RACK · I BREAK AGAIN' }];
+      auto = 'spot';
+    } else if (c.kind === 'pushOut') {
+      title = 'PUSH OUT'; text = `${nm(c.shooter)} played a push out. ${this.twoPlayer ? this.names[who - 1] : 'You'} choose who shoots next:`;
+      options = [{ id: 'shoot', label: 'I SHOOT FROM HERE' }, { id: 'pass', label: 'PASS IT BACK' }];
+      auto = 'shoot';
+    }
+    const done = (id) => { if (!this.running || this.phase !== 'resolve') return; this._applyChoice(result, id, prevPlayer); };
+    if (!human) { setTimeout(() => done(auto), 1600); return; }
+    this.hud.ruleChoice({ title, text, options }).then(done);
+  }
+
+  _applyChoice(result, id, prevPlayer) {
+    const c = result.choice, original = this.lastBreaker;
+    this.hud.clearChoice && this.hud.clearChoice();
+    const rack = (breaker) => { this.newRack(breaker); this.lastBreaker = original; };       // the next rack still alternates from the original breaker
+    if (c.kind === 'illegalBreak') {
+      if (id === 'rerackMe') return rack(c.chooser);
+      if (id === 'rerackThem') return rack(c.breaker);
+    } else if (c.kind === 'eightOnBreak') {
+      if (id === 'rerack') return rack(c.breaker);
+    } else if (c.kind === 'pushOut') {
+      if (id === 'pass') this.rules.passBack();
+    }
+    this.resolveT = 0.3;                                  // carry on: the table as it stands, whoever is next
   }
 
   /**
@@ -1427,7 +1475,7 @@ export class Game {
       water: this.water && (this.poolMode || this.waveMode) ? this.water : null,
       cue: showCue ? { visible: true, angle: this.aimShown, at: this.phase === 'rolling' ? this._cueAt : null, pull: this.cuePull, gap: this.cueGap, offsetX: this.english.x * CUE.maxOffset, alpha: this.cueAlpha } : null,
       canZoom: this.phase === 'aim' && humanAim && !this.view3d, guide, spinPath, english: this.english, aimPose, guide3d: this.view3d ? guide : null, guideStyle: style === 'short' ? 'line' : style, hiGuides: this.settings.get('hiGuides') === true,
-      legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id),
+      legalFirst: (id) => this.rules.phase === 'break' || legal.includes(id) || (this.mode === '8ball' && this.rules.phase === 'open' && id === 8),
       ghostCue: placing ? this.ghost : null,
       placement: placing ? this.rules.ballInHand : null,
       calledPocket: needsCall || (this.rules.needsCall(this.rules.current) && this.phase !== 'place') ? this.calledPocket : null,

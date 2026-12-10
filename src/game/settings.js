@@ -34,6 +34,7 @@ const DEFAULTS = {
   muteIndicator: true,
   reduceFlash: false,
   hiGuides: false,
+  lastPocket: false,     // 8-ball house rule: the 8 must go in the pocket of the group's last ball (off = the national called-pocket rule)
   motion: 'on',          // 'on' = always glide, 'system' = follow the OS reduce-motion setting
 };
 

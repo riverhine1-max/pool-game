@@ -1159,7 +1159,7 @@ function syncSettings() {
 }
 // ---- Calm Mode, Accessibility: every control applies the moment it is changed and is saved
 const TOGGLES = [['turncard-toggle', 'turnCard', true], ['calm-lights', 'calmLights', false], ['calm-crowd', 'calmCrowd', false], ['calm-shake', 'calmShake', false], ['calm-flash', 'calmFlash', false],
-  ['largetext-toggle', 'largeText', false], ['muteind-toggle', 'muteIndicator', true], ['reduceflash-toggle', 'reduceFlash', false], ['higuides-toggle', 'hiGuides', false]];
+  ['largetext-toggle', 'largeText', false], ['muteind-toggle', 'muteIndicator', true], ['reduceflash-toggle', 'reduceFlash', false], ['higuides-toggle', 'hiGuides', false], ['lastpocket-toggle', 'lastPocket', false]];
 const CALM_KEYS = ['calmLights', 'calmCrowd', 'calmShake', 'calmFlash'];
 function syncCalmMaster() { $('calm-toggle').checked = CALM_KEYS.every((k) => settings.get(k) === true); }
 function applyCalm() {
@@ -1654,6 +1654,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'v' || e.key === 'V') && !e.repeat) { flow.toggleAim3D(); e.preventDefault(); }
   else if (['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) { const ps = game.powers[game.owner - 1], sl = ps && ps.slots[+e.key - 1]; if (sl) { if (sl.id === 'second') game.useRewind(); else game.armPower(sl.id); } }
   else if (e.key === 'r' || e.key === 'R') game.useRewind();
+  else if ((e.key === 'p' || e.key === 'P') && !e.repeat) game.togglePushOut();
 });
 addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.chargeSource === 'key') game.chargeEnd(); });
 addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });

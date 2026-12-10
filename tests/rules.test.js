@@ -52,8 +52,8 @@ test('illegal break: fewer than four rails and nothing pocketed is a foul', () =
   const g = new EightBall({ breaker: 1 });
   const r = g.resolveShot({ events: [hit(0, 1), rail(2), rail(3)] });
   assert.ok(r.fouls.includes(FOUL.ILLEGAL_BREAK));
-  assert.equal(r.reRack, true, 'the balls are re-racked');
-  assert.equal(r.nextPlayer, 2, 'and the other player breaks');
+  assert.deepEqual(r.choice, { kind: 'illegalBreak', chooser: 2, breaker: 1 }, 'BCA: the incoming player chooses to accept the table or have it re-racked');
+  assert.equal(r.nextPlayer, 2, 'accepting the table means the other player shoots');
   assert.equal(r.ballInHand, null, 'an illegal break is not a free placement');
   assert.equal(g.ballInHand, null);
 });
@@ -74,7 +74,7 @@ test('the break, rule by rule: a legal break (pocket or four rails) keeps the ta
   // missing the rack entirely is still just a foul on the break, answered with a re-rack
   g = new EightBall({ breaker: 1 });
   r = g.resolveShot({ events: [rail(0)] });
-  assert.ok(r.fouls.includes(FOUL.NO_CONTACT)); assert.equal(r.reRack, true); assert.equal(r.ballInHand, null);
+  assert.ok(r.fouls.includes(FOUL.NO_CONTACT)); assert.equal(r.choice.kind, 'illegalBreak'); assert.equal(r.ballInHand, null);
 });
 
 test('a new rack starts clean: nothing carries over from the last one (open table, no groups, no ball in hand except behind the head string)', () => {
@@ -128,11 +128,25 @@ test('open table: a foul does not assign groups', () => {
   assert.deepEqual(g.ballInHand, { kitchen: false });
 });
 
-test('hitting the 8 first on an open table is a foul', () => {
-  const g = new EightBall({ breaker: 1 });
+test('BCA: hitting the 8 first on an open table is legal but nothing scores and the turn is lost', () => {
+  let g = new EightBall({ breaker: 1 });
   g.phase = 'open'; g.ballInHand = null;
-  const r = g.resolveShot({ events: [hit(0, 8), rail(8)] });
-  assert.ok(r.fouls.includes(FOUL.EIGHT_FIRST));
+  let r = g.resolveShot({ events: [hit(0, 8), rail(8)] });
+  assert.equal(r.foul, false, 'not a foul');
+  assert.equal(r.continues, false); assert.equal(r.nextPlayer, 2); assert.equal(r.ballInHand, null, 'no ball in hand');
+  // a stripe pocketed off the 8 does not assign groups, and stays pocketed
+  g = new EightBall({ breaker: 1 }); g.phase = 'open'; g.ballInHand = null;
+  r = g.resolveShot({ events: [hit(0, 8), hit(8, 12), pocket(12, 3)] });
+  assert.equal(g.groups[1], null); assert.equal(g.phase, 'open'); assert.equal(g.onTable.has(12), false); assert.equal(r.nextPlayer, 2);
+});
+
+test('BCA: the 8 on the break can be re-racked or spotted; after a scratch the incoming player chooses', () => {
+  let g = new EightBall({ breaker: 1 });
+  let r = g.resolveShot({ events: [hit(0, 1), pocket(8, 2), rail(3), rail(4), rail(5), rail(6)] });
+  assert.equal(r.respot8, true); assert.deepEqual(r.choice, { kind: 'eightOnBreak', chooser: 1, breaker: 1 }); assert.equal(r.nextPlayer, 1);
+  g = new EightBall({ breaker: 1 });
+  r = g.resolveShot({ events: [hit(0, 1), pocket(8, 2), pocket(0, 1), rail(3), rail(4), rail(5), rail(6)] });
+  assert.equal(r.choice.chooser, 2); assert.deepEqual(r.ballInHand, { kitchen: true });
 });
 
 test('wrong ball first (stripes while shooting solids) is a foul with ball in hand', () => {
@@ -248,8 +262,8 @@ test('a spotted 8 goes on the foot spot, or just behind it when that is occupied
   assert.ok(p.x > TABLE.footSpot.x + 2 * R - 0.01, 'moved behind the occupied spot');
 });
 
-test('last pocket: the 8-ball must go in the pocket the last ball of your group went into', () => {
-  const g = midGame();
+test('last pocket (optional house rule): the 8-ball must go in the pocket the last ball of your group went into', () => {
+  const g = midGame(); g.lastPocketRule = true;
   for (const id of [1, 2, 3, 4, 5, 6]) g.onTable.delete(id);
   // the last solid (the 7) drops in pocket 2
   let r = g.resolveShot({ events: [hit(0, 7), pocket(7, 2), rail(0)] });
@@ -259,13 +273,13 @@ test('last pocket: the 8-ball must go in the pocket the last ball of your group 
   assert.equal(g.forcedPocket(1), 2, 'the 8 now has a fixed pocket');
   assert.equal(g.forcedPocket(2), null, 'the opponent is not on the 8 yet');
   // the 8 in another pocket loses, even if the player "called" it
-  const loss = new EightBall({ breaker: 1 }); Object.assign(loss, { phase: 'groups', groups: { 1: 'solids', 2: 'stripes' }, ballInHand: null, lastPocket: { solids: 2, stripes: null } });
+  const loss = new EightBall({ breaker: 1 }); Object.assign(loss, { lastPocketRule: true, phase: 'groups', groups: { 1: 'solids', 2: 'stripes' }, ballInHand: null, lastPocket: { solids: 2, stripes: null } });
   for (const id of [1, 2, 3, 4, 5, 6, 7]) loss.onTable.delete(id);
   r = loss.resolveShot({ events: [hit(0, 8), pocket(8, 5)], calledPocket: 5 });
   assert.equal(r.gameOver.winner, 2);
   assert.match(r.gameOver.reason, /wrong pocket/);
   // the same pocket wins
-  const win = new EightBall({ breaker: 1 }); Object.assign(win, { phase: 'groups', groups: { 1: 'solids', 2: 'stripes' }, ballInHand: null, lastPocket: { solids: 2, stripes: null } });
+  const win = new EightBall({ breaker: 1 }); Object.assign(win, { lastPocketRule: true, phase: 'groups', groups: { 1: 'solids', 2: 'stripes' }, ballInHand: null, lastPocket: { solids: 2, stripes: null } });
   for (const id of [1, 2, 3, 4, 5, 6, 7]) win.onTable.delete(id);
   r = win.resolveShot({ events: [hit(0, 8), pocket(8, 2)] });
   assert.equal(r.gameOver.winner, 1);

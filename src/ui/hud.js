@@ -66,6 +66,7 @@ export class HUD {
     $('rewind-skip').addEventListener('click', () => g.skipRewind());
 
     $('chalk-button').addEventListener('click', () => g.chalkUp());
+    $('pushout-btn').addEventListener('click', () => g.togglePushOut());
     $('chalk-meter').addEventListener('click', () => g.chalkUp());
     for (const [id, dir] of [['aim-left', 1], ['aim-right', -1]]) {
       const el = $(id); let timer = null, t0 = 0;
@@ -209,6 +210,22 @@ export class HUD {
     if (this._eb) this._eb.set(x, y);                                                                         // the 3D view's cue ball
     const note = $('e3d-note'); if (note) { const ay = Math.abs(y), ax = Math.abs(x); note.textContent = off < 0.12 ? 'CENTER · ROLLS STRAIGHT' : ay >= ax * 0.8 ? (y < 0 ? 'TOP · FOLLOWS THROUGH' : 'BOTTOM · DRAWS BACK') + (ax > 0.25 ? (x < 0 ? ' · LEFT' : ' · RIGHT') : '') : (x < 0 ? 'LEFT SIDE' : 'RIGHT SIDE'); }
   }
+  /** A national-rules decision: a small card with one button per choice. Resolves with the chosen id. */
+  ruleChoice({ title, text, options }) {
+    return new Promise((resolve) => {
+      $('rc-title').textContent = title; $('rc-text').textContent = text; const box = $('rc-opts'); box.innerHTML = '';
+      for (const o of options) { const b = document.createElement('button'); b.type = 'button'; b.textContent = o.label; b.addEventListener('click', () => { this.clearChoice(); resolve(o.id); }); box.appendChild(b); }
+      $('rule-choice').classList.remove('hidden'); requestAnimationFrame(() => $('rule-choice').classList.add('on')); const f = box.querySelector('button'); if (f) f.focus();
+    });
+  }
+  clearChoice() { const el = $('rule-choice'); if (!el) return; el.classList.remove('on'); el.classList.add('hidden'); }
+  /** The 9-ball PUSH OUT button: shown on the second shot of a rack when it is allowed; lit while declared. */
+  pushOut(game) {
+    const b = $('pushout-btn'); if (!b) return;
+    const ok = !!(game.rules && game.rules.pushOutAvailable && game.rules.pushOutAvailable() && game.humanTurn() && game.phase === 'aim');
+    b.classList.toggle('hidden', !ok); b.classList.toggle('on', ok && !!game.pushOutArmed);
+  }
+
   /** Show or hide the 3D cue ball that goes with the 3D aim view (drag on it to place the strike). */
   english3d(on, game) {
     if (!on) { if (this._eb) { this._eb.stop(); this._eb = null; } return; }
@@ -350,6 +367,7 @@ export class HUD {
 
   turn(game, { intro = false } = {}) {
     const r = game.rules, who = r.current;
+    this.pushOut(game);
     this._refresh(game);
     const nm = game.names[who - 1];
     const two = game.twoPlayer, mine = (w) => !two && w === 1;     // "YOUR shot" only makes sense against the computer

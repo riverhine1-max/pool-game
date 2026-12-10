@@ -1340,3 +1340,19 @@ body.aim3d #english3d { display: flex; }
 #english3d canvas { width: clamp(96px, 17vh, 150px); height: clamp(96px, 17vh, 150px); cursor: crosshair; touch-action: none; border-radius: 50%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
 #english3d em { font-style: normal; font-size: 10px; letter-spacing: .12em; color: #f4ead2; text-align: center; max-width: 150px; line-height: 1.25; }
 #english3d span { font-size: 9px; letter-spacing: .2em; color: rgba(244,234,210,.6); }
+
+/* ---------------------------------------------------------------- national-rules choices and the 9-ball push out */
+.s-row.two.three { grid-template-columns: 1fr 1fr 1fr; gap: 1.6cqw; }
+.s-row.two.three .cell label:first-child { font-size: 1.9cqw; letter-spacing: .08em; }
+.s-row.two.three .cell + .cell { padding-left: 1.4cqw; }
+#pushout-btn { position: fixed; left: 50%; bottom: 8.6vh; transform: translateX(-50%); z-index: 5; padding: 7px 20px; border-radius: 999px; border: 1.5px solid rgba(217,177,92,.8); background: linear-gradient(180deg, rgba(30,20,12,.95), rgba(8,6,5,.96)); color: #f4ead2; font: 600 13px/1 inherit; letter-spacing: .2em; cursor: pointer; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+#pushout-btn.on { background: linear-gradient(180deg, #f3d684, #b98a2e); color: #2a1a05; box-shadow: 0 0 18px rgba(246,227,164,.6); }
+#pushout-btn.hidden { display: none; }
+#rule-choice { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(2,4,3,.62); backdrop-filter: blur(3px); opacity: 0; transition: opacity .25s ease; }
+#rule-choice.on { opacity: 1; } #rule-choice.hidden { display: none; }
+.rc-card { width: min(92vw, 560px); padding: 22px 26px 24px; border: 1.5px solid rgba(217,177,92,.85); border-radius: 12px; background: linear-gradient(180deg, rgba(34,23,14,.97), rgba(9,6,5,.98)); box-shadow: 0 24px 70px rgba(0,0,0,.7); text-align: center; }
+.rc-card b { display: block; font-size: clamp(18px, 3.4vh, 28px); letter-spacing: .2em; color: #f6e3a4; font-weight: 600; }
+.rc-card p { margin: 10px 0 16px; font-size: clamp(13px, 2.2vh, 17px); letter-spacing: .06em; color: #e7dcc4; line-height: 1.35; }
+#rc-opts { display: flex; flex-direction: column; gap: 9px; }
+#rc-opts button { padding: 11px 16px; border-radius: 8px; border: 1.5px solid rgba(217,177,92,.7); background: rgba(8,6,5,.9); color: #f4ead2; font: 600 clamp(12px, 2vh, 15px)/1.1 inherit; letter-spacing: .16em; cursor: pointer; }
+#rc-opts button:hover, #rc-opts button:focus { background: linear-gradient(180deg, #f3d684, #b98a2e); color: #2a1a05; outline: none; }

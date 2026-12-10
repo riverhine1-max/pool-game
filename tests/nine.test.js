@@ -65,7 +65,7 @@ test('break: pocket a ball or drive four to the rails, else it is a foul; scratc
   let g = new NineBall({ breaker: 1 });
   assert.equal(g.resolveShot({ events: [hit(0, 1), rail(2), rail(3), rail(4), rail(5)] }).foul, false);
   g = new NineBall({ breaker: 1 });
-  { const r = g.resolveShot({ events: [hit(0, 1), rail(2)] }); assert.ok(r.fouls.includes(FOUL.ILLEGAL_BREAK)); assert.equal(r.reRack, true); assert.equal(r.ballInHand, null); assert.equal(r.nextPlayer, 2); }
+  { const r = g.resolveShot({ events: [hit(0, 1), rail(2)] }); assert.ok(r.fouls.includes(FOUL.ILLEGAL_BREAK)); assert.equal(r.choice.kind, 'illegalBreak'); assert.equal(r.ballInHand, null); assert.equal(r.nextPlayer, 2); }
   g = new NineBall({ breaker: 1 });
   g.resolveShot({ events: [hit(0, 1), pocket(0, 1), pocket(6, 2), rail(2)] });
   assert.deepEqual(g.ballInHand, { kitchen: true });
@@ -78,4 +78,44 @@ test('practice: no turns, no fouls; a scratch returns the cue ball; pocketed bal
   r = p.resolveShot({ events: [pocket(0, 2)] });
   assert.deepEqual(p.ballInHand, { kitchen: false });
   assert.equal(r.foul, false);
+});
+
+test('9-ball: push out on the second shot (no wrong-ball or rail foul), then the incoming player chooses who shoots', () => {
+  const g = new NineBall({ breaker: 1 });
+  g.resolveShot({ events: [hit(0, 1), pocket(5, 2), rail(2), rail(3), rail(4), rail(5)] });
+  assert.equal(g.current, 1); assert.equal(g.pushOutAvailable(), true, 'the breaker kept the table and may push out');
+  const r = g.resolveShot({ events: [hit(0, 6)], pushOut: true });           // wrong ball, no rail: fine on a push out
+  assert.equal(r.foul, false); assert.deepEqual(r.choice, { kind: 'pushOut', chooser: 2, shooter: 1 }); assert.equal(r.nextPlayer, 2);
+  assert.equal(g.pushOutAvailable(), false, 'only once');
+  g.passBack(); assert.equal(g.current, 1, 'handed back');
+});
+
+test('9-ball: the 9 on a push out is spotted, not a win', () => {
+  const g = new NineBall({ breaker: 1 });
+  g.resolveShot({ events: [hit(0, 1), pocket(5, 2), rail(2), rail(3), rail(4), rail(5)] });
+  const r = g.resolveShot({ events: [hit(0, 2), pocket(9, 3), rail(9)], pushOut: true });
+  assert.equal(r.gameOver, null); assert.deepEqual(r.respot, [9]); assert.equal(g.onTable.has(9), true);
+});
+
+test('9-ball: no push out after a foul on the break or later in the rack', () => {
+  let g = new NineBall({ breaker: 1 });
+  g.resolveShot({ events: [hit(0, 1), pocket(0, 1), rail(2)] });          // a scratch on the break
+  assert.equal(g.pushOutAvailable(), false);
+  g = new NineBall({ breaker: 1 });
+  g.resolveShot({ events: [hit(0, 1), pocket(5, 2), rail(2), rail(3), rail(4), rail(5)] });
+  g.resolveShot({ events: [hit(0, 2), pocket(3, 1)] });                  // a normal second shot
+  assert.equal(g.pushOutAvailable(), false);
+});
+
+test('9-ball: three consecutive fouls by one player lose the rack (with a warning at two)', () => {
+  const g = new NineBall({ breaker: 1 }); g.phase = 'play'; g.ballInHand = null;
+  let r = g.resolveShot({ events: [hit(0, 5), rail(5)] });                // P1 foul 1 (wrong ball)
+  assert.equal(g.current, 2);
+  r = g.resolveShot({ events: [hit(0, 1), pocket(1, 3)] });               // P2 legal pot, keeps the table
+  r = g.resolveShot({ events: [hit(0, 2)] });                              // P2 misses without a rail: foul
+  r = g.resolveShot({ events: [hit(0, 6), rail(6)] });                     // P1 foul 2 (the counts are per player)
+  assert.ok(r.messages.some((m) => /WARNING/.test(m)));
+  r = g.resolveShot({ events: [hit(0, 2), rail(2)] });                     // P2 legal, a ball not pocketed -> P1 next
+  r = g.resolveShot({ events: [hit(0, 7), rail(7)] });                     // P1 foul 3
+  assert.deepEqual(r.gameOver && { winner: r.gameOver.winner, reason: r.gameOver.reason }, { winner: 2, reason: 'Three consecutive fouls' });
 });
