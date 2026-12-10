@@ -29,9 +29,9 @@ export const PROFILES = {
   //    z=0.4 -> ~31%   z=0.85 -> ~60%   z=1.4 -> ~84%   z=2.6 -> ~99% (of the shots it measures as makeable)
   // sigma: aim error (rad) for non-pot shots (break, safeties, kicks)
   easy:       { z: 0.58, sigma: 0.95 * DEG, powerSigma: 0.13, search: 0, refine: 0, safeties: false, blunder: 0.2, think: 700, spin: false },
-  medium:     { z: 1.05, sigma: 0.30 * DEG, powerSigma: 0.07, search: 3, refine: 0, safeties: false, blunder: 0.04, think: 900, spin: false },
-  hard:       { z: 1.50, sigma: 0.15 * DEG, powerSigma: 0.04, search: 6, refine: 3, safeties: true, blunder: 0.01, think: 1100, spin: true },
-  impossible: { z: 2.60, sigma: 0.055 * DEG, powerSigma: 0.015, search: 10, refine: 6, safeties: true, blunder: 0, think: 1300, spin: true },
+  medium:     { z: 1.05, sigma: 0.30 * DEG, powerSigma: 0.07, search: 3, refine: 0, safeties: false, blunder: 0.04, think: 900, spin: true, spinSet: [[0, 0], [0, 0.25], [0, -0.25]] },
+  hard:       { z: 1.50, sigma: 0.15 * DEG, powerSigma: 0.04, search: 6, refine: 3, safeties: true, blunder: 0.01, think: 1100, spin: true, spinSet: [[0, 0], [0, 0.3], [0, -0.3], [0.3, 0], [-0.3, 0], [0.3, 0.3], [-0.3, 0.3]] },
+  impossible: { z: 2.60, sigma: 0.055 * DEG, powerSigma: 0.015, search: 10, refine: 6, safeties: true, blunder: 0, think: 1300, spin: true, spinSet: [[0, 0], [0, 0.35], [0, -0.35], [0, 0.65], [0, -0.65], [0.35, 0], [-0.35, 0], [0.4, 0.4], [-0.4, 0.4], [0.4, -0.4], [-0.4, -0.4]] },
 };
 
 // Give the main thread back between short search slices so frames keep flowing. A timer (not
@@ -229,7 +229,7 @@ export class AIPlayer {
     for (const sh of pool) {
       const calledPocket = needsCall ? sh.pocket : null;
       const speeds = this._speedsFor(sh, prof);
-      const spins = prof.spin ? [[0, 0], [0, 0.3], [0, -0.3], [0.3, 0], [-0.3, 0]] : [[0, 0]];
+      const spins = prof.spin ? (prof.spinSet || [[0, 0], [0, 0.3], [0, -0.3], [0.3, 0], [-0.3, 0]]) : [[0, 0]];
       if (prof.search === 0) { // easy: no position play, one sensible power
         sims.push({ sh, power: speedToPower(speeds[1]), spin: [0, 0], E: sh.phat + rng() * 0.25, calledPocket });
         continue;
