@@ -192,11 +192,12 @@ const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.t
 /** The powers for each player of a match about to start. Loadouts are read here, so they are locked for the match. */
 function matchPowers({ practice, two, difficulty }) {
   const mine = myPowers();
-  // Two Players is a plain game of pool: neither player has any powers (Practice and Play keep theirs)
+  // Two Players: powers follow the Power Rules choice (off by default), the same equipped loadout for each player
   // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
   const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
   if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
-  return practice ? [all, []] : two ? [[], []] : [mine, aiPowers(difficulty)];
+  if (two) return flowState.powersOn && powersUnlocked() ? [mine, mine.map((p) => ({ ...p }))] : [[], []];          // Two Players: if Powers are on, both players bring the equipped loadout
+  return practice ? [all, []] : [mine, aiPowers(difficulty)];
 }
 
 // ------------------------------------------------------------------ Save & Resume
@@ -572,7 +573,6 @@ const flow = {
     audio.unlock(); audio.play('tick');
     flowState.mode = settings.get('mode') === '9ball' ? '9ball' : '8ball';
     on('select-screen', false);
-    if (flowState.twoPlayer) { await this._toMapPicker(); return; }
     refreshPowerCards(); setPowerChoice(flowState.powersOn);
     await cam.go('picker', 1.0);                       // the camera leaves the sign board for the walnut wall
     on('powers-screen', true);
@@ -608,8 +608,7 @@ const flow = {
   async diffBack() {
     if (this.busy) return; this.busy = true;
     audio.play('tick'); on('diff-screen', false);
-    if (flowState.twoPlayer) { await cam.go('select', 1.0); positionBoardUI(); on('select-screen', true); }
-    else { await cam.go('picker', 1.0); on('powers-screen', true); }
+    await cam.go('picker', 1.0); on('powers-screen', true);                 // back to the Power Rules wall (two players too)
     this.busy = false;
   },
 
