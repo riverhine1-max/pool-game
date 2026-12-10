@@ -3,6 +3,7 @@
 // Each wall is a group whose local axes are: x along the wall, y up from the floor, z out into the room, so a prop is placed once and faces the right way.
 import * as THREE from 'three';
 import { canvasTex, buildPlant, buildSofa, buildSconce } from './room.js';
+import { buildAvatar } from './avatar.js';
 
 const GOLD = '#e0b85a';
 const SERIF = (n, w = 600) => `${w} ${n}px "Cinzel", Georgia, serif`;
@@ -173,6 +174,9 @@ export function dressClub(c) {
     box(S, matte(0x2a1a14, 0.5), 0.6, 0.04, 0.42, u + 0.3, 0.86, 0.5); for (const s of [-1, 1]) { const pg = box(S, matte(0xf0e8d0, 0.8), 0.28, 0.012, 0.38, u + 0.3 + s * 0.15, 0.89, 0.5); pg.rotation.z = -s * 0.06; }
     cyl(S, brass(), 0.11, 0.11, 0.025, u - 0.7, 0.86, 0.5); cyl(S, brass(), 0.012, 0.012, 0.45, u - 0.7, 1.08, 0.5, 6); const sh = cyl(S, matte(0x1e6a50, 0.3), 0.03, 0.12, 0.14, u - 0.7, 1.36, 0.5, 16); void sh; wglow(S, u - 0.7, 1.3, 0.55, 0.9, 0.6);
     cyl(S, matte(0x3a5a8a, 0.4, 0.3), 0.09, 0.09, 0.012, u + 0.8, 0.86, 0.5); for (let k = 0; k < 3; k++) box(S, matte(0x2f6fd0, 0.9), 0.05, 0.035, 0.035, u + 0.9 + k * 0.08, 0.86, 0.3); }
+
+  // ---- the avatar: stands in front of the vanity mirror, wearing the equipped look and pose (main.js keeps it in step with the Dressing Station)
+  { const av = buildAvatar(); av.group.position.set(x1 - 1.75, floorY, cz - 0.35); av.group.rotation.y = -Math.PI / 2; root.add(av.group); root.userData.avatar = av; wglow(E, -0.35, 2.2, 1.7, 1.6, 0.3); }
 
   // ---- plants in the corners, a plant beside the stair arch, a standing lamp: the same dressing as the room upstairs
   for (const [x, z] of [[x0 + 0.5, zMin + 0.55], [cx + 1.6, zMax - 0.4]]) { const p = buildPlant(0.8); p.position.set(x, floorY, z); root.add(p); }

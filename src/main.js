@@ -1000,6 +1000,7 @@ const flow = {
     if (this.busy || !world || !(hostedPlaytest || mrState.isUnlocked(campaign))) return; this.busy = true;
     audio.unlock(); audio.play('tick'); on('menu-screen', false);
     world.ensureMidnightRail(MR_PORTRAITS);
+    syncAvatar();
     const first = !mrState.revealSeen, dur = reducedNow() ? 3.2 : first ? 8.5 : 4.6, r = routeIn();
     world.animateHatch(1, Math.min(2.6, dur * 0.3));                     // the carpet slides aside and the hatch opens while the camera is on its way
     currentView = 'mrHub';
@@ -1244,6 +1245,7 @@ setInterval(() => {                                          // zoom button stat
 }, 150);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-midnight').addEventListener('click', () => flow.openMidnightRail());
+function syncAvatar() { const a = world && world.club && world.club.group.userData.avatar; if (a) a.set(ms.d.equipped); }
 function paintMrPanel() { const el = $('mr-panel'); if (!mrStation) { el.classList.add('hidden'); return; } el.innerHTML = renderPanel(mrStation, ms, { ...mrSel, clips: clips.list() }); el.classList.remove('hidden'); $('mr-hub-btn').classList.toggle('hidden', !mrStation); }
 $('mr-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-st]'); if (!b) return; const st = b.dataset.st; if (st === 'up') flow.closeMidnightRail(); else if (st === 'hub') flow.mrStationBack(); else flow.mrStationOpen(st); });
 $('mr-panel').addEventListener('click', (e) => {
@@ -1255,7 +1257,7 @@ $('mr-panel').addEventListener('click', (e) => {
   else if (a === 'lab') flow.startLab();
   else if (a === 'clip') flow.playClip(+d.i);
   else if (a === 'clipdel') { clips.remove(+d.i); audio.play('tick'); paintMrPanel(); }
-  else if (a === 'buy') { const r = ms.buy(d.id); audio.play(r.ok ? 'place' : 'deny'); paintMrPanel(); } else if (a === 'equip') { ms.equip(d.cat, ms.d.equipped[d.cat] === d.id ? null : d.id); audio.play('tick'); paintMrPanel(); }
+  else if (a === 'buy') { const r = ms.buy(d.id); audio.play(r.ok ? 'place' : 'deny'); paintMrPanel(); } else if (a === 'equip') { ms.equip(d.cat, ms.d.equipped[d.cat] === d.id ? null : d.id); syncAvatar(); audio.play('tick'); paintMrPanel(); }
 });
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));

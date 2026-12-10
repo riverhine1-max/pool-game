@@ -54,3 +54,13 @@ test('the Replay Theater library keeps clips compactly, round-trips them, caps a
   const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } }; const lib3 = new ClipLibrary(full); assert.equal(lib3.add(rec, {}), false);
   lib.remove(0); assert.equal(lib.count, 49);
 });
+
+test('the avatar wears every shirt, outer layer, hairstyle, accessory and pose without error', async () => {
+  const { buildAvatar } = await import('../src/world/avatar.js');
+  const av = buildAvatar();
+  for (const Shirt of ['MR01', 'MR02', 'MR03', 'MR04', null]) for (const Pose of ['MR15', 'MR16', 'MR17', 'MR18', null]) {
+    av.set({ Shirt, 'Outer layer': 'MR05', Hairstyle: 'MR11', Accessory: 'MR14', Pose });
+    assert.equal(av.group.userData.pose, Pose || 'default');
+  }
+  av.set({ Hairstyle: 'MR09' }); assert.ok(av.group.children.length > 10);
+});

@@ -354,4 +354,4 @@ Table**: the hall is slid so its table lands on the match table (`World.setClubM
 - **Laboratory:** free practice on the Grand Table, every power ready, no opponent, no XP.
 - **Replay Theater:** every replay-worthy shot is kept (last 50, `src/midnight/clips.js`, guarded local storage) and can be replayed on the Grand Table.
 - **Dressing Station / Vault:** cosmetics for Style Points; nine Vault items for achievements.
-- Not built yet: the avatar and its poses.
+- **Avatar:** stands in front of the vanity mirror and wears what you equip at the Dressing Station (shirt, outer layer, hairstyle, accessory) and strikes the equipped pose (`src/world/avatar.js`).
