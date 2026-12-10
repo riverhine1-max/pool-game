@@ -151,17 +151,3 @@ VIEWS.troomFocusB = { ...VIEWS.troomFocusA };
 VIEWS.trophyOutA = { pos: [-3.3, 0.9, 3.4], target: [1.0, 0.8, 3.4], fov: 52, focus: 4, aperture: 0.0002, maxblur: 0.002, light: { key: 2.8, fill: 0.7, hemi: 0.5, env: 0.4, kp: [-3.6, 1.6, 3.9], kt: [-5.2, 0.4, 3.4] } };
 VIEWS.trophyOutB = { ...VIEWS.trophyOutA, target: [-3.2, 0.9, 8.4] };
 
-// ---- the Midnight Rail hub: standing at the foot of the stairs, looking north across the Grand Table to the Inner Circle wall
-import { MR_VIEW_HUB } from './midnightrail.js';
-VIEWS.mrHub = { pos: MR_VIEW_HUB.pos, target: MR_VIEW_HUB.target, fov: MR_VIEW_HUB.fov, focus: 7, aperture: 0.0002, maxblur: 0.002, light: { key: 1.6, fill: 0.6, hemi: 0.9, env: 0.6, kp: [2.6, -2.4, -4], kt: [2.6, -4.4, -8] } };
-
-// station cameras inside the club (world metres); each is reached from the hub by one continuous move
-const mrv = (pos, target, fov = 50) => ({ pos, target, fov, focus: 5, aperture: 0.0002, maxblur: 0.002, light: { key: 1.6, fill: 0.6, hemi: 0.9, env: 0.6, kp: [2.6, -2.4, -4], kt: [2.6, -4.4, -8] } });
-VIEWS.mrTable = mrv([0.85, -2.9, -3.9], [0.85, -4.3, -6.7], 50);          // stepping up to the Grand Table: the match is played on it
-VIEWS.mrCircle = mrv([2.6, -3.5, -5.0], [2.6, -3.0, -9.4], 54);
-VIEWS.mrLounge = mrv([1.8, -3.7, -5.2], [-4.35, -3.3, -4.85], 58);
-VIEWS.mrTheater = mrv([1.6, -3.7, -7.4], [-4.35, -3.3, -7.3], 62);
-VIEWS.mrCosm = mrv([3.6, -3.7, -5.6], [9.55, -3.7, -6.2], 62);
-VIEWS.mrVault = mrv([5.0, -3.6, -5.4], [9.55, -3.9, -3.0], 54);
-VIEWS.mrChal = mrv([-1.0, -3.7, -6.6], [-1.2, -3.3, -2.1], 56);
-VIEWS.mrLab = mrv([5.0, -3.6, -6.2], [6.7, -3.6, -2.1], 56);

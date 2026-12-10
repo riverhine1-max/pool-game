@@ -24,7 +24,7 @@ self.onmessage = async (ev) => {
   if (m.cancel) { ai.cancel(); return; }
   try {
     const { engine, rules } = rebuild(m.engine, m.rules);
-    const plan = await ai.choose({ engine, rules, difficulty: m.difficulty, assist: m.assist, style: m.style || null, rng: mulberry32(m.seed) });
+    const plan = await ai.choose({ engine, rules, difficulty: m.difficulty, assist: m.assist, rng: mulberry32(m.seed) });
     self.postMessage({ id: m.id, plan });
   } catch (err) {
     self.postMessage({ id: m.id, error: String(err && err.message || err) });

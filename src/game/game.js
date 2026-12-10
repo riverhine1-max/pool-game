@@ -73,8 +73,7 @@ export class Game {
   // ------------------------------------------------------------------ lifecycle
 
   /** Begin a match (or practice session). */
-  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false, challenge = null, aiStyle = null } = {}) {
-    this.aiStyle = aiStyle;                       // a Midnight Rail specialist's favourite shot type ('bank' | 'spin' | 'combo' | 'kick' | 'all')
+  startMatch({ mode = this.mode, difficulty = this.difficulty, raceTo = this.raceTo, hold = false, twoPlayer = this.twoPlayer, seed = null, powers = null, xp = false, challenge = null } = {}) {
     this.challenge = challenge;                 // a Daily Challenge puzzle (played as a one-shot Practice table)
     this.hold = hold; this.twoPlayer = !!twoPlayer; this._freshPlayers();        // a new match: everyone starts at centre spin and full chalk
     // powers are chosen before the match and locked for its length
@@ -123,7 +122,6 @@ export class Game {
     const hit = rec.events.find((e) => e.type === 'ball'), lastP = [...rec.events].reverse().find((e) => e.type === 'pocket');
     const end = rec.frames[rec.frames.length - 1].t;
     const t0 = Math.max(0, (hit ? hit.rt : 0) - 0.7), t1 = Math.min(end, Math.max(t0 + 1.5, (lastP ? lastP.rt : end) + 1.1));
-    if (!this._clipPlayback && this.events.onReplayStart) this.events.onReplayStart(rec, info);           // the Replay Theater keeps every replay-worthy shot
     this._rp = { rec, t0, t1, t: t0, speed: 0.5, paused: false, ended: false, endAt: 0, ei: 0, final: this.engine.balls.map((b) => ({ ...b })), info };
     this.phase = 'replay'; this.audio.setRolling(0); this.hud.show(false); this.pocketAnims = []; this.effects = [];
     ui.show(info, this);
@@ -181,7 +179,6 @@ export class Game {
 
   replayFinish() {
     const r = this._rp; if (!r) return;
-    if (this._clipPlayback && this.events.onClipEnd) { this._rp = null; this._rec = null; this.pocketAnims = []; if (this.replayUI) this.replayUI.hide(); this.events.onClipEnd(); return; }       // a Theater clip: back to the theater, never into live play
     for (const sv of r.final) Object.assign(this.engine.byId[sv.id], sv);          // the table goes back exactly as the shot left it
     this._rp = null; this._rec = null; this.pocketAnims = [];
     if (this.replayUI) this.replayUI.hide();
@@ -378,7 +375,7 @@ export class Game {
     const token = ++this._aiToken || (this._aiToken = 1);
     this.hud.thinking(true, this.names[1]);
     const plan = await this.ai.choose({
-      engine: this.engine, rules: this.rules, difficulty: this.difficulty, assist: this.settings.get('aimAssist') || 'normal', rng: this.rng, style: this.aiStyle || null,
+      engine: this.engine, rules: this.rules, difficulty: this.difficulty, assist: this.settings.get('aimAssist') || 'normal', rng: this.rng,
       calledPocketFor8: (p) => { this.calledPocket = p; },
     });
     this.hud.thinking(false);
@@ -1218,7 +1215,6 @@ export class Game {
       else this.ledger.noteOpponentPots(legal.length);
     }
     sh.analysis = a;
-    if (player === 1 && this.events.onStyleShot) this.events.onStyleShot({ events: this.shotEvents, a, result, english: { ...this.english }, power: !!sh.used, idx: sh.idx });       // Midnight Rail: Style Points for legal tricks
     if (player === 1 && this.mode !== 'practice') this._noteStats(a, legal.length, sh);
     this.rewind = (!result.gameOver && !result.cleared && !sh.brk && ps.canRewind()) ? { player, shot: sh.idx, snap: sh.snap } : null;
     this.hud.powers(this);

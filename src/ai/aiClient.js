@@ -54,7 +54,7 @@ export class AIClient {
     return new Promise((resolve) => {
       this.pending.set(id, { resolve, fallback: () => resolve(this.local.choose(args)) });
       this.worker.postMessage({
-        id, engine: snapshotEngine(args.engine), rules: snapshotRules(args.rules), difficulty: args.difficulty, assist: args.assist, style: args.style || null,
+        id, engine: snapshotEngine(args.engine), rules: snapshotRules(args.rules), difficulty: args.difficulty, assist: args.assist,
         seed: (Math.random() * 2 ** 32) >>> 0,
       });
     });

@@ -11,7 +11,6 @@
 //     shot is played, so an "easy" opponent genuinely misses and a "world champ" almost never does.
 //  4. Safeties / kicks when nothing is makeable (hard and up).
 
-import { analyseShot, legalPots } from '../progress/shots.js';
 import { R, CUE } from '../physics/constants.js';
 import { TABLE } from '../physics/table.js';
 import { powerToSpeed, speedToPower } from '../physics/engine.js';
@@ -170,7 +169,7 @@ export class AIPlayer {
   /**
    * Decide on a shot. Resolves to { angle, power, offsetX, offsetY, placement?, calledPocket? }.
    */
-  async choose({ engine, rules, difficulty, assist = 'normal', rng = Math.random, calledPocketFor8, style = null }) {
+  async choose({ engine, rules, difficulty, assist = 'normal', rng = Math.random, calledPocketFor8 }) {
     const token = ++this._token;
     let prof = PROFILES[difficulty] || PROFILES.medium;
     // Aim Assist: Easy plays a little more gently (and takes its time), Hard plays a little sharper
@@ -272,14 +271,6 @@ export class AIPlayer {
     }
     let best = sims[0];
 
-    // ------------------------------------------------ Midnight Rail specialists: look for the shot type this opponent loves
-    if (style && !needsCall && targetIds.length) {
-      if (style === 'all') for (const x of sims) x.E -= 12;                              // the magician is poor at routine pots
-      const t = await this._trickSearch(engine, rules, me, opp, inHand ? cuePos : null, targetIds, style, prof, rng, tick);
-      if (token !== this._token) return null;
-      if (t && (!best || t.E > best.E)) best = t;
-    }
-
     // ------------------------------------------------ safeties when nothing good is on
     if (prof.safeties && (!best || best.E < 18 || bestPhat < 0.22)) {
       const safe = await this._safety(engine, rules, me, opp, cuePos, targetIds, prof, rng, tick, inHand);
@@ -326,8 +317,7 @@ export class AIPlayer {
     };
     if (placement) plan.placement = placement;
     if (plan.calledPocket != null && calledPocketFor8) calledPocketFor8(plan.calledPocket);
-    const pr = best.tag === 'trick' ? { ...prof, sigma: prof.sigma * 0.8 } : style === 'all' ? { ...prof, sigma: prof.sigma * 2.4 } : prof;        // a specialist executes their own shots well; the magician is shaky on routine ones
-    return this._noisy(plan, pr, rng);
+    return this._noisy(plan, prof, rng);
   }
 
   /**
@@ -370,44 +360,6 @@ export class AIPlayer {
     return prof.search >= 6 ? [base * 0.75, base, base * 1.3, base * 1.7] : [base * 0.85, base, base * 1.35];
   }
 
-
-  /**
-   * A specialist's search: sample cue directions (and spin for the spin artist) in the real physics and keep the legal shot that pots in the
-   * style they favour (bank, kick, combination / multi-pot, spin position, or all of them). Nothing is scripted: each candidate is a real simulation.
-   */
-  async _trickSearch(engine, rules, me, opp, cuePos, targetIds, style, prof, rng, tick) {
-    const t0 = performance.now(), mode = rules.type === '9ball' ? '9ball' : '8ball', open = rules.phase === 'open';
-    const spins = style === 'spin' ? [[0, 0.55], [0, -0.55], [0.5, 0.2], [-0.5, 0.2]] : style === 'all' ? [[0, 0], [0, 0.55]] : [[0, 0]];
-    const speeds = style === 'spin' ? [2.6] : [3.4], bonus = { bank: 45, kick: 55, combo: 48, double: 65, triple: 80, spin: 35 };
-    let best = null; const cx = cuePos ? cuePos.x : engine.cue.x, cy = cuePos ? cuePos.y : engine.cue.y, DG = Math.PI / 180;
-    // candidate directions: round every target ball (to open banks, combinations and multi-pots) and at the mirror images of each target across the four rails (kicks)
-    const direct = [], kicks = [];
-    for (const id of targetIds) {
-      const b = engine.byId[id]; if (!b || b.pocketed) continue;
-      const base = Math.atan2(b.y - cy, b.x - cx); for (const d of [0, 3, -3, 6, -6, 9, -9, 12, -12]) direct.push(base + d * DG);
-      for (const [mx, my] of [[b.x, -b.y], [b.x, 2 * TABLE.W - b.y], [-b.x, b.y], [2 * TABLE.L - b.x, b.y]]) { const m = Math.atan2(my - cy, mx - cx); for (const d of [0, 1.5, -1.5]) kicks.push(m + d * DG); }
-    }
-    const order = style === 'kick' ? [...kicks, ...direct] : style === 'all' ? [...kicks.filter((_, n) => n % 2 === 0), ...direct, ...kicks.filter((_, n) => n % 2)] : [...direct, ...kicks];
-    for (const angle of order) {
-      for (const sp of speeds) for (const [ox, oy] of spins) {
-        if (performance.now() - t0 > 1600 || !(await tick())) return best;
-        const sim = simulate(engine, rules, { angle, speed: sp, offsetX: ox, offsetY: oy, cueAt: cuePos }, null);
-        const r = sim.result; if (r.foul || r.gameOver) continue;
-        const legal = legalPots({ result: r, targetsBefore: targetIds, openTable: open, mode });
-        if (!legal.length) continue;
-        const a = analyseShot(sim.engine.events, legal);
-        let seen = false, kick = false, rails = 0;
-        for (const e of sim.engine.events) { if (e.type === 'ball' && (e.a === 0 || e.b === 0)) seen = true; else if (e.type === 'rail') { if (e.ball === 0 && !seen) kick = true; if (seen && e.ball === 0) rails++; } }
-        const kind = a.multi || (a.combo ? 'combo' : kick ? 'kick' : a.bank ? 'bank' : null), spinTrick = Math.hypot(ox, oy) >= 0.4 && rails >= 1;
-        const want = style === 'all' ? (kind || spinTrick) : style === 'bank' ? (kind === 'bank') : style === 'kick' ? (kind === 'kick') : style === 'combo' ? (kind === 'combo' || kind === 'double' || kind === 'triple') : style === 'spin' ? spinTrick : false;
-        if (!want) continue; this._trickFound = (this._trickFound || 0) + 1;
-        const sh = { id: legal[0], phat: 0.8, pocket: undefined };
-        const E = this._score(sim, sh, true, me, opp, prof, rng) + (bonus[kind] || bonus.spin);
-        if (!best || E > best.E) best = { sh, power: speedToPower(sp), spin: [ox, oy], angle, E, tag: 'trick', simPot: true };
-      }
-    }
-    return best;
-  }
 
   _score(sim, sh, pocketedTarget, me, opp, prof, rng) {
     const r = sim.result;
