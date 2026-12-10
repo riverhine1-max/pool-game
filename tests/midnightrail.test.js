@@ -25,3 +25,17 @@ test('stairs run from the upstairs floor to the club floor, and the camera route
   }
   assert.deepEqual(routeOut().pos[routeOut().pos.length - 1], r.pos[0]);
 });
+
+test('the 25 Challenge Wall puzzles are solved by their stored shots (engine-verified)', async () => {
+  const { WALL_PUZZLES } = await import('../src/midnight/wallPuzzles.js');
+  const { Engine, powerToSpeed } = await import('../src/physics/engine.js');
+  const { TABLE } = await import('../src/physics/table.js');
+  const { CUE } = await import('../src/physics/constants.js');
+  const { evaluateChallenge } = await import('../src/progress/daily.js');
+  assert.equal(WALL_PUZZLES.length, 25);
+  for (const p of WALL_PUZZLES) {
+    const e = new Engine(TABLE, { trackOrientation: true }); e.addBall(0, p.cue[0], p.cue[1]); for (const [id, x, y] of p.balls) e.addBall(id, x, y);
+    e.strike({ angle: p.solution.angle, speed: powerToSpeed(p.solution.power), offsetX: p.solution.ex * CUE.maxOffset, offsetY: p.solution.ey * CUE.maxOffset, squirt: false }); e.events.length = 0; e.runUntilSettled(10);
+    assert.equal(evaluateChallenge(p, e.events, { english: Math.hypot(p.solution.ex, p.solution.ey) }).ok, true, `${p.disc} ${p.level} ${p.name}`);
+  }
+});

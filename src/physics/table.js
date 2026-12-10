@@ -7,7 +7,6 @@ import { TABLE_L, TABLE_W, POCKETS } from './constants.js';
 export function buildTable(L = TABLE_L, W = TABLE_W) {
   const a = POCKETS.cornerSetBack;
   const s = POCKETS.sideHalfMouth;
-  const kr = POCKETS.knuckleR;
 
   // Rail segments: n = inward normal, t = tangent, ball centre must keep n.p >= c + R.
   // Each segment only exists between s0..s1 along t; the pocket mouths are the gaps.
@@ -20,12 +19,8 @@ export function buildTable(L = TABLE_L, W = TABLE_W) {
     { n: [-1, 0], t: [0, 1], c: -L, s0: a, s1: W - a, name: 'foot' },
   ];
 
-  // Rounded rubber tips at each rail end (the "knuckles" you rattle off).
-  const knuckles = [
-    [a, 0], [L / 2 - s, 0], [L / 2 + s, 0], [L - a, 0],
-    [a, W], [L / 2 - s, W], [L / 2 + s, W], [L - a, W],
-    [0, a], [0, W - a], [L, a], [L, W - a],
-  ].map(([x, y]) => ({ x, y, r: kr }));
+  // No knuckle posts at the pocket mouths: the cushions simply end and the ball runs into the pocket.
+  const knuckles = [];
 
   const o = 0.012; // corner pockets sit slightly outside the playing area
   const so = 0.022;

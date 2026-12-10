@@ -372,7 +372,7 @@ export class HUD {
     const nm = game.names[who - 1];
     const two = game.twoPlayer, mine = (w) => !two && w === 1;     // "YOUR shot" only makes sense against the computer
     let text;
-    if (game.challenge) text = 'DAILY CHALLENGE — TAKE YOUR SHOT';
+    if (game.challenge) text = game.challenge.disc ? 'CHALLENGE WALL — TAKE YOUR SHOT' : 'DAILY CHALLENGE — TAKE YOUR SHOT';
     else if (game.mode === 'practice') text = game.phase === 'place' ? 'PLACE THE CUE BALL' : 'PRACTICE';
     else if (game.phase === 'place') text = r.ballInHand && r.ballInHand.kitchen ? 'PLACE THE CUE BALL BEHIND THE HEAD STRING' : 'BALL IN HAND — PLACE THE CUE BALL';
     else if (r.phase === 'break') text = `BREAK — ${nm}`;

@@ -1,5 +1,6 @@
 // The Midnight Rail's station panels (Inner Circle, Lounge, Cosmetics + Vault, and honest placeholders for the stations still being fitted out).
-import { RIVALS, MR_MODES, REGULAR, VAULT, DISCIPLINES } from '../midnight/catalog.js';
+import { RIVALS, MR_MODES, REGULAR, VAULT, DISCIPLINES, CHALLENGE_REWARD } from '../midnight/catalog.js';
+import { WALL_PUZZLES } from '../midnight/wallPuzzles.js';
 import { MR_PORTRAITS } from '../campaign/mrportraits.js';
 
 const LABEL = { eight: '8-BALL', nine: '9-BALL', challenge: 'CHALLENGE', eightHard: '8-BALL HARD', nineHard: '9-BALL HARD' };
@@ -27,6 +28,13 @@ export function renderPanel(kind, ms, sel = {}) {
     const rows = VAULT.map((v) => { const own = ms.d.vault.includes(v.id); return `<tr class="${own ? 'own' : ''}"><td>${own ? '★' : '☆'}</td><td>${esc(v.name)}<small>${esc(v.cat)}</small></td><td>${esc(v.rule)}</td></tr>`; }).join('');
     return `<h2>THE VAULT · ${ms.vaultCount} / 9</h2><div class="mrp-scroll"><table class="mrp-table">${rows}</table></div>`;
   }
+  if (kind === 'challenges') {
+    const NAME = { bank: 'BANK', spin: 'SPIN', combo: 'COMBO', kick: 'KICK', mixed: 'MASTER' };
+    const rows = DISCIPLINES.map((d) => `<div class="mrp-wall-row"><b>${NAME[d] || d.toUpperCase()}</b>${[1, 2, 3, 4, 5].map((l) => { const p = WALL_PUZZLES.find((x) => x.disc === d && x.level === l), open = !!p && ms.challengeOpen(d, l), done = ms.challengeDone(d, l); return `<button class="mrp-chip${done ? ' on' : ''}" data-act="wall" data-d="${d}" data-l="${l}" ${open ? '' : 'disabled'} title="${p ? esc(p.name) : ''}">${done ? '★' : l}<small>${CHALLENGE_REWARD[l - 1]}</small></button>`; }).join('')}</div>`).join('');
+    const total = Object.values(ms.d.challenges).filter(Boolean).length;
+    return `<h2>THE CHALLENGE WALL · ${total} / 25</h2>${sp}<div class="mrp-wall">${rows}</div><p class="mrp-note">One shot at a time, as many tries as you like. Each puzzle pays Style Points the first time; level N opens when level N-1 is solved.</p>`;
+  }
+  if (kind === 'lab') return `<h2>THE LABORATORY</h2><p class="mrp-note">The practice bench: the Grand Table is yours, every power is ready and unlimited, there is no opponent, no race and no XP. Rack, place the cue ball anywhere and try the shot on the chalkboard.</p><button class="mrp-go" data-act="lab">OPEN THE BENCH</button>`;
   const why = { challenges: 'The 25 Challenge Wall puzzles need engine-verified layouts, which are not built yet.', lab: 'The Laboratory ball editor is not built yet.', theater: 'The Replay Theater needs the saved-replay library, which is not built yet.' }[kind] || '';
   return `<h2>${kind.toUpperCase()}</h2><p class="mrp-note">NOT YET FITTED OUT. ${why}</p>${kind === 'challenges' ? `<p class="mrp-note">${DISCIPLINES.length} disciplines · 5 levels each · pays ${ms.d.balance ? '' : ''}10,750 Style Points in all.</p>` : ''}`;
 }

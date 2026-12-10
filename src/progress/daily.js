@@ -22,7 +22,7 @@ export function secondsToReset(now = new Date()) { const n = new Date(now); n.se
 export const fmtClock = (s) => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /** Did this shot solve the puzzle? `events` are the engine's events for the shot. */
-export function evaluateChallenge(def, events) {
+export function evaluateChallenge(def, events, shot = {}) {
   const ids = def.balls.map((b) => b[0]);
   const scratch = events.some((e) => e.type === 'pocket' && e.ball === 0);
   const a = analyseShot(events, ids);
@@ -33,6 +33,10 @@ export function evaluateChallenge(def, events) {
   else if (def.kind === 'bank') ok = a.bank;
   else if (def.kind === 'combo') ok = a.combo;
   else if (def.kind === 'pocket') ok = events.some((e) => e.type === 'pocket' && e.ball === def.ball && e.pocket === def.pocket);
+  else if (def.kind === 'kick') {                         // the cue ball must hit a rail before it touches any ball, and the object ball must drop
+    const firstBall = events.findIndex((e) => e.type === 'ball' && (e.a === 0 || e.b === 0)), firstRail = events.findIndex((e) => e.type === 'rail' && e.ball === 0);
+    ok = pots >= 1 && firstRail >= 0 && (firstBall < 0 || firstRail < firstBall);
+  } else if (def.kind === 'spin') ok = (shot.english || 0) >= 0.3 && events.some((e) => e.type === 'pocket' && e.ball === def.ball && e.pocket === def.pocket);       // the marked ball in the marked pocket, with real side / top / back spin on the cue ball
   return { ok, pots, scratch: false };
 }
 

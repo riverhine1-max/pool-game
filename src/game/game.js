@@ -610,6 +610,7 @@ export class Game {
     this.phase = 'striking';
     this.strikeT = 0; this.cueAlpha = 1; this.cueRamp = false; this.aimShown = this.aim;
     if (human) this.settings.set('shots', (this.settings.get('shots') || 0) + 1);
+    this._strikeEnglish = Math.hypot(ox, oy) / CUE.maxOffset;
     this._pending = { angle: a, power: p, offsetX: ox, offsetY: oy, miscue, speed: powerToSpeed(p) };
     this.charging = false;
     this.hud.setLocked(true);
@@ -793,7 +794,7 @@ export class Game {
     this.lastResult = result;
     if (this.challenge) {                          // a Daily Challenge shot: judge it, then the screen decides what comes next (another attempt, a win or a loss)
       this.audio.setRolling(0); this.phase = 'resolve'; this.resolveT = 1e9;
-      const ev = evaluateChallenge(this.challenge, this.shotEvents);
+      const ev = evaluateChallenge(this.challenge, this.shotEvents, { english: this._strikeEnglish || 0 });
       if (this.events.onChallengeShot) this.events.onChallengeShot(ev, result);
       return;
     }

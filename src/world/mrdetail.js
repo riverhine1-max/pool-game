@@ -61,14 +61,14 @@ export function dressClub(c) {
       k.strokeStyle = 'rgba(201,162,74,.35)'; k.lineWidth = 2; k.beginPath(); k.moveTo(300, H / 2); k.lineTo(W - 300, H / 2); k.stroke(); });
     const rug = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 4.1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); rug.rotation.x = -Math.PI / 2; rug.position.set(GRAND.x, floorY + 0.012, GRAND.z); root.add(rug); }
   // coffered ceiling with violet cove light
-  for (const z of [zMin + 1.0, zMin + 2.5, zMin + 4.0, zMin + 5.5, zMax - 0.45]) add(root, wood(62, [6, 1]), zMax - zMin > 0 ? c.width : 12, 0.2, 0.26, cx, ceilY - 0.1, z);
+  for (const z of [zMin + 1.0, zMin + 2.5, zMin + 4.0, zMin + 5.5, zMax - 0.45]) add(root, wood(62, [6, 1]), c.width, 0.2, 0.26, cx, ceilY - 0.1, z).userData.clubCeiling = true;       // (ceiling props are hidden from the overhead match camera)
   // the chandelier over the table: two rings of candle bulbs on chains
-  { const g = new THREE.Group(); g.position.set(GRAND.x, ceilY, GRAND.z); root.add(g);
+  { const g = new THREE.Group(); g.position.set(GRAND.x, ceilY, GRAND.z); g.userData.clubCeiling = true; root.add(g);
     for (const [r, y] of [[0.85, -0.95], [0.5, -0.75]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 8, 48), brass()); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
       const n = r > 0.6 ? 12 : 8; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; const cn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.09, 8), matte(0xf0e6c8, 0.6)); cn.position.set(Math.cos(a) * r, y + 0.06, Math.sin(a) * r); g.add(cn);
         const fl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd98a, toneMapped: false })); fl.position.set(Math.cos(a) * r, y + 0.13, Math.sin(a) * r); g.add(fl); } }
     for (const a of [0, 2.1, 4.2]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.95, 5), brass()); ch.position.set(Math.cos(a) * 0.5, -0.4, Math.sin(a) * 0.5); ch.rotation.z = 0.0; g.add(ch); }
-    cyl(g, brass(), 0.06, 0.09, 0.2, 0, -0.1, 0); glow(GRAND.x, ceilY - 1.0, GRAND.z, 3.4, 0.55); }
+    cyl(g, brass(), 0.06, 0.09, 0.2, 0, -0.1, 0); { const n0 = root.children.length; glow(GRAND.x, ceilY - 1.0, GRAND.z, 3.4, 0.55); for (let k = n0; k < root.children.length; k++) root.children[k].userData.clubCeiling = true; } }
 
   // ---- the stair shaft, as in the storyboard: stone walls, a purple runner with gold edging, brass handrails, lanterns and framed paintings
   { const stone = new THREE.MeshStandardMaterial({ map: canvasTex(512, 512, (k, W, H) => { k.fillStyle = '#241812'; k.fillRect(0, 0, W, H); for (let r = 0; r < 8; r++) for (let q = 0; q < 4; q++) { const x = q * 128 + (r % 2 ? 64 : 0), y = r * 64; k.fillStyle = `hsl(24,${14 + Math.random() * 10}%,${14 + Math.random() * 9}%)`; k.fillRect(x + 3, y + 3, 122, 58); } }, { repeat: [3, 3] }), roughness: 0.95 });

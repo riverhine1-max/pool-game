@@ -17,6 +17,7 @@ import { MidnightRailState } from './progress/midnightrail.js';
 import { MR_PORTRAITS } from './campaign/mrportraits.js';
 import { routeIn, routeOut } from './world/midnightrail.js';
 import { MidnightState } from './midnight/state.js';
+import { WALL_PUZZLES } from './midnight/wallPuzzles.js';
 import { RIVALS } from './midnight/catalog.js';
 import { renderPanel, raceFor } from './ui/mrpanel.js';
 import { classifyStyle } from './midnight/style.js';
@@ -203,7 +204,11 @@ function matchPowers({ practice, two, difficulty }) {
   // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
   const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
   if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
-  if (two) return flowState.powersOn && powersUnlocked() ? [mine, mine.map((p) => ({ ...p }))] : [[], []];          // Two Players: if Powers are on, both players bring the equipped loadout
+  if (two) {                                                       // Two Players: with Powers on, each player is dealt two different random powers (a fresh deal every match and rematch)
+    if (!flowState.powersOn) return [[], []];
+    const deal = () => { const ids = POWER_IDS.slice(); for (let k = ids.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [ids[k], ids[j]] = [ids[j], ids[k]]; } return ids.slice(0, 2).map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false })); };
+    return [deal(), deal()];
+  }
   return practice ? [all, []] : [mine, aiPowers(difficulty)];
 }
 
@@ -274,7 +279,7 @@ function updateChalHud() {
   const need = many ? d.n : 1;
   $('ch-count').textContent = `${Math.min(chal.best, need)} / ${need}`;
   $('ch-rings').innerHTML = Array.from({ length: need }, (_, i) => `<u class="${i < chal.best ? 'on' : ''}"></u>`).join('');
-  $('ch-att-n').textContent = left; $('ch-att-dots').innerHTML = dots(left, ATTEMPTS);
+  if (chal.wall) { $('ch-att-n').textContent = chal.tries || 0; $('ch-att-dots').innerHTML = ''; } else { $('ch-att-n').textContent = left; $('ch-att-dots').innerHTML = dots(left, ATTEMPTS); }
   hud.layout(scene);
 }
 function leaveChallenge() {
@@ -284,6 +289,15 @@ function leaveChallenge() {
 /** A challenge shot has been judged. */
 game.events.onChallengeShot = async (ev) => {
   if (!chal) return;
+  if (chal.wall) {                                                 // a Challenge Wall puzzle: unlimited tries; a solve pays Style Points once and returns to the wall
+    chal.tries = (chal.tries || 0) + 1; chal.best = Math.max(chal.best, ev.pots || 0); updateChalHud();
+    if (ev.ok) {
+      const { disc, level } = chal.wall, pts = ms.completeChallenge(disc, level);
+      hud.toast('SOLVED', 'good', pts ? `+${pts} STYLE POINTS` : 'ALREADY SOLVED'); await sleep(1500);
+      await flow.clubMatchToHub(); flow.mrStationOpen('challenges'); return;
+    }
+    hud.toast(ev.scratch ? 'SCRATCH' : 'NOT QUITE', 'foul', `TRY ${chal.tries + 1}`); await sleep(1300); if (chal) { game.retryChallenge(); updateChalHud(); } return;
+  }
   const key = dayKey(); chal.best = Math.max(chal.best, ev.pots || 0);
   daily.useAttempt(key); updateChalHud();
   if (ev.ok) { hud.toast('SOLVED', 'good', chal.def.name); await sleep(1100); challengeOver(true); return; }
@@ -1028,6 +1042,38 @@ const flow = {
     await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
     hud.show(true); hud.layout(scene); game.release(); this.busy = false;
   },
+  /** A Challenge Wall puzzle, played on the club's own table: the same step-up to the table as a match, then one shot at a time. */
+  async startWallPuzzle(disc, level) {
+    if (this.busy || !world) return;
+    const def = WALL_PUZZLES.find((p) => p.disc === disc && p.level === level); if (!def || !ms.challengeOpen(disc, level)) return;
+    this.busy = true; audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
+    mrRun = null; flowState.twoPlayer = false; game.names = [settings.get('name1') || 'PLAYER 1', 'OPPONENT']; hud.faces = { p1: null, p2: null };
+    const inClubNow = !!world._clubMatch; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
+    game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], challenge: def });
+    applyPlayModes(); $('venue-name').textContent = 'The Challenge Wall'; $('venue-tier').textContent = 'MIDNIGHT';
+    chal = { def, best: 0, wall: { disc, level }, tries: 0 }; document.body.classList.add('challenge'); updateChalHud();
+    if (!inClubNow) { currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 }); world.balls.setFade(0); world.setClubMatch(true); }
+    currentView = 'entrance';
+    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
+    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.6 }); await fade;
+    await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
+    hud.show(true); hud.layout(scene); game.release(); this.busy = false;
+  },
+  /** The Laboratory: free practice on the club's Grand Table (all powers, no opponent, no XP). */
+  async startLab() {
+    if (this.busy || !world) return; this.busy = true; audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
+    mrRun = null; flowState.twoPlayer = false; game.names = [settings.get('name1') || 'PLAYER 1', 'PRACTICE']; hud.faces = { p1: null, p2: null };
+    const inClubNow = !!world._clubMatch; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
+    settings.set('mode', 'practice'); flowState.mode = 'practice';
+    game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: matchPowers({ practice: true, two: false, difficulty: 'easy' }), xp: false });
+    applyPlayModes(); $('venue-name').textContent = 'The Laboratory'; $('venue-tier').textContent = 'MIDNIGHT';
+    if (!inClubNow) { currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 }); world.balls.setFade(0); world.setClubMatch(true); }
+    currentView = 'entrance';
+    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
+    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.6 }); await fade;
+    await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
+    hud.show(true); hud.layout(scene); game.release(); this.busy = false;
+  },
   /** Leave a club match for the Midnight Rail hub (the hall is carried back first; the picture does not change). */
   async clubMatchToHub() {
     if (this.busy) return; this.busy = true;
@@ -1185,6 +1231,8 @@ $('mr-panel').addEventListener('click', (e) => {
   if (a === 'rival') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'play') flow.startMidnightMatch(+d.i, d.m);
   else if (a === 'lopp') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'lgame') { mrSel.game = d.g; paintMrPanel(); }
   else if (a === 'lplay') flow.startMidnightMatch(+d.i, 'eight', { casual: true, game9: d.g === '9ball' });
+  else if (a === 'wall') flow.startWallPuzzle(d.d, +d.l);
+  else if (a === 'lab') flow.startLab();
   else if (a === 'buy') { const r = ms.buy(d.id); audio.play(r.ok ? 'place' : 'deny'); paintMrPanel(); } else if (a === 'equip') { ms.equip(d.cat, ms.d.equipped[d.cat] === d.id ? null : d.id); audio.play('tick'); paintMrPanel(); }
 });
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
