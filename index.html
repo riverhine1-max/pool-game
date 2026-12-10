@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#050807">
-<title>Pocket Puh</title>
+<title>Exploding Pool</title>
 <link rel="preload" href="assets/fonts/oswald-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="src/ui/style.css">
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
@@ -15,7 +15,7 @@
   <div class="ld-wall"></div>
   <canvas id="ld-still" aria-hidden="true"></canvas>
   <div class="ld-dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="ld-title">POCKET PUH</div>
+  <div class="ld-title">EXPLODING POOL</div>
   <div class="ld-text">LOADING</div>
   <div class="ld-dots" aria-hidden="true"><i></i><i></i><i></i></div>
 </section>
@@ -26,7 +26,7 @@
 <section id="menu-screen" class="screen">
   <canvas id="dust" aria-hidden="true"></canvas>
   <div class="menu-col">
-    <div class="wordmark huge">POCKET PUH</div>
+    <div class="wordmark huge">EXPLODING POOL</div>
     <div class="rule"><i></i><b></b><i></i></div>
     <nav class="menu-list" aria-label="Main menu">
       <i id="menu-underline" aria-hidden="true"></i>
@@ -46,7 +46,7 @@
 <section id="select-screen" class="screen">
   <div id="board-ui">
     <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
-      <div class="arch-text"><i></i><span>POCKET PUH</span><i></i></div></div>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
     <div class="board-title"><i></i><h1>CHOOSE YOUR GAME</h1><i></i></div>
     <button id="card-8" class="sel-card selected" type="button" data-mode="8ball" role="radio" aria-checked="true"><img alt="" id="thumb-8"><span class="sel-label"><i></i>8-BALL<i></i></span></button>
     <button id="card-9" class="sel-card" type="button" data-mode="9ball" role="radio" aria-checked="false"><img alt="" id="thumb-9"><span class="sel-label"><i></i>9-BALL<i></i></span></button>
@@ -89,7 +89,7 @@
 
 <!-- ============================== cue collection ============================== -->
 <section id="cues-screen" class="screen">
-  <div class="cues-brand"><i></i><span>POCKET PUH</span><i></i></div>
+  <div class="cues-brand"><i></i><span>EXPLODING POOL</span><i></i></div>
   <div class="cues-panel">
     <div class="cues-label"><b></b>CUE COLLECTION</div>
     <h2 id="cue-name">CLASSIC MAPLE</h2>
@@ -124,7 +124,7 @@
 <section id="career-screen" class="screen">
   <div id="career-board" class="sboard cboard" role="dialog" aria-label="Career">
     <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
-      <div class="arch-text"><i></i><span>POCKET PUH</span><i></i></div></div>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
     <div class="board-title"><i></i><h1>CAREER</h1><i></i></div>
     <div class="c-body">
       <div class="c-col">
@@ -229,7 +229,7 @@
 <section id="daily-screen" class="screen">
   <div id="daily-board" class="sboard dboard" role="dialog" aria-label="Daily Challenge">
     <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
-      <div class="arch-text"><i></i><span>POCKET PUH</span><i></i></div></div>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
     <div class="board-title"><i></i><h1>DAILY CHALLENGE</h1><i></i></div>
     <div id="d-date" class="d-date">TUESDAY, 2 DECEMBER</div>
     <div class="s-tabs d-tabs" role="tablist" aria-label="Daily Challenge">
@@ -317,7 +317,7 @@
     <div class="cp-btns"><button id="cp-a" class="cp-btn" type="button">SEE TOMORROW'S</button><button id="cp-b" class="cp-btn" type="button">MAIN MENU</button></div>
   </div>
   <div class="results-panel main-panel">
-    <div class="res-brand"><i></i><span>POCKET PUH</span><i></i></div>
+    <div class="res-brand"><i></i><span>EXPLODING POOL</span><i></i></div>
     <svg id="res-laurel" class="laurel" viewBox="0 0 150 90" aria-hidden="true">
       <g fill="#d9b15c" stroke="none">
         <g id="leafL"><ellipse cx="22" cy="56" rx="4" ry="9" transform="rotate(-25 22 56)"/><ellipse cx="24" cy="44" rx="4" ry="9" transform="rotate(-10 24 44)"/><ellipse cx="29" cy="33" rx="4" ry="9" transform="rotate(8 29 33)"/><ellipse cx="37" cy="24" rx="4" ry="9" transform="rotate(28 37 24)"/><ellipse cx="46" cy="18" rx="4" ry="8" transform="rotate(48 46 18)"/><ellipse cx="30" cy="62" rx="4" ry="8.5" transform="rotate(-48 30 62)"/><ellipse cx="40" cy="68" rx="4" ry="8" transform="rotate(-65 40 68)"/></g>
@@ -359,7 +359,7 @@
 <section id="settings-screen" class="screen">
   <div id="settings-board" class="sboard" role="dialog" aria-label="Settings">
     <div class="arch"><svg viewBox="0 0 40 36" width="34" height="31" aria-hidden="true"><g fill="#d9b15c"><circle cx="20" cy="9" r="6.4"/><circle cx="11" cy="24" r="6.4"/><circle cx="29" cy="24" r="6.4"/></g></svg>
-      <div class="arch-text"><i></i><span>POCKET PUH</span><i></i></div></div>
+      <div class="arch-text"><i></i><span>EXPLODING POOL</span><i></i></div></div>
     <div class="board-title"><i></i><h1>SETTINGS</h1><i></i></div>
     <div class="s-tabs" role="tablist" aria-label="Settings sections">
       <button id="tab-gameplay" class="s-tab on" type="button" role="tab" data-tab="gameplay" aria-selected="true" aria-controls="pane-gameplay">GAMEPLAY</button><i aria-hidden="true"></i>
@@ -465,7 +465,7 @@
 <div id="vignette" aria-hidden="true"></div>
 <div id="card-zoom" aria-hidden="true"><img id="zoom-card" alt=""><img id="zoom-ent" alt=""></div>
 <div id="fade"></div>
-<div id="rotate" aria-hidden="true"><svg viewBox="0 0 64 64" width="64" height="64"><rect x="18" y="6" width="28" height="52" rx="5" fill="none" stroke="#d9b15c" stroke-width="2.5"/><path d="M52 24c5 3 8 7 8 12 0 7-8 12-20 12m0 0l6-6m-6 6l6 6" fill="none" stroke="#d9b15c" stroke-width="2.5" stroke-linecap="round"/></svg><b>ROTATE YOUR DEVICE</b><span>Pocket Puh plays best in landscape.</span></div>
+<div id="rotate" aria-hidden="true"><svg viewBox="0 0 64 64" width="64" height="64"><rect x="18" y="6" width="28" height="52" rx="5" fill="none" stroke="#d9b15c" stroke-width="2.5"/><path d="M52 24c5 3 8 7 8 12 0 7-8 12-20 12m0 0l6-6m-6 6l6 6" fill="none" stroke="#d9b15c" stroke-width="2.5" stroke-linecap="round"/></svg><b>ROTATE YOUR DEVICE</b><span>Exploding Pool plays best in landscape.</span></div>
 <div id="error"></div>
 <script type="module" src="src/main.js"></script>
 </body>

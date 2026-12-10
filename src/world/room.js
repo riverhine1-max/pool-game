@@ -220,7 +220,7 @@ export function buildTrophyDoor() {
   return api;
 }
 
-export function buildRoom() {
+export function buildRoom({ club = true } = {}) {
   const g = new THREE.Group(); g.name = 'room';
   // everything the overhead camera can't see lives in `dress`, so gameplay doesn't draw it
   const dress = new THREE.Group(); dress.name = 'dressing'; g.add(dress);
@@ -229,7 +229,7 @@ export function buildRoom() {
   const floorTex = woodTexture({ w: 1024, h: 1024, base: '#150a05', dark: '#060201', light: '#2a150a', seed: 51, repeat: [6, 6] });
   // the floor has a rectangular opening (for the Midnight Rail hatch); uv are set by hand so the planks run across it as before
   const floorShape = new THREE.Shape(); floorShape.moveTo(-8, -7); floorShape.lineTo(8, -7); floorShape.lineTo(8, 7); floorShape.lineTo(-8, 7); floorShape.closePath();
-  { const hole = new THREE.Path(), a = HATCH.x0 - 1, b = HATCH.x1 - 1, c = -HATCH.z1, d = -HATCH.z0; hole.moveTo(a, c); hole.lineTo(a, d); hole.lineTo(b, d); hole.lineTo(b, c); hole.closePath(); floorShape.holes.push(hole); }
+  { const hole = new THREE.Path(), a = HATCH.x0 - 1, b = HATCH.x1 - 1, c = -HATCH.z1, d = -HATCH.z0; hole.moveTo(a, c); hole.lineTo(a, d); hole.lineTo(b, d); hole.lineTo(b, c); hole.closePath(); if (club) floorShape.holes.push(hole); }
   const floorGeo = new THREE.ShapeGeometry(floorShape); { const pos = floorGeo.attributes.position, uv = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) + 8) / 16; uv[i * 2 + 1] = (pos.getY(i) + 7) / 14; } floorGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.45, metalness: 0.05, color: 0x55484a }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(1, FLOOR_Y, 0); floor.receiveShadow = true;
@@ -267,7 +267,7 @@ export function buildRoom() {
   })();
   void west;
   const trophyDoor = buildTrophyDoor(); dress.add(trophyDoor.group);
-  const clubEntrance = buildClubEntrance(); dress.add(clubEntrance.group);
+  const clubEntrance = club ? buildClubEntrance() : null; if (clubEntrance) dress.add(clubEntrance.group);
   const south = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); south.rotation.y = Math.PI; south.position.set(1, 1.2, 4.6); dress.add(south);
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), mat(0x050807, 0.9)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(1, 3.2, 0); ceiling.userData.ceiling = true; dress.add(ceiling);
   // wainscot rail + brass trim along the north wall
@@ -397,7 +397,7 @@ export function buildRoom() {
   }
 
   // --- the Career wall: the west wall, directly behind the main-menu camera
-  { const cw = buildCareerWall(); cw.rotation.y = Math.PI / 2; cw.position.set(-5.185, 0, 0); dress.add(cw); }
+  const careerWall = buildCareerWall(); careerWall.rotation.y = Math.PI / 2; careerWall.position.set(-5.185, 0, 0); dress.add(careerWall);
 
   // warm washes on the panelling around the lamps
   for (const [x, w] of [[-1.2, 2.4], [1.2, 2.4], [-0.75, 1.4]]) { const gp = glowPlane(w, 1.7, [255, 160, 70], 0.55); gp.position.set(x, 1.0, -2.66); dress.add(gp); }
@@ -407,7 +407,7 @@ export function buildRoom() {
   const sprite = new THREE.SpriteMaterial({ map: bokehSprite(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 });
   for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sprite); s.position.set(6 + Math.random() * 2, -0.3 + Math.random() * 2.2, -4 + Math.random() * 6); s.scale.setScalar(0.05 + Math.random() * 0.1); dress.add(s); }
 
-  return { group: g, dress, floorBase, art, life, tick: cityTick, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second, trophyDoor, clubEntrance };
+  return { group: g, dress, floorBase, art, life, tick: cityTick, bgMeta: BG_META.walnut, lamps, hanging, sofa, side, plant, pictures: [pic, pic2], second, trophyDoor, clubEntrance, careerWall, shell: { north, west, south, ceiling } };
 }
 
 /**

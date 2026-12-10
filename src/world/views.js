@@ -157,9 +157,10 @@ VIEWS.mrHub = { pos: MR_VIEW_HUB.pos, target: MR_VIEW_HUB.target, fov: MR_VIEW_H
 
 // station cameras inside the club (world metres); each is reached from the hub by one continuous move
 const mrv = (pos, target, fov = 50) => ({ pos, target, fov, focus: 5, aperture: 0.0002, maxblur: 0.002, light: { key: 1.6, fill: 0.6, hemi: 0.9, env: 0.6, kp: [2.6, -2.4, -4], kt: [2.6, -4.4, -8] } });
-VIEWS.mrTable = mrv([2.6, -2.9, -4.2], [2.6, -4.3, -7.1], 50);          // stepping up to the Grand Table: the match is played on it
-VIEWS.mrCircle = mrv([2.6, -3.4, -9.2], [2.6, -3.3, -12.1], 44);
-VIEWS.mrLounge = mrv([3.6, -3.5, -6.6], [-3.4, -3.7, -6.8], 58);
-VIEWS.mrCosm = mrv([1.6, -3.6, -6.6], [8.6, -3.7, -6.4], 58);
-VIEWS.mrChal = mrv([2.4, -3.7, -9.6], [-0.4, -3.3, -2.1], 56);
-VIEWS.mrLab = mrv([2.0, -3.7, -9.2], [6.2, -3.5, -2.1], 56);
+VIEWS.mrTable = mrv([0.85, -2.9, -3.9], [0.85, -4.3, -6.7], 50);          // stepping up to the Grand Table: the match is played on it
+VIEWS.mrCircle = mrv([2.6, -3.5, -5.0], [2.6, -3.0, -9.4], 54);
+VIEWS.mrLounge = mrv([1.4, -3.6, -6.0], [-4.35, -3.7, -6.3], 62);
+VIEWS.mrCosm = mrv([1.6, -3.6, -6.0], [9.55, -3.8, -6.0], 62);
+VIEWS.mrVault = mrv([0.2, -3.7, -4.4], [-4.35, -3.9, -3.3], 56);
+VIEWS.mrChal = mrv([4.4, -3.6, -7.6], [3.0, -3.3, -2.1], 62);
+VIEWS.mrLab = mrv([3.4, -3.3, -5.4], [7.4, -4.0, -4.6], 60);

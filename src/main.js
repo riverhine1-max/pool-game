@@ -83,7 +83,7 @@ const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const mrState = new MidnightRailState();
 const ms = new MidnightState();                                   // the club's chapters, Style Points and cosmetics
 let mrLast = null; let mrRun = null; const mrWin = { sp: 0 }; let mrStation = null, mrSel = { i: 0, game: '8ball' };
-const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrCosm', challenges: 'mrChal', lab: 'mrLab', theater: 'mrLounge' };
+const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrVault', challenges: 'mrChal', lab: 'mrLab', theater: 'mrLounge' };
 const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
 const applyMotionClass = () => document.body.classList.toggle('reduced', reducedNow());
 applyMotionClass();
