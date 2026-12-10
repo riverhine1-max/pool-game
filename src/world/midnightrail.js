@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { woodTexture, bokehSprite } from './textures.js';
 import { buildTable } from './table3d.js';
+import { dressClub } from './mrdetail.js';
 import { canvasTex, buildRoom, buildLamp, buildPlant, buildSofa, buildSideTable, buildCueRack, buildSconce } from './room.js';
 
 export const FLOOR_Y = -0.8;                      // the upstairs floor
@@ -112,12 +113,6 @@ export function buildMidnightRail(portraits = {}) {
     const hole = new THREE.Path(); hole.moveTo(-0.75, -2); hole.lineTo(0.75, -2); hole.lineTo(0.75, 0.3); hole.lineTo(-0.75, 0.3); hole.lineTo(-0.75, -2); sh.holes.push(hole);
     const geo = new THREE.ShapeGeometry(sh), pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 7) / 14, (pos.getY(i) + 2) / 4);
     const south = new THREE.Mesh(geo, wallMat); south.rotation.y = Math.PI; south.position.set(cx, floorY + 2, zMax); root.add(south); }      // the south wall, with the doorway where the stairs arrive
-  // the Vault door where the Trophy Room door was
-  { const vz = GRAND.z + 3.4, vault = new THREE.Group(); vault.position.set(x0 + 0.06, floorY, vz); root.add(vault);
-    add(vault, new THREE.MeshStandardMaterial({ color: 0x1b1722, metalness: 0.7, roughness: 0.4 }), 0.1, 2.15, 1.16, 0, 1.075, 0);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 10, 36), brass()); ring.rotation.y = Math.PI / 2; ring.position.set(0.07, 1.1, 0); vault.add(ring);
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; add(vault, brass(), 0.03, 0.03, 0.6, 0.07, 1.1, 0).rotation.x = a; }
-    add(vault, brass(), 0.03, 0.16, 0.7, 0.06, 2.4, 0); }
   // violet midnight wash over the walnut, so it reads as the same room after dark
   rm.group.traverse((o) => { if (o.material && o.material.color && !o.isSprite && !o.isLine) { const m = o.material.clone(); m.color.multiply(new THREE.Color(0xd9c2ff)); o.material = m; } });
   // the table
@@ -141,79 +136,18 @@ export function buildMidnightRail(portraits = {}) {
   }
   // a curtained empty frame to one side (a mystery, not a sixth rival)
   add(root, new THREE.MeshStandardMaterial({ color: 0x4a1030, roughness: 0.9 }), 0.9, 1.3, 0.06, cx - 5.4, floorY + 2.5, zMin + 0.05);
-  // violet banners either side of the portraits
-  for (const dx of [-3.35, 3.35]) add(root, new THREE.MeshStandardMaterial({ color: 0x3a1650, roughness: 0.85 }), 0.5, 1.9, 0.03, cx + dx, floorY + 2.3, zMin + 0.03);
 
 
   // ================= furnishing: every wall and corner reads as a place, so any camera angle looks right =================
   const glowTex = bokehSprite();
   const glow = (x, y, z, sc, op = 0.7, col = 0xffd9a0) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op * 0.4, color: col })); sp.scale.setScalar(sc * 0.7); sp.position.set(x, y, z); root.add(sp); return sp; };
   const leather = new THREE.MeshStandardMaterial({ color: 0x3a1018, roughness: 0.5 }), velvet = new THREE.MeshStandardMaterial({ color: 0x3a1650, roughness: 0.9 }), felt = new THREE.MeshStandardMaterial({ color: 0x1b4a40, roughness: 0.95 });
-  // west wall: the Replay Theater screen with curtains and two sofas, the Lounge corner with its 8 / 9 board
-  { const sz = GRAND.z + 0.1, screen = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.7), new THREE.MeshBasicMaterial({ color: 0x1c0a30, toneMapped: false })); screen.rotation.y = Math.PI / 2; screen.position.set(x0 + 0.08, floorY + 2.1, sz); root.add(screen);
-    for (const [h, w, dy, dz] of [[0.08, 3.16, 0.89, 0], [0.08, 3.16, -0.89, 0], [1.86, 0.08, 0, -1.54], [1.86, 0.08, 0, 1.54]]) add(root, brass(), 0.07, h, w, x0 + 0.11, floorY + 2.1 + dy, sz + dz); add(root, velvet, 0.15, 2.7, 0.5, x0 + 0.15, floorY + 1.55, sz - 1.8); add(root, velvet, 0.15, 2.7, 0.5, x0 + 0.15, floorY + 1.55, sz + 1.8); glow(x0 + 0.6, floorY + 2.1, sz, 1.6, 0.25, 0x9a6aff);
-    for (const [dz, col] of [[-4.55, 0x111111], [-3.9, 0xe8a91c]]) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.26, 32), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); b.rotation.y = Math.PI / 2; b.position.set(x0 + 0.09, floorY + 2.0, dz); root.add(b); add(root, brass(), 0.03, 0.62, 0.62, x0 + 0.07, floorY + 2.0, dz); } }
-  // east wall: the Dressing Station: a wardrobe, a mannequin, a brass-framed mirror, a seat
-  { add(root, wood(56, [1, 2]), 0.7, 2.6, 2.6, x1 - 0.4, floorY + 1.3, cz + 2.4); 
-    const mir = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshStandardMaterial({ color: 0x9ab0b8, metalness: 1, roughness: 0.08 })); mir.rotation.y = -Math.PI / 2; mir.position.set(x1 - 0.77, floorY + 1.7, cz + 2.4); mir.scale.set(0.8, 1, 1); root.add(mir);
-    const mr = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.04, 8, 40), brass()); mr.rotation.y = -Math.PI / 2; mr.position.copy(mir.position); mr.scale.set(0.8, 1, 1); root.add(mr);
-    const man = new THREE.Group(); man.position.set(x1 - 1.4, floorY, cz + 0.6); root.add(man); add(man, dark, 0.06, 1.2, 0.06, 0, 0.6, 0); add(man, new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: 0.6 }), 0.5, 0.7, 0.28, 0, 1.45, 0); add(man, brass(), 0.35, 0.03, 0.2, 0, 0.03, 0);
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.45, 24), velvet); seat.position.set(x1 - 2.0, floorY + 0.225, cz + 1.4); root.add(seat); glow(x1 - 0.5, floorY + 2.5, cz + 0.3, 2.4, 0.4); }
-  // south wall: the Challenge Wall (five plaques) west of the stairs, the Laboratory (workbench, practice table, chalkboard) east of them
-  { for (let k = 0; k < 5; k++) { const px = x0 + 1.2 + k * 1.0; add(root, brass(), 0.8, 1.0, 0.04, px, floorY + 1.8, zMax - 0.1); add(root, dark, 0.7, 0.9, 0.05, px, floorY + 1.8, zMax - 0.12); glow(px, floorY + 2.5, zMax - 0.4, 1.3, 0.45); }
-    add(root, wood(58, [2, 1]), 2.8, 0.9, 0.9, x1 - 2.2, floorY + 0.45, zMax - 0.7); add(root, dark, 2.8, 1.2, 0.04, x1 - 2.2, floorY + 1.9, zMax - 0.1);
-    // (the practice table is the room's own second table, beside the workbench)
-  }
   // cue racks on the north wall corners, a tall plant beside every post, bokeh dust in the lamplight
-  for (const sx of [x0 + 1.0, x1 - 1.0]) { const cr = buildCueRack(6); cr.position.set(sx, floorY + 0.55, zMin + 0.15); root.add(cr); }
+  for (const sx of [x0 + 1.0, x1 - 1.9]) { const cr = buildCueRack(6); cr.position.set(sx, floorY + 0.55, zMin + 0.15); root.add(cr); }
   for (let k = 0; k < 40; k++) glow(x0 + 1 + Math.random() * (width - 2), floorY + 0.8 + Math.random() * 2.2, zMin + 1 + Math.random() * (depth - 2), 0.05 + Math.random() * 0.08, 0.35);
   // a floor-wide soft pool of light under the table and a warm wash on the north wall
 
-  // ================= fine detail: signage, engraved plaques, chalkboard, hardware (the same level as the room upstairs) =================
-  const serif = '600 {n}px "Cinzel", Georgia, serif', gold = '#e0b85a';
-  /** A brass-framed engraved plate with centred text, hung flat on a wall. facing: 'n' (faces north, on the south wall), 's', 'e' (faces east, on the west wall), 'w'. */
-  const plate = (text, w, h, x, y, z, facing, { size = 40, sub = '' } = {}) => {
-    const px = 512, py = Math.round(512 * h / w);
-    const tex = canvasTex(px, py, (c, W, H) => { c.fillStyle = '#120a14'; c.fillRect(0, 0, W, H); c.strokeStyle = gold; c.lineWidth = 6; c.strokeRect(8, 8, W - 16, H - 16); c.lineWidth = 1.5; c.strokeRect(18, 18, W - 36, H - 36);
-      c.fillStyle = gold; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = serif.replace('{n}', sub ? size : size * 1.1); c.letterSpacing = '6px'; c.fillText(text, W / 2, sub ? H * 0.42 : H / 2 + 3);
-      if (sub) { c.font = '500 ' + Math.round(size * 0.46) + 'px "Cinzel", Georgia, serif'; c.letterSpacing = '4px'; c.fillStyle = '#c9b9a0'; c.fillText(sub, W / 2, H * 0.74); } });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.3, emissive: 0x2a1c08, emissiveMap: tex, emissiveIntensity: 0.55 }));
-    m.position.set(x, y, z); m.rotation.y = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[facing]; root.add(m); return m;
-  };
-  // the Challenge Wall: five engraved plaques, a picture light over each, a header plate
-  { const names = [['I', 'THE BANK', 'Two rails, one pocket'], ['II', 'THE SPIN', 'Make the cue ball curl'], ['III', 'THE COMBO', 'Two balls, one stroke'], ['IV', 'THE KICK', 'Off a rail to a ball'], ['V', 'THE MASTER', 'Prove all four']];
-    for (let k = 0; k < 5; k++) { const px = x0 + 1.2 + k * 1.0; plate(names[k][1], 0.78, 0.98, px, floorY + 1.8, zMax - 0.155, 'n', { size: 40, sub: names[k][0] + ' · ' + names[k][2].split(' ')[0] });
-      add(root, brass(), 0.5, 0.04, 0.1, px, floorY + 2.42, zMax - 0.2); add(root, brass(), 0.03, 0.18, 0.03, px, floorY + 2.34, zMax - 0.14); }
-    plate('THE CHALLENGE WALL', 4.2, 0.46, x0 + 3.2, floorY + 3.0, zMax - 0.12, 'n', { size: 30 }); }
-  // the Laboratory: a chalkboard with a shot diagram, a header plate, a workbench with chalk, a rack and a lamp
-  { const bx = x1 - 2.2, bz = zMax - 0.7;
-    const board = canvasTex(1024, 440, (c, W, H) => { c.fillStyle = '#16251f'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(240,240,230,.85)'; c.lineWidth = 4; c.strokeRect(60, 60, 460, 250);
-      c.lineWidth = 3; for (const [x, y] of [[60, 60], [520, 60], [60, 310], [520, 310], [290, 60], [290, 310]]) { c.beginPath(); c.arc(x, y, 12, 0, 7); c.stroke(); }
-      c.setLineDash([10, 9]); c.beginPath(); c.moveTo(150, 250); c.lineTo(290, 60); c.lineTo(430, 250); c.stroke(); c.setLineDash([]);
-      c.beginPath(); c.arc(150, 250, 14, 0, 7); c.stroke(); c.beginPath(); c.arc(430, 250, 14, 0, 7); c.fill();
-      c.fillStyle = 'rgba(240,240,230,.9)'; c.font = '700 54px "Caveat", "Segoe Script", cursive'; c.fillText('Angle in = angle out', 560, 120); c.font = '600 44px "Caveat", "Segoe Script", cursive'; c.fillText('aim at the mirror image', 560, 190); c.fillText('speed: soft!', 560, 250); c.fillText('1 diamond = 1 tip', 560, 330);
-      c.strokeStyle = 'rgba(240,240,230,.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(560, 380); c.lineTo(990, 380); c.stroke(); });
-    const cb = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.12), new THREE.MeshStandardMaterial({ map: board, roughness: 0.95 })); cb.position.set(bx, floorY + 1.9, zMax - 0.14); cb.rotation.y = Math.PI; root.add(cb);
-    for (const [w, h, dx, dy] of [[2.7, 0.06, 0, 0.58], [2.7, 0.06, 0, -0.58], [0.06, 1.2, 1.35, 0], [0.06, 1.2, -1.35, 0]]) add(root, wood(59, [1, 1]), w, h, 0.06, bx + dx, floorY + 1.9 + dy, zMax - 0.13);
-    add(root, brass(), 2.6, 0.03, 0.05, bx, floorY + 1.28, zMax - 0.16);                                              // the chalk ledge
-    for (let k = 0; k < 4; k++) add(root, new THREE.MeshStandardMaterial({ color: k % 2 ? 0x2f6fd0 : 0xe8e4d8, roughness: 0.9 }), 0.06, 0.04, 0.04, bx - 0.7 + k * 0.14, floorY + 1.32, zMax - 0.19);
-    plate('THE LABORATORY', 3.0, 0.4, bx, floorY + 2.85, zMax - 0.12, 'n', { size: 28 });
-    // on the bench: a triangle rack, three balls, a brass lamp, a tin of chalk
-    const top = floorY + 0.9; const tri = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 3), brass()); tri.rotation.x = -Math.PI / 2; tri.position.set(bx - 0.9, top + 0.02, bz); root.add(tri);
-    [0xd9a82a, 0x2b50b8, 0xc0282c].forEach((c, k) => { const bl = new THREE.Mesh(new THREE.SphereGeometry(0.0286, 18, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.25 })); bl.position.set(bx - 0.4 + k * 0.1, top + 0.03, bz + 0.1 - k * 0.05); root.add(bl); });
-    const lamp = buildLamp({ radius: 0.12, height: 0.12, drop: 0.5, intensity: 0 }); lamp.position.set(bx + 0.8, top + 0.55, bz); root.add(lamp); add(root, brass(), 0.02, 0.5, 0.02, bx + 0.8, top + 0.25, bz);
-    const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 20), new THREE.MeshStandardMaterial({ color: 0x2f6fd0, roughness: 0.5 })); tin.position.set(bx + 0.3, top + 0.02, bz + 0.15); root.add(tin);
-    const cue = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 1.4, 10), wood(60, [1, 4])); cue.rotation.z = Math.PI / 2; cue.position.set(bx + 0.1, top + 0.012, bz - 0.2); root.add(cue); }
-  // the Replay Theater and the Vault: header plates; the Dressing Station: panel seams, handles and a plate
-  plate('REPLAY THEATER', 3.0, 0.4, x0 + 0.1, floorY + 3.3, GRAND.z + 0.1, 'e', { size: 28 });
-  plate('THE VAULT', 1.1, 0.34, x0 + 0.1, floorY + 2.5, GRAND.z + 3.4, 'e', { size: 26 });
-  { const vault = new THREE.Group(); vault.position.set(x0 + 0.13, floorY, GRAND.z + 3.4); root.add(vault);
-    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, r = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), brass()); r.position.set(0.02, 1.1 + Math.sin(a) * 0.47, Math.cos(a) * 0.47); vault.add(r); }
-    for (const dy of [0.35, 1.85]) add(vault, brass(), 0.04, 0.14, 0.1, 0.0, dy, 0.55); }       // hinges
-  { const wz = cz + 2.4; for (const dz of [-0.65, 0, 0.65]) add(root, dark, 0.012, 2.4, 0.015, x1 - 0.755, floorY + 1.3, wz + dz);
-    for (const dz of [-0.1, 0.1]) { for (const dy of [1.15]) add(root, brass(), 0.04, 0.22, 0.03, x1 - 0.77, floorY + dy, wz + dz + (dz < 0 ? -0.5 : 0.5)); }
-    add(root, brass(), 0.09, 0.06, 2.7, x1 - 0.42, floorY + 2.62, wz);                                              // a brass cornice
-    plate('THE DRESSING STATION', 2.2, 0.34, x1 - 0.12, floorY + 3.1, wz, 'w', { size: 22 }); }
+  dressClub({ root, rm, shaft, x0, x1, zMin, zMax, floorY, height, cx, cz, width, GRAND, wood, brass, dark, add, glow, wallMat, stairY, STAIR, FLOOR_Y, riseTotal });
   root.userData.table = table;
   return { group: root, table };
 }

@@ -567,6 +567,7 @@ export class World {
     this._clubMatch = !!on; this.club.group.position.set(on ? -GRAND.x : 0, on ? -GRAND.y : 0, on ? -GRAND.z : 0);
     this.club.table.visible = !on; this.club.group.traverse((o) => { if (o.userData.clubCeiling) o.userData.hideInMatch = true; });
     const cur = this.state.cur; if (cur && !this.state.anim) { cur.pos.add(d); cur.target.add(d); this._applyCamera(cur); }
+    if (!on) this.room.group.visible = true;                         // the upstairs hall comes back (it was hidden for the match)
     this._setCeilings(true); this._stage(this.state.view);
   }
 

@@ -1359,8 +1359,9 @@ body.aim3d #english3d { display: flex; }
 
 /* ---------------------------------------------------------------- The Midnight Rail (hub overlay; labels fade, the scene never does) */
 #mr-screen { pointer-events: none; }
-#mr-screen .menu-col { pointer-events: auto; opacity: 0; transition: opacity .5s ease; }
-#mr-screen.on .menu-col { opacity: 1; }
+#mr-screen .menu-col { pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+#mr-screen.on .menu-col { opacity: 1; pointer-events: auto; }
+#mr-screen:not(.on) .menu-col * { pointer-events: none; }
 #mr-screen .menu-item { animation: none; }
 .mr-panel { position: fixed; right: 3vw; top: 8vh; bottom: 8vh; width: min(46vw, 640px); padding: 18px 22px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; border: 1.5px solid rgba(217,177,92,.8); border-radius: 10px; background: linear-gradient(180deg, rgba(30,20,12,.95), rgba(8,6,5,.96)); color: #f4ead2; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 .mr-panel.hidden { display: none; }

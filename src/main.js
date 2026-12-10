@@ -83,7 +83,7 @@ const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const mrState = new MidnightRailState();
 const ms = new MidnightState();                                   // the club's chapters, Style Points and cosmetics
 let mrLast = null; let mrRun = null; const mrWin = { sp: 0 }; let mrStation = null, mrSel = { i: 0, game: '8ball' };
-const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrVault', challenges: 'mrChal', lab: 'mrLab', theater: 'mrLounge' };
+const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrVault', challenges: 'mrChal', lab: 'mrLab', theater: 'mrTheater' };
 const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
 const applyMotionClass = () => document.body.classList.toggle('reduced', reducedNow());
 applyMotionClass();
@@ -1802,7 +1802,7 @@ if (world) {
 venueUI(arenaById('walnut'));
 requestAnimationFrame(idle);
 $('rw-ico').innerHTML = powerIcon('second', 38);
-window.__app = { get world() { return world; }, audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
+window.__app = { get world() { return world; }, get campRun() { return campRun; }, set campRun(v) { campRun = v; }, audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
 
 /** The menu reveal used on first open and on every return from a match: menu controls fade in as the camera settles into the menu framing. */
 async function menuIntro() {
