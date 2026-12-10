@@ -34,7 +34,7 @@ const DEFAULTS = {
   muteIndicator: true,
   reduceFlash: false,
   hiGuides: false,
-  lastPocket: false,     // 8-ball house rule: the 8 must go in the pocket of the group's last ball (off = the national called-pocket rule)
+  lastPocket: true,      // 8-ball bar rules: the 8 goes in the pocket of the group's last ball, and the 8 sunk on the break wins (off = the national BCA rules)
   motion: 'on',          // 'on' = always glide, 'system' = follow the OS reduce-motion setting
 };
 

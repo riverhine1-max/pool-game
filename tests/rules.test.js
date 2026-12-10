@@ -292,3 +292,15 @@ test('last pocket: when it is not known any called pocket still works', () => {
   const win = g.resolveShot({ events: [hit(0, 8), pocket(8, 4)], calledPocket: 4 });
   assert.equal(win.gameOver.winner, 1);
 });
+
+test('bar rules: the 8 sunk on the break wins (a scratch with it loses); the national rule spots it', () => {
+  let g = new EightBall({ breaker: 1 }); g.breakEightWins = true;
+  let r = g.resolveShot({ events: [hit(0, 1), pocket(8, 2), rail(3), rail(4), rail(5), rail(6)] });
+  assert.deepEqual(r.gameOver && { winner: r.gameOver.winner, reason: r.gameOver.reason }, { winner: 1, reason: 'Sank the 8-ball on the break' });
+  g = new EightBall({ breaker: 1 }); g.breakEightWins = true;
+  r = g.resolveShot({ events: [hit(0, 1), pocket(8, 2), pocket(0, 1), rail(3), rail(4), rail(5), rail(6)] });
+  assert.equal(r.gameOver.winner, 2); assert.match(r.gameOver.reason, /Scratched/);
+  g = new EightBall({ breaker: 1 });                                                   // national rules: no win
+  r = g.resolveShot({ events: [hit(0, 1), pocket(8, 2), rail(3), rail(4), rail(5), rail(6)] });
+  assert.equal(r.gameOver, null); assert.equal(r.respot8, true);
+});

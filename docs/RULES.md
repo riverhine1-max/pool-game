@@ -5,13 +5,13 @@ Sources: the Billiard Congress of America's 8-ball rules (`8-Ball Rules`, rules 
 ## 8-ball (BCA)
 | Rule | In the game |
 |---|---|
-| Call shot: obvious balls and pockets need not be called; the 8-ball's pocket is designated | The 8-ball's pocket is called by clicking a pocket (or the pocket your aim points at). Other shots are treated as obvious. Optional house rule in Settings, **Last pocket**: the 8 must go in the pocket of your group's last ball (off by default) |
+| Call shot: obvious balls and pockets need not be called; the 8-ball's pocket is designated | The 8-ball's pocket is called by clicking a pocket (or the pocket your aim points at). Other shots are treated as obvious. **Bar rules** (Settings, on by default): the 8 must go in the pocket of your group's last ball, and the 8 sunk on the break wins. Turn them off for the national BCA rules |
 | Rack: 8 in the centre, a stripe and a solid in the back corners, first ball on the foot spot | Yes |
 | Alternating breaks | Yes (the winner of the previous rack does not break twice: breaks alternate) |
 | Legal break: pocket a ball, or drive at least four balls to a rail | Yes |
 | Illegal break: a foul; the incoming player accepts the table or has it re-racked and chooses who breaks | **Choice card**: play the table as it is, re-rack and I break, or re-rack and the offender breaks again |
 | Scratch on a legal break: pocketed balls stay down, the table is open, the incoming player has the cue ball in hand behind the head string | Yes |
-| 8 on the break: the breaker may re-rack or have the 8 spotted and keep shooting; with a scratch the incoming player may re-rack, or spot the 8 and shoot with ball in hand behind the head string | **Choice card** |
+| 8 on the break: the breaker may re-rack or have the 8 spotted and keep shooting; with a scratch the incoming player may re-rack, or spot the 8 and shoot with ball in hand behind the head string | **Choice card** (with bar rules on, the 8 on the break without a scratch simply **wins**, and with a scratch it loses) |
 | Open table, always right after the break; groups chosen by legally pocketing a ball after the break | Yes |
 | On an open table you may hit the 8 first, but nothing scores for you, the turn is lost and the table stays open (not a foul) | Yes |
 | Legal shot: hit your group first, then pocket a ball or drive a ball (or the cue ball) to a rail | Yes |

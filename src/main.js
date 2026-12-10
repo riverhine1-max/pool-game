@@ -1159,7 +1159,7 @@ function syncSettings() {
 }
 // ---- Calm Mode, Accessibility: every control applies the moment it is changed and is saved
 const TOGGLES = [['turncard-toggle', 'turnCard', true], ['calm-lights', 'calmLights', false], ['calm-crowd', 'calmCrowd', false], ['calm-shake', 'calmShake', false], ['calm-flash', 'calmFlash', false],
-  ['largetext-toggle', 'largeText', false], ['muteind-toggle', 'muteIndicator', true], ['reduceflash-toggle', 'reduceFlash', false], ['higuides-toggle', 'hiGuides', false], ['lastpocket-toggle', 'lastPocket', false]];
+  ['largetext-toggle', 'largeText', false], ['muteind-toggle', 'muteIndicator', true], ['reduceflash-toggle', 'reduceFlash', false], ['higuides-toggle', 'hiGuides', false], ['lastpocket-toggle', 'lastPocket', true]];
 const CALM_KEYS = ['calmLights', 'calmCrowd', 'calmShake', 'calmFlash'];
 function syncCalmMaster() { $('calm-toggle').checked = CALM_KEYS.every((k) => settings.get(k) === true); }
 function applyCalm() {

@@ -61,6 +61,7 @@ function cloneRules(r) {
   c.onTable = new Set(r.onTable);
   c.pocketedLog = r.pocketedLog.slice();
   c.consecutiveFouls = { ...r.consecutiveFouls };
+  if (r.lastPocket) c.lastPocket = { ...r.lastPocket };            // a simulated shot must not write into the real table's "last pocket" record
   c.ballInHand = r.ballInHand ? { ...r.ballInHand } : null;
   return c;
 }

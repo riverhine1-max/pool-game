@@ -241,7 +241,7 @@ export class Game {
       this.rules = new Practice(); this.rules.ballInHand = null;
     }
     else if (this.mode === 'practice') { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new Practice(); this.rules.ballInHand = null; }
-    else { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new EightBall({ breaker }); this.rules.lastPocketRule = this.settings.get('lastPocket') === true; }
+    else { this.engine = newRack(TABLE, rng, { trackOrientation: true }); this.rules = new EightBall({ breaker }); this.rules.lastPocketRule = this.rules.breakEightWins = this.settings.get('lastPocket') !== false; }       // "bar rules" (Settings, on by default): last pocket, and the 8 on the break wins
     this._applyModeToEngine();
     this.effects = []; this.pocketAnims = [];
     this.calledPocket = null;

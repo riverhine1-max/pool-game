@@ -192,8 +192,11 @@ export class EightBall {
     // --- the 8-ball ------------------------------------------------------------
     const eightIn = objectPocketed.find((p) => p.id === 8);
     if (eightIn) {
-      if (wasBreak) {
-        // 8 on the break: spot it and play on (the breaker may keep shooting)
+      if (wasBreak && this.breakEightWins) {
+        // bar rules: the 8 sunk on the break wins the game, unless the cue ball went in too (then it is a loss)
+        result.gameOver = cuePocketed ? { winner: opp, loser: me, reason: 'Scratched while sinking the 8-ball on the break' } : { winner: me, loser: opp, reason: 'Sank the 8-ball on the break' };
+      } else if (wasBreak) {
+        // BCA: 8 on the break: spot it and play on (the breaker may keep shooting)
         this.onTable.add(8);
         this.pocketedLog = this.pocketedLog.filter((e) => e.number !== 8);
         result.respot8 = true;
