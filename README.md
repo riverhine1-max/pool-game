@@ -341,3 +341,17 @@ After the original campaign is complete a **THE MIDNIGHT RAIL** entry appears on
 ## The Midnight Rail (phase 2)
 The club is furnished (lounge sofas, 8 / 9 board, theatre screen, dressing wardrobe with mirror and mannequin, challenge plaques, workbench, chandelier, sconces, cue racks) and has working stations reached by continuous camera moves from the hub: **Inner Circle** (five rivals, five match types each with the real gates, challenge objectives), **Lounge** (casual 8 / 9-ball against any open rival), **Cosmetics** (Style Point shop for all 30 regular items, owned / equip) and the **Vault** (9 accomplishments with progress). Data and rules: `src/midnight/` (catalogue, state with idempotent Style Point settlement, shot classifier) with tests. Matches start by the camera climbing the stairs and crossing the hall to the main table (the upstairs table is the match table for now), then play as normal; legal bank / kick / combination / double / triple pots earn Style Points, and wins clear chapters and grant rewards. **Not built:** Challenge Wall puzzles, Laboratory, Replay Theater and the saved-replay library, the avatar and its poses, the ten hidden objects, specialist trickshot AI profiles (the rivals use existing difficulties), cosmetics showing in matches.
 The game is called **Exploding Pool** (storage keys and the file name are unchanged so saves carry over).
+
+## The Midnight Rail (the club under the hall)
+
+Reached from the main menu (rug slides, hatch opens, down the stairs). The hall is a second copy of the upstairs room, re-dressed from the Underground reference
+(`src/world/midnightrail.js` builds the shell, `src/world/mrdetail.js` the furnishing). Matches, puzzles, the Laboratory and clips are all played **on the club's own Grand
+Table**: the hall is slid so its table lands on the match table (`World.setClubMatch`), and the camera is carried with it, so nothing visibly jumps.
+
+- **Inner Circle / Lounge:** five rivals with their own AI styles (`src/ai/ai.js`), the eight match types, Style Points (`src/midnight/`).
+- **Challenge Wall:** 25 puzzles (bank, spin, combo, kick, mixed; five levels each), generated and verified by `tools/genWall.mjs` into `src/midnight/wallPuzzles.js`
+  (a test replays every stored solution). Unlimited tries; the first solve of each pays Style Points and opens the next level.
+- **Laboratory:** free practice on the Grand Table, every power ready, no opponent, no XP.
+- **Replay Theater:** every replay-worthy shot is kept (last 50, `src/midnight/clips.js`, guarded local storage) and can be replayed on the Grand Table.
+- **Dressing Station / Vault:** cosmetics for Style Points; nine Vault items for achievements.
+- Not built yet: the avatar and its poses.

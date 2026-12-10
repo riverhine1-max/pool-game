@@ -123,6 +123,7 @@ export class Game {
     const hit = rec.events.find((e) => e.type === 'ball'), lastP = [...rec.events].reverse().find((e) => e.type === 'pocket');
     const end = rec.frames[rec.frames.length - 1].t;
     const t0 = Math.max(0, (hit ? hit.rt : 0) - 0.7), t1 = Math.min(end, Math.max(t0 + 1.5, (lastP ? lastP.rt : end) + 1.1));
+    if (!this._clipPlayback && this.events.onReplayStart) this.events.onReplayStart(rec, info);           // the Replay Theater keeps every replay-worthy shot
     this._rp = { rec, t0, t1, t: t0, speed: 0.5, paused: false, ended: false, endAt: 0, ei: 0, final: this.engine.balls.map((b) => ({ ...b })), info };
     this.phase = 'replay'; this.audio.setRolling(0); this.hud.show(false); this.pocketAnims = []; this.effects = [];
     ui.show(info, this);
@@ -180,6 +181,7 @@ export class Game {
 
   replayFinish() {
     const r = this._rp; if (!r) return;
+    if (this._clipPlayback && this.events.onClipEnd) { this._rp = null; this._rec = null; this.pocketAnims = []; if (this.replayUI) this.replayUI.hide(); this.events.onClipEnd(); return; }       // a Theater clip: back to the theater, never into live play
     for (const sv of r.final) Object.assign(this.engine.byId[sv.id], sv);          // the table goes back exactly as the shot left it
     this._rp = null; this._rec = null; this.pocketAnims = [];
     if (this.replayUI) this.replayUI.hide();

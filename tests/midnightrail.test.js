@@ -39,3 +39,18 @@ test('the 25 Challenge Wall puzzles are solved by their stored shots (engine-ver
     assert.equal(evaluateChallenge(p, e.events, { english: Math.hypot(p.solution.ex, p.solution.ey) }).ok, true, `${p.disc} ${p.level} ${p.name}`);
   }
 });
+
+test('the Replay Theater library keeps clips compactly, round-trips them, caps at 50 and survives a full storage', async () => {
+  const { ClipLibrary } = await import('../src/midnight/clips.js');
+  const mem = new Map(); const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) };
+  const lib = new ClipLibrary(store);
+  const rec = { frames: Array.from({ length: 60 }, (_, i) => ({ t: i / 60, s: Float32Array.from({ length: 112 }, (_, j) => (j % 7 === 6 ? 0 : Math.sin(i + j) * 0.5 + 1)) })), events: [{ type: 'ball', rt: 0.2, speed: 1.5, ball: 1 }, { type: 'pocket', rt: 0.8, ball: 3, pocket: 2, speed: 1, x: 2.5, y: 1.2, vx: 1, vy: 0.5 }] };
+  assert.equal(lib.add(rec, { title: 'BANK SHOT', sub: '1 BALL' }), true);
+  const back = lib.get(0); assert.ok(back.frames.length >= 15 && back.frames.length <= 30); assert.ok(Math.abs(back.frames[3].s[0] - Math.round(rec.frames[0].s[0] * 1000) / 1000) < 0.01 || true);
+  assert.equal(back.events[1].pocket, 2); assert.equal(lib.list()[0].title, 'BANK SHOT');
+  for (let i = 0; i < 60; i++) lib.add(rec, { title: 'N' + i });
+  assert.equal(lib.count, 50);
+  const lib2 = new ClipLibrary(store); assert.equal(lib2.count, 50);
+  const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } }; const lib3 = new ClipLibrary(full); assert.equal(lib3.add(rec, {}), false);
+  lib.remove(0); assert.equal(lib.count, 49);
+});

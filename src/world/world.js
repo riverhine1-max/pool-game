@@ -368,7 +368,9 @@ export class World {
     }
     const flip = name === 'results' && this.resultsFlip ? -1 : 1;
     const fl = (a) => [a[0] * flip, a[1], a[2] * flip];
-    return { pos: V3(fl(v.pos)), target: V3(fl(v.target)), fov: v.fov, up: new THREE.Vector3(0, 1, 0), focus: v.focus, aperture: v.aperture, maxblur: v.maxblur, dof: true, ortho: false, roll: v.roll || 0 };
+    let fov = v.fov;
+    if (name === 'campaign' && this.width && this.height) fov = Math.max(fov, (2 * Math.atan(Math.tan(48 * Math.PI / 180) / (this.width / this.height)) * 180) / Math.PI);       // the whole wall stays in the picture on squarer screens: the horizontal view never narrows below what 16:9 gives
+    return { pos: V3(fl(v.pos)), target: V3(fl(v.target)), fov, up: new THREE.Vector3(0, 1, 0), focus: v.focus, aperture: v.aperture, maxblur: v.maxblur, dof: true, ortho: false, roll: v.roll || 0 };
   }
 
   /** The pendant lamps over the main table melt away while the camera is on the campaign wall (they would hang in front of it) and come back after. */

@@ -34,6 +34,12 @@ export function renderPanel(kind, ms, sel = {}) {
     const total = Object.values(ms.d.challenges).filter(Boolean).length;
     return `<h2>THE CHALLENGE WALL · ${total} / 25</h2>${sp}<div class="mrp-wall">${rows}</div><p class="mrp-note">One shot at a time, as many tries as you like. Each puzzle pays Style Points the first time; level N opens when level N-1 is solved.</p>`;
   }
+  if (kind === 'theater') {
+    const clips = sel.clips || [];
+    const when = (t) => { const d = new Date(t); return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const rows = clips.map((c) => `<tr><td>${esc(c.title)}<small>${esc(c.sub)} · ${c.seconds.toFixed(1)}s</small></td><td>${when(c.at)}</td><td><button class="mrp-chip" data-act="clip" data-i="${c.i}">PLAY</button> <button class="mrp-chip" data-act="clipdel" data-i="${c.i}">✕</button></td></tr>`).join('');
+    return `<h2>REPLAY THEATER · ${clips.length} / 50</h2>${clips.length ? `<div class="mrp-scroll"><table class="mrp-table">${rows}</table></div>` : '<p class="mrp-note">NO CLIPS YET. Every banked, combined, doubled or tripled pot you hit in a match is kept here automatically (Settings: Shot Replays decides what counts). The last 50 stay on this device.</p>'}`;
+  }
   if (kind === 'lab') return `<h2>THE LABORATORY</h2><p class="mrp-note">The practice bench: the Grand Table is yours, every power is ready and unlimited, there is no opponent, no race and no XP. Rack, place the cue ball anywhere and try the shot on the chalkboard.</p><button class="mrp-go" data-act="lab">OPEN THE BENCH</button>`;
   const why = { challenges: 'The 25 Challenge Wall puzzles need engine-verified layouts, which are not built yet.', lab: 'The Laboratory ball editor is not built yet.', theater: 'The Replay Theater needs the saved-replay library, which is not built yet.' }[kind] || '';
   return `<h2>${kind.toUpperCase()}</h2><p class="mrp-note">NOT YET FITTED OUT. ${why}</p>${kind === 'challenges' ? `<p class="mrp-note">${DISCIPLINES.length} disciplines · 5 levels each · pays ${ms.d.balance ? '' : ''}10,750 Style Points in all.</p>` : ''}`;
