@@ -2,7 +2,7 @@
   "name": "pool-game",
   "version": "0.1.0",
   "private": true,
-  "description": "Exploding Pool: an arcade 8-ball and 9-ball pool game with real cue-sports physics. Zero build step, zero dependencies.",
+  "description": "Pocket Push: an arcade 8-ball and 9-ball pool game with real cue-sports physics. Zero build step, zero dependencies.",
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",

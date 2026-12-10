@@ -16,6 +16,10 @@ import { versusIntro } from './ui/versus.js';
 import { MidnightRailState } from './progress/midnightrail.js';
 import { MR_PORTRAITS } from './campaign/mrportraits.js';
 import { routeIn, routeOut } from './world/midnightrail.js';
+import { MidnightState } from './midnight/state.js';
+import { RIVALS } from './midnight/catalog.js';
+import { renderPanel, raceFor } from './ui/mrpanel.js';
+import { classifyStyle } from './midnight/style.js';
 import { fitText, ballFor, lookFor } from './ui/faces.js';
 import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
@@ -77,6 +81,9 @@ document.body.classList.add(touchUI ? 'touch' : 'rail-ui');
 const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Everything animates unless the player chose "follow my system" and their system asks for reduced motion.
 const mrState = new MidnightRailState();
+const ms = new MidnightState();                                   // the club's chapters, Style Points and cosmetics
+let mrRun = null; const mrWin = { sp: 0 }; let mrStation = null, mrSel = { i: 0, game: '8ball' };
+const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrCosm', challenges: 'mrChal', lab: 'mrLab', theater: 'mrLounge' };
 const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
 const applyMotionClass = () => document.body.classList.toggle('reduced', reducedNow());
 applyMotionClass();
@@ -615,7 +622,7 @@ const flow = {
   /** Choose difficulty -> arena entrance (low angle) -> overhead; or Practice straight from the menu. */
   async startPlay({ mode, practice = false }) {
     if (this.busy) return; this.busy = true;
-    campRun = null;
+    campRun = null; mrRun = null;
     audio.unlock(); audio.play('tick');
     const arena = practice ? arenaById('walnut') : arenaById(flowState.arena);
     const two = !practice && flowState.twoPlayer;
@@ -662,7 +669,7 @@ const flow = {
   /** Back to the main menu from a match, pause or the results: one continuous camera glide into the menu framing, with the menu appearing as it settles (no fade to black). */
   async gameToMenu() {
     if (this.busy) return; this.busy = true;
-    campRun = null; refreshMenuCampaign();
+    campRun = null; mrRun = null; refreshMenuCampaign();
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
     leaveChallenge(); unlock3d();
     game.stop(); game.paused = false; hud.show(false);
@@ -709,7 +716,17 @@ const flow = {
         }
       }
     }
-    if (campRun) { $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else $('rematch-button').textContent = 'REMATCH';
+    if (mrRun) {                                                              // a Midnight Rail match: clears, rewards and Style Points
+      const won = info.winner === 1, r = RIVALS[mrRun.i]; let note = '';
+      if (won && !mrRun.casual) {
+        const m = mrRun.mode, obj = m !== 'challenge' || { rico: (mrRun.banks || 0) >= 2, selene: mrRun.kinds.has('spin'), duke: mrRun.kinds.has('combo'), ivy: mrRun.kinds.has('kick'), vincent: mrRun.kinds.size >= 2 }[r.id];
+        if (obj) { const w = ms.win(mrRun.i, m); if (w.reward) note = ' · NEW: ' + w.reward; if (w.cleared) note += ' · CHAPTER CLEARED'; } else note = ' · OBJECTIVE NOT MET';
+      }
+      ms.noteMatch({ rival: r.id, race: info.score[0] + info.score[1] > 0 ? Math.max(...info.score) : 0, rackDropped: info.score[1] > 0 || !won, fouls: mrRun.fouls, powers: mrRun.powers });
+      $('res-score').textContent += ` · +${mrRun.sp} SP${note}`;
+      $('rematch-button').textContent = 'REMATCH'; mrRun = null;
+    }
+    if (campRun) { $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else if (!document.getElementById('rematch-button').textContent) $('rematch-button').textContent = 'REMATCH';
     const earned = bookMatch(info);
     if (world) world.setResults({ kind: info.mode === '9ball' ? 9 : 8, pocket: info.pocket });
     const dur = 2.7, move = cam.go('results', dur, { orbit: true });      // the overhead lifts off the table and swings down to the winning ball
@@ -972,6 +989,36 @@ const flow = {
     mrState.markRevealSeen(); on('mr-screen', true);
     this.busy = false;
   },
+  /** Go to a station: one continuous camera move inside the club, then its panel. */
+  async mrStationOpen(st) {
+    if (this.busy || !world) return; this.busy = true;
+    audio.play('tick'); mrStation = st; $('mr-panel').classList.add('hidden');
+    [...$('mr-nav').children].forEach((b) => b.classList.toggle('on', b.dataset.st === st));
+    const v = MR_VIEW[st]; if (v && currentView !== v) { currentView = v; await world.goTo(v, { duration: reducedNow() ? 1.2 : 2.2 }); }
+    paintMrPanel(); this.busy = false;
+  },
+  async mrStationBack() {
+    if (this.busy || !world) return; this.busy = true;
+    $('mr-panel').classList.add('hidden'); mrStation = null; [...$('mr-nav').children].forEach((b) => b.classList.remove('on'));
+    if (currentView !== 'mrHub') { currentView = 'mrHub'; await world.goTo('mrHub', { duration: reducedNow() ? 1.2 : 2.0 }); }
+    this.busy = false;
+  },
+  /** Play a Midnight Rail match: the camera climbs out of the club and across the hall to the table (one continuous move), then the normal match. */
+  async startMidnightMatch(i, mode, { casual = false, game9 = false } = {}) {
+    if (this.busy || !world) return; this.busy = true;
+    const r = RIVALS[i], nine = casual ? game9 : (mode === 'nine' || mode === 'nineHard'), p1 = settings.get('name1') || 'PLAYER 1';
+    audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
+    mrRun = { i, mode, casual, won: false, fouls: 0, powers: 0, kinds: new Set(), id: Math.random().toString(36).slice(2, 8), sp: 0 };
+    game.names = [p1, r.name.toUpperCase()]; hud.faces = { p1: null, p2: MR_PORTRAITS[r.id] }; flowState.twoPlayer = false;
+    const gm = nine ? '9ball' : '8ball', race = casual ? r.race : raceFor(r, mode);
+    settings.set('mode', gm); flowState.mode = gm; setRoom('walnut'); venueUI(arenaById('walnut')); audio.setTrack('rookie');
+    game.startMatch({ mode: gm, difficulty: r.difficulty, raceTo: race, hold: true, twoPlayer: false, seed: false, powers: matchPowers({ two: false, difficulty: 'easy' }).map((x, k) => (k ? [] : x)), xp: false });
+    applyPlayModes(); const rt = routeOut(); currentView = 'entrance';
+    setTimeout(() => world.animateHatch(0, 1.6), 2400);
+    await world.goTo('entrance', { duration: reducedNow() ? 3 : 6.2, via: rt.pos, viaTarget: rt.target });
+    await sleep(reducedNow() ? 0 : 500); await cam.go('gameplay', 1.5);
+    hud.show(true); hud.layout(scene); game.release(); this.busy = false;
+  },
   async closeMidnightRail() {
     if (this.busy || !world) return; this.busy = true;
     audio.play('back'); on('mr-screen', false);
@@ -1070,6 +1117,14 @@ const flow = {
   },
 };
 game.events.onMatchOver = (info) => flow.matchOver(info);
+game.events.onStyleShot = ({ events, a, result, english, power, idx }) => {
+  if (!mrRun) return; if (result.foul) mrRun.fouls++; if (power) mrRun.powers++;
+  const fin = !!(result.gameOver && result.gameOver.winner === 1), c = classifyStyle(events, a, { finish: fin, english, power });
+  if (c.kind) mrRun.kinds.add(c.kind === 'double' || c.kind === 'triple' ? 'combo' : c.kind); if (c.spin) mrRun.kinds.add('spin');
+  if (c.kind === 'bank') mrRun.banks = (mrRun.banks || 0) + 1;
+  if (c.pts > 0) { const got = ms.award(`${mrRun.id}:${idx}`, c.pts); mrRun.sp += got; if (got) hud.notice(`${(c.kind || 'spin').toUpperCase()} · +${got} SP`); }
+  ms.noteBigShot({ potted: a.pots.length, power, threeRailFinish: fin && c.rails >= 3 });
+};
 
 // ------------------------------------------------------------------ modes (Pool Pool / Wavepool)
 function applyPlayModes() { game.setModes({ pool: false, wave: false }); }       // Pool Pool and Wavepool are gone from Settings, so they are always off
@@ -1102,7 +1157,16 @@ setInterval(() => {                                          // zoom button stat
 }, 150);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
 $('menu-midnight').addEventListener('click', () => flow.openMidnightRail());
-$('mr-back').addEventListener('click', () => flow.closeMidnightRail());
+$('mr-back').addEventListener('click', () => { if (mrStation) flow.mrStationBack(); else flow.closeMidnightRail(); });
+function paintMrPanel() { const el = $('mr-panel'); if (!mrStation) { el.classList.add('hidden'); return; } el.innerHTML = renderPanel(mrStation, ms, mrSel); el.classList.remove('hidden'); $('mr-back').innerHTML = mrStation ? '&#9664; HUB' : '&#9650; UPSTAIRS'; }
+$('mr-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-st]'); if (b) flow.mrStationOpen(b.dataset.st); });
+$('mr-panel').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act, d = b.dataset;
+  if (a === 'rival') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'play') flow.startMidnightMatch(+d.i, d.m);
+  else if (a === 'lopp') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'lgame') { mrSel.game = d.g; paintMrPanel(); }
+  else if (a === 'lplay') flow.startMidnightMatch(+d.i, 'eight', { casual: true, game9: d.g === '9ball' });
+  else if (a === 'buy') { const r = ms.buy(d.id); audio.play(r.ok ? 'place' : 'deny'); paintMrPanel(); } else if (a === 'equip') { ms.equip(d.cat, ms.d.equipped[d.cat] === d.id ? null : d.id); audio.play('tick'); paintMrPanel(); }
+});
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-career').addEventListener('click', () => flow.openCareer());

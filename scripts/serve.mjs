@@ -22,4 +22,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch { res.writeHead(404).end('Not found'); }
-}).listen(port, () => console.log(`Exploding Pool on http://localhost:${port}`));
+}).listen(port, () => console.log(`Pocket Push on http://localhost:${port}`));

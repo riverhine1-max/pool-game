@@ -1,4 +1,4 @@
-# Exploding Pool: audio credits
+# Pocket Push: audio credits
 
 All audio in this build is bundled (nothing streams from the source sites). Credits are also in the game: Settings > Credits.
 

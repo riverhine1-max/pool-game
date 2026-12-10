@@ -87,7 +87,7 @@ function paintWalnut(g, W, H) {
   tufted(g, X(0.35), Y(1.7), 1.2 * S, 0.8 * S, '#4d1d10', '#7a3320');
   tufted(g, X(1.55), Y(1.7), 1.2 * S, 0.8 * S, '#4d1d10', '#7a3320');
   roundTable(g, X(-0.45), Y(1.0), 0.19 * S); roundTable(g, X(1.2), Y(1.0), 0.19 * S);
-  g.fillStyle = '#3a1a0c'; rr(g, X(-1.95), Y(1.62), 0.8 * S, 0.7 * S, 8); g.fill(); g.strokeStyle = '#8a6a2a'; g.lineWidth = 4; g.stroke(); text(g, 'EXPLODING', X(-1.55), Y(1.42), 26, '#d9b15c', 0.06); text(g, 'POOL', X(-1.55), Y(1.2), 34, '#d9b15c', 0.1);
+  g.fillStyle = '#3a1a0c'; rr(g, X(-1.95), Y(1.62), 0.8 * S, 0.7 * S, 8); g.fill(); g.strokeStyle = '#8a6a2a'; g.lineWidth = 4; g.stroke(); text(g, 'POCKET', X(-1.55), Y(1.42), 26, '#d9b15c', 0.06); text(g, 'PUSH', X(-1.55), Y(1.2), 34, '#d9b15c', 0.1);
   g.fillStyle = '#12100e'; rr(g, X(1.2), Y(1.62), 0.7 * S, 0.62 * S, 6); g.fill(); g.strokeStyle = '#a98a45'; g.lineWidth = 6; g.stroke();
   // plants and the corner furniture south of the table
   for (const [px, py] of [[-1.7, 0.85], [1.72, 0.9]]) { glow(g, X(px), Y(py), 0.4 * S, '40,90,40', 0.5); g.fillStyle = '#1f5a26'; for (let i = 0; i < 12; i++) { g.beginPath(); g.ellipse(X(px) + Math.cos(i) * 22, Y(py) + Math.sin(i * 1.7) * 22, 26, 9, i, 0, 6.3); g.fill(); } }
@@ -145,7 +145,7 @@ function paintProHall(g, W, H) {
   // overhead light bar
   glow(g, X(0), Y(1.3), 2.4 * S, '210,225,255', 0.28);
   g.fillStyle = '#eef4ff'; rr(g, X(-1.2), Y(1.05), 2.4 * S, 0.1 * S, 6); g.fill();
-  for (const sx of [-1, 1]) { g.fillStyle = '#0f0f13'; rr(g, X(sx * 1.45 - 0.42), Y(1.62), 0.84 * S, 0.5 * S, 6); g.fill(); g.strokeStyle = '#8c7a46'; g.lineWidth = 3; g.stroke(); text(g, 'EXPLODING POOL', X(sx * 1.45), Y(1.4), 22, '#d9d0b8', 0.05); }
+  for (const sx of [-1, 1]) { g.fillStyle = '#0f0f13'; rr(g, X(sx * 1.45 - 0.42), Y(1.62), 0.84 * S, 0.5 * S, 6); g.fill(); g.strokeStyle = '#8c7a46'; g.lineWidth = 3; g.stroke(); text(g, 'POCKET PUSH', X(sx * 1.45), Y(1.4), 22, '#d9d0b8', 0.05); }
   for (const sx of [-1, 1]) { g.fillStyle = '#2a6a3a'; for (let i = 0; i < 12; i++) { g.beginPath(); g.ellipse(X(sx * 1.66) + Math.cos(i) * 20, Y(0.95) + Math.sin(i * 1.7) * 20, 24, 8, i, 0, 6.3); g.fill(); } }
   g.strokeStyle = 'rgba(150,70,255,.85)'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, Y(-1.05) + 40); g.quadraticCurveTo(W / 2, Y(-1.35) + 140, W, Y(-1.05) + 40); g.stroke();
 }

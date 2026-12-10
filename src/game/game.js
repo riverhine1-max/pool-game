@@ -1214,6 +1214,7 @@ export class Game {
       else this.ledger.noteOpponentPots(legal.length);
     }
     sh.analysis = a;
+    if (player === 1 && this.events.onStyleShot) this.events.onStyleShot({ events: this.shotEvents, a, result, english: { ...this.english }, power: !!sh.used, idx: sh.idx });       // Midnight Rail: Style Points for legal tricks
     if (player === 1 && this.mode !== 'practice') this._noteStats(a, legal.length, sh);
     this.rewind = (!result.gameOver && !result.cleared && !sh.brk && ps.canRewind()) ? { player, shot: sh.idx, snap: sh.snap } : null;
     this.hud.powers(this);

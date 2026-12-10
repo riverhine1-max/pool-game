@@ -154,3 +154,11 @@ VIEWS.trophyOutB = { ...VIEWS.trophyOutA, target: [-3.2, 0.9, 8.4] };
 // ---- the Midnight Rail hub: standing at the foot of the stairs, looking north across the Grand Table to the Inner Circle wall
 import { MR_VIEW_HUB } from './midnightrail.js';
 VIEWS.mrHub = { pos: MR_VIEW_HUB.pos, target: MR_VIEW_HUB.target, fov: MR_VIEW_HUB.fov, focus: 7, aperture: 0.0002, maxblur: 0.002, light: { key: 1.6, fill: 0.6, hemi: 0.9, env: 0.6, kp: [2.6, -2.4, -4], kt: [2.6, -4.4, -8] } };
+
+// station cameras inside the club (world metres); each is reached from the hub by one continuous move
+const mrv = (pos, target, fov = 50) => ({ pos, target, fov, focus: 5, aperture: 0.0002, maxblur: 0.002, light: { key: 1.6, fill: 0.6, hemi: 0.9, env: 0.6, kp: [2.6, -2.4, -4], kt: [2.6, -4.4, -8] } });
+VIEWS.mrCircle = mrv([2.6, -3.4, -9.2], [2.6, -3.3, -12.1], 44);
+VIEWS.mrLounge = mrv([3.6, -3.5, -6.6], [-3.4, -3.7, -6.8], 58);
+VIEWS.mrCosm = mrv([1.6, -3.6, -6.6], [8.6, -3.7, -6.4], 58);
+VIEWS.mrChal = mrv([2.4, -3.7, -9.6], [-0.4, -3.3, -2.1], 56);
+VIEWS.mrLab = mrv([2.0, -3.7, -9.2], [6.2, -3.5, -2.1], 56);
