@@ -25,7 +25,7 @@ import { drawChallengeMini } from './ui/dailyart.js';
 import { ReplayUI } from './ui/replay.js';
 import { readSave, writeSave, clearSave, describeSave } from './game/savegame.js';
 import { Progress } from './progress/progress.js';
-import { shouldUnlockPlaytest, playtestStorage, unlockPlaytestRewards } from './progress/playtest.js';
+import { migrateReleaseSaves } from './progress/releaseSaves.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
 import { CampaignProgress, MODES, MODE_LABEL, UNLOCKED_BY, isHard, gameMode } from './progress/campaign.js';
@@ -54,15 +54,15 @@ addEventListener('pageshow', () => audio.unlock());
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
 
-const hostedPlaytest = shouldUnlockPlaytest(location);       // everything is open for testing wherever this runs (add ?locked to play with normal progression)
-const testStorage = hostedPlaytest ? playtestStorage() : undefined;
+migrateReleaseSaves();
+const hostedPlaytest = false; // public release: no URL-based progression bypass
+const testStorage = undefined;
 const progress = new Progress(testStorage);
 const campaign = new CampaignProgress(testStorage, { unlockAll: hostedPlaytest });
 progress.syncCampaign(campaign);                    // anything an older save was owed under the new reward lists
 let campRun = null;                                   // { i, mode, won, rewards, cleared } while a campaign match (or its results) is on screen
 let campPick = 'eight';                               // the match picked on the chapter shelf
 let campSel = -1, campMode = 'overview', campHitsRaf = 0;
-if (hostedPlaytest) unlockPlaytestRewards(progress);
 // an older save kept the wood finish in Settings
 if (['padauk', 'ebony'].includes(settings.get('cue')) && progress.finish === 'maple') progress.setFinish(settings.get('cue'));
 window.__progress = progress;
@@ -186,12 +186,12 @@ const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.t
 function matchPowers({ practice, two, difficulty }) {
   const mine = myPowers();
   // Two Players: powers follow the Power Rules choice (off by default), the same equipped loadout for each player
-  // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
-  const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
+  // Practice uses only earned powers, always ready (the match makes them free), at the tier reached
+  const all = unlockedPlayerPowers(progress.level);
   if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
   if (two) {                                                       // Two Players: with Powers on, each player is dealt two different random powers (a fresh deal every match and rematch)
-    if (!flowState.powersOn) return [[], []];
-    const deal = () => { const ids = POWER_IDS.slice(); for (let k = ids.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [ids[k], ids[j]] = [ids[j], ids[k]]; } return ids.slice(0, 2).map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false })); };
+    if (!flowState.powersOn || !powersUnlocked()) return [[], []];
+    const deal = () => { const ids = all.map(p => p.id); for (let k = ids.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [ids[k], ids[j]] = [ids[j], ids[k]]; } return ids.slice(0, 2).map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false })); };
     return [deal(), deal()];
   }
   return practice ? [all, []] : [mine, aiPowers(difficulty)];
@@ -1238,7 +1238,7 @@ $('settings-credits').addEventListener('click', () => { audio.play('tick'); on('
 $('credits-close').addEventListener('click', () => { audio.play('back'); on('credits-screen', false); });
 
 // ------------------------------------------------------------------ cue collection
-import { CUES, cueById, tierFor, nextTierLevel, powerUnlocked, POWER_IDS } from './progress/data.js';
+import { CUES, cueById, tierFor, nextTierLevel, powerUnlocked, POWER_IDS, unlockedPlayerPowers } from './progress/data.js';
 
 const thumbCache = {};
 /** A little diagonal picture of a cue, drawn from its own texture. */
@@ -1438,7 +1438,7 @@ const chap = (i, mode = 'eight') => chapterFor(i, isHard(mode), mode === 'nine' 
 /** What the shelf has picked when a chapter opens: the first standard match not yet won, else the first thing left to earn, else the 8-Ball match. */
 function defaultPick(i) {
   if (campaign.state(i) === 'locked') return 'eight';
-  return MODES.find((m) => campaign.available(i, m) && !campaign.has(i, m)) || 'eight';
+  return MODES.find((m) => campaign.available(i, m) && !campaign.has(i, m)) || MODES.find(m=>campaign.available(i,m)) || 'eight';
 }
 
 /** A typed scene on a black screen: the rival's portrait slides in, the lines type out, click or Space skips. `lines` is [[who, text], ...]. */
@@ -1518,7 +1518,7 @@ function paintShelf() {
   box.querySelectorAll('.sh-item').forEach((b) => {
     const m = b.dataset.mode, ok = campaign.available(i, m), done = campaign.has(i, m), need = campaign.waitingFor(i, m);
     const locked = !ok; b.classList.toggle('locked', locked); b.classList.toggle('done', done); b.classList.toggle('sel', m === campPick && ok); b.setAttribute('aria-disabled', locked);
-    shelfLocked[m] = !!need || st === 'locked';
+    shelfLocked[m] = locked;
     if (shelfFallback) { const art = b.querySelector('.sh-art'), key = (locked ? 'L' : 'U') + m; if (art.dataset.k !== key) { art.innerHTML = shelfArt(m, { locked: !!need }); art.dataset.k = key; } }
     b.querySelector('.sh-name').innerHTML = SHELF_NAME[m] + (done ? ' <em class="chk" aria-label="completed">&#10003;</em>' : '');
     b.querySelector('.sh-sub').textContent = m === 'challenge' ? CHALLENGES[i].name.toUpperCase() : need ? `WIN ${SHELF_NAME[need]} TO UNLOCK` : st === 'locked' ? 'LOCKED' : '';

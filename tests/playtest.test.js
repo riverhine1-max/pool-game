@@ -38,11 +38,11 @@ test('hosted playtest opens all items and modes without marking matches won or c
   assert.equal(isHostedPlaytest('localhost'), false);
 });
 
-test('preview unlocks remain on while offline and explicitly locked builds use normal progression', () => {
-  assert.equal(shouldUnlockPlaytest({hostname:'river-exploding-pool.vercel.app',protocol:'https:'}),true);
+test('release builds never enable unlocks via host or query string', () => {
+  assert.equal(shouldUnlockPlaytest({hostname:'river-exploding-pool.vercel.app',protocol:'https:'}),false);
   assert.equal(shouldUnlockPlaytest({hostname:'river-exploding-pool.vercel.app',protocol:'https:',search:'?locked'}),false);
   assert.equal(shouldUnlockPlaytest({protocol:'file:'}),false);
-  assert.equal(shouldUnlockPlaytest({protocol:'file:',search:'?playtest'}),true);
+  assert.equal(shouldUnlockPlaytest({protocol:'file:',search:'?playtest'}),false);
   assert.equal(shouldUnlockPlaytest({protocol:'file:',search:'?playtest&locked'}),false);
 });
 test('deleting a test match does not erase or resurrect a normal save', () => {

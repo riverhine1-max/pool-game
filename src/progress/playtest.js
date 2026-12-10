@@ -7,12 +7,10 @@ export function isHostedPlaytest(host) {
 }
 
 // Copy an existing save on first use, but never write test grants into its original key.
-// Web previews stay unlocked; a packaged/offline build uses normal progression.
+// The public release no longer enables automatic or URL-based playtest grants.
 export function shouldUnlockPlaytest({ hostname = '', protocol = '', search = '' } = {}) {
-  const params = new URLSearchParams(search);
-  if (params.has('locked')) return false;
-  if (params.has('playtest')) return true;
-  return isHostedPlaytest(hostname) || protocol === 'http:' || protocol === 'https:';
+  // Retained only for compatibility with old tests/tools; release never grants unlocks.
+  return false;
 }
 
 export function playtestStorage(storage) {
