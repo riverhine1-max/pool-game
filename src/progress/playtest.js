@@ -7,6 +7,12 @@ export function isHostedPlaytest(host) {
 }
 
 // Copy an existing save on first use, but never write test grants into its original key.
+// The public release no longer enables automatic or URL-based playtest grants.
+export function shouldUnlockPlaytest({ hostname = '', protocol = '', search = '' } = {}) {
+  // Retained only for compatibility with old tests/tools; release never grants unlocks.
+  return false;
+}
+
 export function playtestStorage(storage) {
   if (storage === undefined) { try { storage = globalThis.localStorage; } catch { storage = null; } }
   const memory = new Map(), prefix = 'explodingpool.hosted-playtest.';
@@ -16,6 +22,7 @@ export function playtestStorage(storage) {
       if (memory.has(k)) return memory.get(k);
       try { return storage?.getItem(k) ?? storage?.getItem(key) ?? null; } catch { return null; }
     },
+    removeItem(key) { this.setItem(key, ''); }, // tombstone prevents a deleted test save falling back to the original
     setItem(key, value) {
       const k = prefix + key;
       memory.set(k, value);

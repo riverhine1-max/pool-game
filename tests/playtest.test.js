@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isHostedPlaytest, playtestStorage, unlockPlaytestRewards } from '../src/progress/playtest.js';
+import { isHostedPlaytest, shouldUnlockPlaytest, playtestStorage, unlockPlaytestRewards } from '../src/progress/playtest.js';
 import { Progress } from '../src/progress/progress.js';
 import { CampaignProgress, MODES } from '../src/progress/campaign.js';
 import { CHAPTER_COUNT } from '../src/campaign/chapters.js';
@@ -36,4 +36,22 @@ test('hosted playtest opens all items and modes without marking matches won or c
   assert.ok(isHostedPlaytest('river-exploding-pool.vercel.app'));
   assert.ok(isHostedPlaytest('river-exploding-pool-abc-river-5835.vercel.app'));
   assert.equal(isHostedPlaytest('localhost'), false);
+});
+
+test('release builds never enable unlocks via host or query string', () => {
+  assert.equal(shouldUnlockPlaytest({hostname:'river-exploding-pool.vercel.app',protocol:'https:'}),false);
+  assert.equal(shouldUnlockPlaytest({hostname:'river-exploding-pool.vercel.app',protocol:'https:',search:'?locked'}),false);
+  assert.equal(shouldUnlockPlaytest({protocol:'file:'}),false);
+  assert.equal(shouldUnlockPlaytest({protocol:'file:',search:'?playtest'}),false);
+  assert.equal(shouldUnlockPlaytest({protocol:'file:',search:'?playtest&locked'}),false);
+});
+test('deleting a test match does not erase or resurrect a normal save', () => {
+  const map=new Map([['match','original']]);
+  const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+  const preview=playtestStorage(storage);
+  assert.equal(preview.getItem('match'),'original');
+  preview.setItem('match','preview');
+  preview.removeItem('match');
+  assert.equal(playtestStorage(storage).getItem('match'),'');
+  assert.equal(map.get('match'),'original');
 });

@@ -82,22 +82,3 @@ test('the AI knows the bar rules: on the 8-ball it only calls the last pocket, a
   }
 });
 
-test('Midnight Rail specialists: the search finds real trick shots in their style and the plan is legal in the physics', async () => {
-  const found = {};
-  for (const style of ['bank', 'kick', 'combo', 'spin', 'all']) {
-    found[style] = 0;
-    for (const seed of [301, 302, 303, 304, 305, 306]) {
-      const { e, rules } = midGameTable(seed); rules.current = 2;
-      const ai = new AIPlayer(), plan = await ai.choose({ engine: e, rules, difficulty: 'hard', rng: mulberry32(seed), style });
-      assert.ok(plan);
-      if (plan.meta && plan.meta.kind === 'trick') {
-        found[style]++;
-        e.events = []; e.strike({ angle: plan.angle, speed: powerToSpeed(plan.power), offsetX: plan.offsetX, offsetY: plan.offsetY, squirt: false }); e.runUntilSettled(40, 1 / 100);
-        const res = rules.resolveShot({ events: e.events, calledPocket: plan.calledPocket ?? null });
-        assert.equal(typeof res.foul, 'boolean');
-      }
-    }
-  }
-  const total = Object.values(found).reduce((a, b) => a + b, 0);
-  assert.ok(total >= 4, `specialists found trick shots: ${JSON.stringify(found)}`);
-});

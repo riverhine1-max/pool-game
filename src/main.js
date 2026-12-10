@@ -13,15 +13,6 @@ import { renderCardThumbs, renderPowerThumbs } from './world/thumbs.js';
 import { CUE_FINISHES, woodTexture, cueTexture } from './world/textures.js';
 import { PORTRAITS } from './campaign/portraits.js';
 import { versusIntro } from './ui/versus.js';
-import { MidnightRailState } from './progress/midnightrail.js';
-import { MR_PORTRAITS } from './campaign/mrportraits.js';
-import { routeIn, routeOut } from './world/midnightrail.js';
-import { MidnightState } from './midnight/state.js';
-import { WALL_PUZZLES } from './midnight/wallPuzzles.js';
-import { ClipLibrary } from './midnight/clips.js';
-import { RIVALS } from './midnight/catalog.js';
-import { renderPanel, raceFor } from './ui/mrpanel.js';
-import { classifyStyle } from './midnight/style.js';
 import { fitText, ballFor, lookFor } from './ui/faces.js';
 import { CHALLENGES, LOOKS, lookOption, clothById, rewardLabel, rewardsFor, earnOf } from './campaign/rewards.js';
 import { shelfArt } from './ui/shelfart.js';
@@ -34,7 +25,7 @@ import { drawChallengeMini } from './ui/dailyart.js';
 import { ReplayUI } from './ui/replay.js';
 import { readSave, writeSave, clearSave, describeSave } from './game/savegame.js';
 import { Progress } from './progress/progress.js';
-import { isHostedPlaytest, playtestStorage, unlockPlaytestRewards } from './progress/playtest.js';
+import { migrateReleaseSaves } from './progress/releaseSaves.js';
 import { POWERS, XP, unlockName, needFor, ARENA_LEVELS } from './progress/data.js';
 import { powerIcon } from './ui/icons.js';
 import { CampaignProgress, MODES, MODE_LABEL, UNLOCKED_BY, isHard, gameMode } from './progress/campaign.js';
@@ -63,18 +54,15 @@ addEventListener('pageshow', () => audio.unlock());
 // Let the loading screen paint (its dots animate on the compositor, so they keep moving while the game builds).
 await nextFrames(2);
 
-const hostedPlaytest = isHostedPlaytest(location.hostname) || !new URLSearchParams(location.search).has('locked');       // everything is open for testing wherever this runs (add ?locked to play with normal progression)
-const testStorage = hostedPlaytest ? playtestStorage() : undefined;
+migrateReleaseSaves();
+const hostedPlaytest = false; // public release: no URL-based progression bypass
+const testStorage = undefined;
 const progress = new Progress(testStorage);
 const campaign = new CampaignProgress(testStorage, { unlockAll: hostedPlaytest });
 progress.syncCampaign(campaign);                    // anything an older save was owed under the new reward lists
 let campRun = null;                                   // { i, mode, won, rewards, cleared } while a campaign match (or its results) is on screen
 let campPick = 'eight';                               // the match picked on the chapter shelf
 let campSel = -1, campMode = 'overview', campHitsRaf = 0;
-// Testing build: start at the top level so every cue, power and arena can be tried. Set to 0 to play the real progression.
-const TEST_LEVEL = 25;
-if (TEST_LEVEL && progress.level < TEST_LEVEL) progress.setLevelForTesting(TEST_LEVEL);
-if (hostedPlaytest) unlockPlaytestRewards(progress);
 // an older save kept the wood finish in Settings
 if (['padauk', 'ebony'].includes(settings.get('cue')) && progress.finish === 'maple') progress.setFinish(settings.get('cue'));
 window.__progress = progress;
@@ -82,10 +70,6 @@ const touchUI = matchMedia('(pointer: coarse)').matches;
 document.body.classList.add(touchUI ? 'touch' : 'rail-ui');
 const systemReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Everything animates unless the player chose "follow my system" and their system asks for reduced motion.
-const mrState = new MidnightRailState();
-const ms = new MidnightState();                                   // the club's chapters, Style Points and cosmetics
-const clips = new ClipLibrary(); let mrLast = null; let mrRun = null; const mrWin = { sp: 0 }; let mrStation = null, mrSel = { i: 0, game: '8ball' };
-const MR_VIEW = { circle: 'mrCircle', lounge: 'mrLounge', cosmetics: 'mrCosm', vault: 'mrVault', challenges: 'mrChal', lab: 'mrLab', theater: 'mrTheater' };
 const reducedNow = () => settings.get('motion') === 'system' && systemReduced();
 const applyMotionClass = () => document.body.classList.toggle('reduced', reducedNow());
 applyMotionClass();
@@ -202,19 +186,19 @@ const myPowers = () => progress.activePowers().map((p) => ({ id: p.id, tier: p.t
 function matchPowers({ practice, two, difficulty }) {
   const mine = myPowers();
   // Two Players: powers follow the Power Rules choice (off by default), the same equipped loadout for each player
-  // Practice is the testing ground: every power, always ready (the match makes them free), at the highest tier you have reached
-  const all = POWER_IDS.map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false }));
+  // Practice uses only earned powers, always ready (the match makes them free), at the tier reached
+  const all = unlockedPlayerPowers(progress.level);
   if (!practice && !two && !(flowState.powersOn && powersUnlocked())) return [[], []];             // Powers Off: classic pool for both players
   if (two) {                                                       // Two Players: with Powers on, each player is dealt two different random powers (a fresh deal every match and rematch)
-    if (!flowState.powersOn) return [[], []];
-    const deal = () => { const ids = POWER_IDS.slice(); for (let k = ids.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [ids[k], ids[j]] = [ids[j], ids[k]]; } return ids.slice(0, 2).map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false })); };
+    if (!flowState.powersOn || !powersUnlocked()) return [[], []];
+    const deal = () => { const ids = all.map(p => p.id); for (let k = ids.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [ids[k], ids[j]] = [ids[j], ids[k]]; } return ids.slice(0, 2).map((id) => ({ id, tier: Math.max(1, tierFor(id, progress.level)), builtIn: false })); };
     return [deal(), deal()];
   }
   return practice ? [all, []] : [mine, aiPowers(difficulty)];
 }
 
 // ------------------------------------------------------------------ Save & Resume
-let saved = readSave();                                   // the match in progress, if any (kept in memory so the menu never has to read storage again)
+let saved = readSave(testStorage);                                   // the match in progress, if any (kept in memory so the menu never has to read storage again)
 function refreshContinue() {
   const btn = $('menu-continue'); if (!btn) return;
   saved = saved && Array.isArray(saved.balls) ? saved : null;
@@ -227,19 +211,19 @@ function saveNow() {
   const snap = game.snapshotMatch(); if (!snap) return;
   snap.arena = campRun ? chap(campRun.i).arena : flowState.arena; snap.powersOn = flowState.powersOn;
   snap.campaign = campRun ? { i: campRun.i, mode: campRun.mode } : null;          // a campaign match resumes into its chapter, so it keeps its place on the wall
-  if (writeSave(snap)) { saved = readSave(); refreshContinue(); }
+  if (writeSave(snap, testStorage)) { saved = readSave(testStorage); refreshContinue(); }
 }
-function discardSave() { clearSave(); saved = null; refreshContinue(); }
+function discardSave() { clearSave(testStorage); saved = null; refreshContinue(); }
 game.events.onTurnStart = saveNow;
 game.events.onView3dOff = () => flow.leaveAim3D();
 addEventListener('pagehide', saveNow);                    // closing the tab or the phone sleeping: save if the table is at rest (otherwise the last turn start is kept)
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { game.cancelPointer(); saveNow(); } });
 
 // ------------------------------------------------------------------ Daily Challenge
 const CAREER_VIA = [-1.6, 0.9, 2.0];                      // the camera swings out round the south side to turn from the table to the wall behind it
 const CAMPAIGN_ENTER_VIA = [-2.5, 1.55, -1.9];            // out round the west end of the main table and up, to the north side of the room, looking back south at the campaign wall
 const DAILY_VIA = [1.5, 0.95, 1.9];                       // the camera swings round the south side of the main table on its way to the back table
-const daily = new DailyStore();
+const daily = new DailyStore(testStorage);
 let chal = null;                                        // the challenge being played: { def, best }
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'], WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const dots = (n, total) => Array.from({ length: total }, (_, i) => `<u class="${i < n ? '' : 'off'}"></u>`).join('');
@@ -280,26 +264,16 @@ function updateChalHud() {
   const need = many ? d.n : 1;
   $('ch-count').textContent = `${Math.min(chal.best, need)} / ${need}`;
   $('ch-rings').innerHTML = Array.from({ length: need }, (_, i) => `<u class="${i < chal.best ? 'on' : ''}"></u>`).join('');
-  if (chal.wall) { $('ch-att-n').textContent = chal.tries || 0; $('ch-att-dots').innerHTML = ''; } else { $('ch-att-n').textContent = left; $('ch-att-dots').innerHTML = dots(left, ATTEMPTS); }
+  $('ch-att-n').textContent = left; $('ch-att-dots').innerHTML = dots(left, ATTEMPTS);
   hud.layout(scene);
 }
 function leaveChallenge() {
   document.body.classList.remove('challenge'); $('results-screen').classList.remove('chal-mode', 'chal-lost');
   game.challenge = null; chal = null;
 }
-game.events.onReplayStart = (rec, info) => { try { clips.add(rec, info); } catch (e) { /* storage unavailable: the clip is simply not kept */ } };
 /** A challenge shot has been judged. */
 game.events.onChallengeShot = async (ev) => {
   if (!chal) return;
-  if (chal.wall) {                                                 // a Challenge Wall puzzle: unlimited tries; a solve pays Style Points once and returns to the wall
-    chal.tries = (chal.tries || 0) + 1; chal.best = Math.max(chal.best, ev.pots || 0); updateChalHud();
-    if (ev.ok) {
-      const { disc, level } = chal.wall, pts = ms.completeChallenge(disc, level);
-      hud.toast('SOLVED', 'good', pts ? `+${pts} STYLE POINTS` : 'ALREADY SOLVED'); await sleep(1500);
-      await flow.clubMatchToHub(); flow.mrStationOpen('challenges'); return;
-    }
-    hud.toast(ev.scratch ? 'SCRATCH' : 'NOT QUITE', 'foul', `TRY ${chal.tries + 1}`); await sleep(1300); if (chal) { game.retryChallenge(); updateChalHud(); } return;
-  }
   const key = dayKey(); chal.best = Math.max(chal.best, ev.pots || 0);
   daily.useAttempt(key); updateChalHud();
   if (ev.ok) { hud.toast('SOLVED', 'good', chal.def.name); await sleep(1100); challengeOver(true); return; }
@@ -638,7 +612,7 @@ const flow = {
   /** Choose difficulty -> arena entrance (low angle) -> overhead; or Practice straight from the menu. */
   async startPlay({ mode, practice = false }) {
     if (this.busy) return; this.busy = true;
-    campRun = null; mrRun = null;
+    campRun = null;
     audio.unlock(); audio.play('tick');
     const arena = practice ? arenaById('walnut') : arenaById(flowState.arena);
     const two = !practice && flowState.twoPlayer;
@@ -684,9 +658,8 @@ const flow = {
 
   /** Back to the main menu from a match, pause or the results: one continuous camera glide into the menu framing, with the menu appearing as it settles (no fade to black). */
   async gameToMenu() {
-    if (world && world._clubMatch) return this.clubMatchToHub();
     if (this.busy) return; this.busy = true;
-    campRun = null; mrRun = null; refreshMenuCampaign();
+    campRun = null; refreshMenuCampaign();
     on('pause-screen', false); on('results-screen', false); on('settings-screen', false);
     leaveChallenge(); unlock3d();
     game.stop(); game.paused = false; hud.show(false);
@@ -732,16 +705,6 @@ const flow = {
           campRun.finale = r.cleared && i === CHAPTERS.length - 1 && !campaign.epilogueSeen;
         }
       }
-    }
-    if (mrRun) {                                                              // a Midnight Rail match: clears, rewards and Style Points
-      const won = info.winner === 1, r = RIVALS[mrRun.i]; let note = '';
-      if (won && !mrRun.casual) {
-        const m = mrRun.mode, obj = m !== 'challenge' || { rico: (mrRun.banks || 0) >= 2, selene: mrRun.kinds.has('spin'), duke: mrRun.kinds.has('combo'), ivy: mrRun.kinds.has('kick'), vincent: mrRun.kinds.size >= 2 }[r.id];
-        if (obj) { const w = ms.win(mrRun.i, m); if (w.reward) note = ' · NEW: ' + w.reward; if (w.cleared) note += ' · CHAPTER CLEARED'; } else note = ' · OBJECTIVE NOT MET';
-      }
-      ms.noteMatch({ rival: r.id, race: info.score[0] + info.score[1] > 0 ? Math.max(...info.score) : 0, rackDropped: info.score[1] > 0 || !won, fouls: mrRun.fouls, powers: mrRun.powers });
-      $('res-score').textContent += ` · +${mrRun.sp} SP${note}`;
-      $('rematch-button').textContent = 'REMATCH'; mrRun = null;
     }
     if (campRun) { $('rematch-button').textContent = campRun.won ? 'CONTINUE' : 'TRY AGAIN'; } else if (!document.getElementById('rematch-button').textContent) $('rematch-button').textContent = 'REMATCH';
     const earned = bookMatch(info);
@@ -818,7 +781,7 @@ const flow = {
   /** MAIN MENU -> CONTINUE: back to the saved match, at the start of the saved turn. */
   async continueMatch() {
     if (this.busy) return;
-    const d = readSave(); if (!d) { saved = null; refreshContinue(); return; }
+    const d = readSave(testStorage); if (!d) { saved = null; refreshContinue(); return; }
     this.busy = true; audio.unlock(); audio.play('tick');
     flowState.twoPlayer = !!d.twoPlayer; flowState.arena = d.arena || 'walnut'; flowState.powersOn = !!d.powersOn; flowState.mode = d.mode;
     const arena = arenaById(flowState.arena);
@@ -838,7 +801,6 @@ const flow = {
   },
 
   async rematch() {
-    if (world && world._clubMatch && mrLast) return this.startMidnightMatch(mrLast.i, mrLast.mode, mrLast.opts);
     if (campRun) return campRun.won ? this.resultsToCampaign() : this.retryChapter();       // in the campaign the left-hand button is CONTINUE (to the wall) or TRY AGAIN
     if (this.busy) return; this.busy = true;
     audio.play('tick'); on('results-screen', false);
@@ -995,127 +957,6 @@ const flow = {
     this.busy = false;
   },
 
-  // ---- The Midnight Rail: the club under the hall, reached by ONE continuous camera move (rug slides off, hatch opens, down the stairs); no fade, no cut
-  async openMidnightRail() {
-    if (this.busy || !world || !(hostedPlaytest || mrState.isUnlocked(campaign))) return; this.busy = true;
-    audio.unlock(); audio.play('tick'); on('menu-screen', false);
-    world.ensureMidnightRail(MR_PORTRAITS);
-    syncAvatar();
-    const first = !mrState.revealSeen, dur = reducedNow() ? 3.2 : first ? 8.5 : 4.6, r = routeIn();
-    world.animateHatch(1, Math.min(2.6, dur * 0.3));                     // the carpet slides aside and the hatch opens while the camera is on its way
-    currentView = 'mrHub';
-    await world.goTo('mrHub', { duration: dur, via: r.pos, viaTarget: r.target });
-    mrState.markRevealSeen(); on('mr-screen', true);
-    this.busy = false;
-  },
-  /** Go to a station: one continuous camera move inside the club, then its panel. */
-  async mrStationOpen(st) {
-    if (this.busy || !world) return; this.busy = true;
-    audio.play('tick'); mrStation = st; $('mr-panel').classList.add('hidden');
-    $('mr-hub-btn').classList.remove('hidden');
-    const v = MR_VIEW[st]; if (v && currentView !== v) { currentView = v; await world.goTo(v, { duration: reducedNow() ? 1.2 : 2.2 }); }
-    paintMrPanel(); this.busy = false;
-  },
-  async mrStationBack() {
-    if (this.busy || !world) return; this.busy = true;
-    $('mr-panel').classList.add('hidden'); mrStation = null; $('mr-hub-btn').classList.add('hidden');
-    if (currentView !== 'mrHub') { currentView = 'mrHub'; await world.goTo('mrHub', { duration: reducedNow() ? 1.2 : 2.0 }); }
-    this.busy = false;
-  },
-  /** Play a Midnight Rail match: the camera climbs out of the club and across the hall to the table (one continuous move), then the normal match. */
-  async startMidnightMatch(i, mode, { casual = false, game9 = false } = {}) {
-    if (this.busy || !world) return; this.busy = true;
-    const r = RIVALS[i], nine = casual ? game9 : (mode === 'nine' || mode === 'nineHard'), p1 = settings.get('name1') || 'PLAYER 1', inClubNow = !!world._clubMatch;
-    audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false); on('results-screen', false);
-    mrLast = { i, mode, opts: { casual, game9 } };
-    mrRun = { i, mode, casual, won: false, fouls: 0, powers: 0, kinds: new Set(), id: Math.random().toString(36).slice(2, 8), sp: 0 };
-    game.names = [p1, r.name.toUpperCase()]; hud.faces = { p1: null, p2: MR_PORTRAITS[r.id] }; flowState.twoPlayer = false;
-    const gm = nine ? '9ball' : '8ball', race = casual ? r.race : raceFor(r, mode);
-    settings.set('mode', gm); flowState.mode = gm; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
-    game.startMatch({ mode: gm, difficulty: r.difficulty, raceTo: race, hold: true, twoPlayer: false, seed: false, powers: matchPowers({ two: false, difficulty: 'easy' }).map((x, k) => (k ? [] : x)), xp: false, aiStyle: r.bias });
-    applyPlayModes(); $('venue-name').textContent = 'The Midnight Rail'; $('venue-tier').textContent = 'MIDNIGHT'; $('venue-caption').classList.toggle('long', true);
-    // the match is played on the club's own Grand Table: the camera steps up to it, then the hall is carried so the table lands on the match table (the picture does not change)
-    if (!inClubNow) {
-      currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 });
-      world.balls.setFade(0); world.setClubMatch(true);
-    }
-    currentView = 'entrance';
-    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
-    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.6 }); await fade;
-    await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
-    hud.show(true); hud.layout(scene); game.release(); this.busy = false;
-  },
-  /** A Challenge Wall puzzle, played on the club's own table: the same step-up to the table as a match, then one shot at a time. */
-  async startWallPuzzle(disc, level) {
-    if (this.busy || !world) return;
-    const def = WALL_PUZZLES.find((p) => p.disc === disc && p.level === level); if (!def || !ms.challengeOpen(disc, level)) return;
-    this.busy = true; audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
-    mrRun = null; flowState.twoPlayer = false; game.names = [settings.get('name1') || 'PLAYER 1', 'OPPONENT']; hud.faces = { p1: null, p2: null };
-    const inClubNow = !!world._clubMatch; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
-    game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], challenge: def });
-    applyPlayModes(); $('venue-name').textContent = 'The Challenge Wall'; $('venue-tier').textContent = 'MIDNIGHT';
-    chal = { def, best: 0, wall: { disc, level }, tries: 0 }; document.body.classList.add('challenge'); updateChalHud();
-    if (!inClubNow) { currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 }); world.balls.setFade(0); world.setClubMatch(true); }
-    currentView = 'entrance';
-    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
-    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.6 }); await fade;
-    await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
-    hud.show(true); hud.layout(scene); game.release(); this.busy = false;
-  },
-  /** The Laboratory: free practice on the club's Grand Table (all powers, no opponent, no XP). */
-  async startLab() {
-    if (this.busy || !world) return; this.busy = true; audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
-    mrRun = null; flowState.twoPlayer = false; game.names = [settings.get('name1') || 'PLAYER 1', 'PRACTICE']; hud.faces = { p1: null, p2: null };
-    const inClubNow = !!world._clubMatch; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
-    settings.set('mode', 'practice'); flowState.mode = 'practice';
-    game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: matchPowers({ practice: true, two: false, difficulty: 'easy' }), xp: false });
-    applyPlayModes(); $('venue-name').textContent = 'The Laboratory'; $('venue-tier').textContent = 'MIDNIGHT';
-    if (!inClubNow) { currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 }); world.balls.setFade(0); world.setClubMatch(true); }
-    currentView = 'entrance';
-    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
-    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.6 }); await fade;
-    await sleep(reducedNow() ? 0 : 300); await cam.go('gameplay', 1.5);
-    hud.show(true); hud.layout(scene); game.release(); this.busy = false;
-  },
-  /** The Replay Theater: a saved clip is played on the Grand Table through the normal replay screen; Continue returns to the theater. */
-  async playClip(i) {
-    if (this.busy || !world) return; const rec = clips.get(i), info = clips.info(i); if (!rec || !info) return;
-    this.busy = true; audio.unlock(); audio.play('tick'); $('mr-panel').classList.add('hidden'); on('mr-screen', false);
-    mrRun = null; flowState.twoPlayer = false; game.names = [settings.get('name1') || 'PLAYER 1', 'REPLAY']; hud.faces = { p1: null, p2: null };
-    const inClubNow = !!world._clubMatch; if (!inClubNow) { setRoom('walnut'); venueUI(arenaById('walnut')); } audio.setTrack('rookie');
-    settings.set('mode', 'practice'); flowState.mode = 'practice';
-    game.startMatch({ mode: 'practice', difficulty: 'easy', raceTo: 99, hold: true, twoPlayer: false, powers: [[], []], xp: false });
-    applyPlayModes(); $('venue-name').textContent = 'The Replay Theater'; $('venue-tier').textContent = 'MIDNIGHT';
-    if (!inClubNow) { currentView = 'mrTable'; await world.goTo('mrTable', { duration: reducedNow() ? 1.2 : 2.4 }); world.balls.setFade(0); world.setClubMatch(true); }
-    currentView = 'entrance';
-    const fade = (async () => { for (let k = 0; k <= 12; k++) { world.balls.setFade(k / 12); await sleep(60); } })();
-    await world.goTo('entrance', { duration: reducedNow() ? 1.2 : 2.0 }); await fade; await cam.go('gameplay', 1.3);
-    hud.layout(scene); game._clipPlayback = true; game._rec = rec; game.release();
-    game.events.onClipEnd = () => { game._clipPlayback = false; game.events.onClipEnd = null; flow.clubMatchToHub().then(() => flow.mrStationOpen('theater')); };
-    this.busy = false;
-    if (!game.startReplay(info)) { game._clipPlayback = false; await flow.clubMatchToHub(); flow.mrStationOpen('theater'); }
-  },
-  /** Leave a club match for the Midnight Rail hub (the hall is carried back first; the picture does not change). */
-  async clubMatchToHub() {
-    if (this.busy) return; this.busy = true;
-    mrRun = null; on('pause-screen', false); on('results-screen', false); leaveChallenge(); unlock3d();
-    game.stop(); game.paused = false; hud.show(false); audio.setTrack('menu');
-    const fromPlay = currentView === 'gameplay' || currentView === 'aim3d';
-    if (fromPlay) { await cam.go('entrance', reducedNow() ? 0.3 : 1.3); }
-    world.setClubMatch(false); currentView = 'mrHub';
-    await world.goTo('mrHub', { duration: reducedNow() ? 1.2 : 2.6 });
-    mrStation = null; $('mr-hub-btn').classList.add('hidden'); on('mr-screen', true);
-    this.busy = false;
-  },
-  async closeMidnightRail() {
-    if (this.busy || !world) return; this.busy = true;
-    audio.play('back'); on('mr-screen', false);
-    const dur = reducedNow() ? 3.2 : 4.4, r = routeOut(); currentView = 'menu';
-    setTimeout(() => world.animateHatch(0, 1.6), dur * 550);                     // the hatch shuts and the carpet slides back once the camera is up the stairs
-    await world.goTo('menu', { duration: dur, via: r.pos, viaTarget: r.target });
-    await sleep(reducedNow() ? 0 : 1200); on('menu-screen', true);
-    this.busy = false;
-  },
 
   // ---- the Trophy Room: out of Career through a door in the west wall, into a hall of its own, wall by wall
   async openTrophyRoom() {
@@ -1205,14 +1046,6 @@ const flow = {
   },
 };
 game.events.onMatchOver = (info) => flow.matchOver(info);
-game.events.onStyleShot = ({ events, a, result, english, power, idx }) => {
-  if (!mrRun) return; if (result.foul) mrRun.fouls++; if (power) mrRun.powers++;
-  const fin = !!(result.gameOver && result.gameOver.winner === 1), c = classifyStyle(events, a, { finish: fin, english, power });
-  if (c.kind) mrRun.kinds.add(c.kind === 'double' || c.kind === 'triple' ? 'combo' : c.kind); if (c.spin) mrRun.kinds.add('spin');
-  if (c.kind === 'bank') mrRun.banks = (mrRun.banks || 0) + 1;
-  if (c.pts > 0) { const got = ms.award(`${mrRun.id}:${idx}`, c.pts); mrRun.sp += got; if (got) hud.notice(`${(c.kind || 'spin').toUpperCase()} · +${got} SP`); }
-  ms.noteBigShot({ potted: a.pots.length, power, threeRailFinish: fin && c.rails >= 3 });
-};
 
 // ------------------------------------------------------------------ modes (Pool Pool / Wavepool)
 function applyPlayModes() { game.setModes({ pool: false, wave: false }); }       // Pool Pool and Wavepool are gone from Settings, so they are always off
@@ -1244,21 +1077,6 @@ setInterval(() => {                                          // zoom button stat
   const a = $('aim-angle'); if (a && game.running) { const d = (((-game.aim * 180 / Math.PI) % 360) + 360) % 360; const t = d.toFixed(1) + '°'; if (a.textContent !== t) a.textContent = t; }
 }, 150);
 $('menu-daily').addEventListener('click', () => flow.menuToDaily());
-$('menu-midnight').addEventListener('click', () => flow.openMidnightRail());
-function syncAvatar() { const a = world && world.club && world.club.group.userData.avatar; if (a) a.set(ms.d.equipped); }
-function paintMrPanel() { const el = $('mr-panel'); if (!mrStation) { el.classList.add('hidden'); return; } el.innerHTML = renderPanel(mrStation, ms, { ...mrSel, clips: clips.list() }); el.classList.remove('hidden'); $('mr-hub-btn').classList.toggle('hidden', !mrStation); }
-$('mr-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-st]'); if (!b) return; const st = b.dataset.st; if (st === 'up') flow.closeMidnightRail(); else if (st === 'hub') flow.mrStationBack(); else flow.mrStationOpen(st); });
-$('mr-panel').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act, d = b.dataset;
-  if (a === 'rival') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'play') flow.startMidnightMatch(+d.i, d.m);
-  else if (a === 'lopp') { mrSel.i = +d.i; paintMrPanel(); } else if (a === 'lgame') { mrSel.game = d.g; paintMrPanel(); }
-  else if (a === 'lplay') flow.startMidnightMatch(+d.i, 'eight', { casual: true, game9: d.g === '9ball' });
-  else if (a === 'wall') flow.startWallPuzzle(d.d, +d.l);
-  else if (a === 'lab') flow.startLab();
-  else if (a === 'clip') flow.playClip(+d.i);
-  else if (a === 'clipdel') { clips.remove(+d.i); audio.play('tick'); paintMrPanel(); }
-  else if (a === 'buy') { const r = ms.buy(d.id); audio.play(r.ok ? 'place' : 'deny'); paintMrPanel(); } else if (a === 'equip') { ms.equip(d.cat, ms.d.equipped[d.cat] === d.id ? null : d.id); syncAvatar(); audio.play('tick'); paintMrPanel(); }
-});
 $('menu-practice').addEventListener('click', () => flow.startPlay({ mode: 'practice', practice: true }));
 $('menu-cues').addEventListener('click', () => flow.openCues('menu-screen', 'menu'));
 $('menu-career').addEventListener('click', () => flow.openCareer());
@@ -1420,7 +1238,7 @@ $('settings-credits').addEventListener('click', () => { audio.play('tick'); on('
 $('credits-close').addEventListener('click', () => { audio.play('back'); on('credits-screen', false); });
 
 // ------------------------------------------------------------------ cue collection
-import { CUES, cueById, tierFor, nextTierLevel, powerUnlocked, POWER_IDS } from './progress/data.js';
+import { CUES, cueById, tierFor, nextTierLevel, powerUnlocked, POWER_IDS, unlockedPlayerPowers } from './progress/data.js';
 
 const thumbCache = {};
 /** A little diagonal picture of a cue, drawn from its own texture. */
@@ -1620,7 +1438,7 @@ const chap = (i, mode = 'eight') => chapterFor(i, isHard(mode), mode === 'nine' 
 /** What the shelf has picked when a chapter opens: the first standard match not yet won, else the first thing left to earn, else the 8-Ball match. */
 function defaultPick(i) {
   if (campaign.state(i) === 'locked') return 'eight';
-  return MODES.find((m) => campaign.available(i, m) && !campaign.has(i, m)) || 'eight';
+  return MODES.find((m) => campaign.available(i, m) && !campaign.has(i, m)) || MODES.find(m=>campaign.available(i,m)) || 'eight';
 }
 
 /** A typed scene on a black screen: the rival's portrait slides in, the lines type out, click or Space skips. `lines` is [[who, text], ...]. */
@@ -1651,9 +1469,7 @@ async function playScene({ portrait, kicker, name, lines, race, emblem = false }
 }
 const playStory = (i, ch, mode = 'eight') => playScene({ portrait: PORTRAITS[i], kicker: `CHAPTER ${i + 1} OF ${CHAPTERS.length}${mode === 'eight' ? '' : ' · ' + MODE_LABEL[mode]}`, name: ch.rival.toUpperCase(), lines: SCENES[i].map(([w, t], k) => [w, t, 's' + i + (k ? 'r' : 'n')]).concat(ch.hard ? [['', HARD_SCENE_TAG, 'hard']] : []), race: `${ch.venue.toUpperCase()} · ${mode === 'challenge' ? CHALLENGES[i].name.toUpperCase() + ' · ' : ''}FIRST TO ${ch.raceTo}` });
 const playEpilogue = () => playScene({ emblem: true, kicker: 'THE CAMPAIGN', name: 'THE LEAGUE IS YOURS', lines: EPILOGUE.map((t, k) => ['', t, 'e' + k]), race: '' });
-function refreshMidnight() { const b = $('menu-midnight'); if (b) b.classList.toggle('hidden', !(hostedPlaytest || mrState.isUnlocked(campaign))); }
 function refreshMenuCampaign() {
-  refreshMidnight();
   const el = $('menu-campaign-sub'); if (!el) return;
   el.textContent = campaign.complete ? `${campaign.badgeCount} / ${campaign.badgeTotal} BADGES` : campaign.started ? `CHAPTER ${campaign.current + 1}` : 'NEW';
 }
@@ -1702,7 +1518,7 @@ function paintShelf() {
   box.querySelectorAll('.sh-item').forEach((b) => {
     const m = b.dataset.mode, ok = campaign.available(i, m), done = campaign.has(i, m), need = campaign.waitingFor(i, m);
     const locked = !ok; b.classList.toggle('locked', locked); b.classList.toggle('done', done); b.classList.toggle('sel', m === campPick && ok); b.setAttribute('aria-disabled', locked);
-    shelfLocked[m] = !!need || st === 'locked';
+    shelfLocked[m] = locked;
     if (shelfFallback) { const art = b.querySelector('.sh-art'), key = (locked ? 'L' : 'U') + m; if (art.dataset.k !== key) { art.innerHTML = shelfArt(m, { locked: !!need }); art.dataset.k = key; } }
     b.querySelector('.sh-name').innerHTML = SHELF_NAME[m] + (done ? ' <em class="chk" aria-label="completed">&#10003;</em>' : '');
     b.querySelector('.sh-sub').textContent = m === 'challenge' ? CHALLENGES[i].name.toUpperCase() : need ? `WIN ${SHELF_NAME[need]} TO UNLOCK` : st === 'locked' ? 'LOCKED' : '';
@@ -1795,7 +1611,8 @@ canvas.addEventListener('pointerdown', (e) => {
   const p = pt(e); game.pointerMove(p.x, p.y, opts(e)); game.pointerDown(p.x, p.y, e.button, opts(e));
 });
 canvas.addEventListener('pointerup', (e) => game.pointerUp(opts(e)));
-canvas.addEventListener('pointercancel', (e) => game.pointerUp(opts(e)));
+canvas.addEventListener('pointercancel', () => game.cancelPointer());
+canvas.addEventListener('lostpointercapture', () => { if (game.charging && game.chargeSource === 'mouse') game.cancelPointer(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { if (!game.running || game.paused) return; e.preventDefault(); if (game.view3d && world) { const k = Math.max(-90, Math.min(90, e.deltaY)); world.tuneAim3D(k * 0.0005, k * 0.001); return; }          /* scroll (wheel or trackpad): out and up, or back in and down */
   game.nudgeAim(Math.sign(e.deltaY) * (e.shiftKey ? 0.0008 : 0.004)); }, { passive: false });
@@ -1846,7 +1663,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'p' || e.key === 'P') && !e.repeat) game.togglePushOut();
 });
 addEventListener('keyup', (e) => { if (e.key === ' ' && game.charging && game.chargeSource === 'key') game.chargeEnd(); });
-addEventListener('blur', () => { if (game.charging) game.cancelCharge(); });
+addEventListener('blur', () => game.cancelPointer());
 
 // ------------------------------------------------------------------ boot: build everything while the loading screen shows
 document.querySelectorAll('.sel-card').forEach((c) => { const sel = c.dataset.mode === settings.get('mode'); c.classList.toggle('selected', sel); });
@@ -1874,7 +1691,7 @@ if (world) {
 venueUI(arenaById('walnut'));
 requestAnimationFrame(idle);
 $('rw-ico').innerHTML = powerIcon('second', 38);
-window.__app = { get world() { return world; }, clips, get campRun() { return campRun; }, set campRun(v) { campRun = v; }, audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
+window.__app = { get world() { return world; }, get campRun() { return campRun; }, set campRun(v) { campRun = v; }, audio, flow, cam, settings, relayout, positionBoardUI, flowState, game, ready: false };
 
 /** The menu reveal used on first open and on every return from a match: menu controls fade in as the camera settles into the menu framing. */
 async function menuIntro() {

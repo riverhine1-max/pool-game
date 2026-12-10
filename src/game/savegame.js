@@ -3,6 +3,7 @@
 
 const KEY = 'explodingpool.save.v1';
 const VERSION = 1;
+const defaultStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
 // Sets and Maps (the rules keep which balls are on the table in a Set) survive JSON through these markers.
 const enc = (v) => JSON.stringify(v, (k, x) => (x instanceof Set ? { __set: [...x] } : x instanceof Map ? { __map: [...x] } : x));
@@ -10,7 +11,7 @@ const dec = (s) => JSON.parse(s, (k, x) => (x && x.__set ? new Set(x.__set) : x 
 export { enc as encodeState, dec as decodeState };
 
 /** The saved match, or null (missing, corrupt or from another version). */
-export function readSave(storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+export function readSave(storage = defaultStorage()) {
   try {
     const raw = storage && storage.getItem(KEY); if (!raw) return null;
     const d = JSON.parse(raw);
@@ -18,10 +19,10 @@ export function readSave(storage = (typeof localStorage !== 'undefined' ? localS
     return d;
   } catch { return null; }
 }
-export function writeSave(data, storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
-  try { storage && storage.setItem(KEY, JSON.stringify({ ...data, v: VERSION, savedAt: Date.now() })); return true; } catch { return false; }
+export function writeSave(data, storage = defaultStorage()) {
+  try { if (!storage) return false; storage.setItem(KEY, JSON.stringify({ ...data, v: VERSION, savedAt: Date.now() })); return true; } catch { return false; }
 }
-export function clearSave(storage = (typeof localStorage !== 'undefined' ? localStorage : null)) { try { storage && storage.removeItem(KEY); } catch { /* ignore */ } }
+export function clearSave(storage = defaultStorage()) { try { storage && storage.removeItem(KEY); } catch { /* ignore */ } }
 
 /** Everything needed to rebuild the match from the game's current (at rest) state. */
 export function captureMatch(g) {

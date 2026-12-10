@@ -95,6 +95,7 @@ export const nextUnlock = (level) => UNLOCKS.find((u) => u.level > level) || nul
 export const unlocksBetween = (from, to) => UNLOCKS.filter((u) => u.level > from && u.level <= to);
 
 export const powerUnlocked = (id, level) => level >= POWERS[id].tierLevels[0];
+export const unlockedPlayerPowers = level => POWER_IDS.filter(id=>powerUnlocked(id,level)).map(id=>({id,tier:tierFor(id,level),builtIn:false}));
 /** 0 = locked, 1..3 = the tier reached at this level. */
 export const tierFor = (id, level) => POWERS[id].tierLevels.filter((l) => level >= l).length;
 /** The level at which the next tier of a power arrives, or null at tier III. */

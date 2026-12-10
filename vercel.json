@@ -1,0 +1,5 @@
+{
+  "buildCommand": "sh build.sh",
+  "installCommand": "npm ci",
+  "outputDirectory": "dist"
+}

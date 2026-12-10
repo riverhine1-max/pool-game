@@ -17,19 +17,19 @@ const blank = () => ({ eight: false, nine: false, challenge: false, eightHard: f
 export class CampaignProgress {
   constructor(storage = (typeof localStorage !== 'undefined' ? localStorage : null), { unlockAll = false } = {}) {
     this.unlockAll = unlockAll;
-    this.storage = storage; this.done = Array.from({ length: CHAPTER_COUNT }, blank); this.tries = new Array(CHAPTER_COUNT).fill(0); this.epilogueSeen = false;
+    this.storage = storage; this.done = Array.from({ length: CHAPTER_COUNT }, blank); this.tries = new Array(CHAPTER_COUNT).fill(0); this.epilogueSeen = false; this.grandfathered = false;
     try {
       const raw = storage && storage.getItem(KEY), d = raw && JSON.parse(raw);
       if (d && d.v === 2 && Array.isArray(d.done)) {
         for (let i = 0; i < CHAPTER_COUNT; i++) { for (const m of MODES) this.done[i][m] = !!(d.done[i] && d.done[i][m]); this.tries[i] = Number(d.tries && d.tries[i]) || 0; }
-        this.epilogueSeen = !!d.epilogueSeen;
+        this.epilogueSeen = !!d.epilogueSeen; this.grandfathered = d.grandfathered === true;
       } else if (d && d.v === 1 && Array.isArray(d.beaten)) {                                  // the first campaign saves: one standard run, a Hard run and a challenge flag per chapter
         for (let i = 0; i < CHAPTER_COUNT; i++) {
           this.done[i].eight = !!d.beaten[i]; this.done[i].eightHard = !!(d.beaten[i] && d.hardBeaten && d.hardBeaten[i]); this.done[i].challenge = !!(d.bonus && d.bonus[i]); this.tries[i] = Number(d.tries && d.tries[i]) || 0;
         }
         this.epilogueSeen = !!d.epilogueSeen;
       }
-      if (!this.unlockAll) for (let i = 0; i < CHAPTER_COUNT; i++) {                                                // repair: never ahead of the chapter in front, a Hard win needs its standard win
+      if (!this.unlockAll && !this.grandfathered) for (let i = 0; i < CHAPTER_COUNT; i++) {                                                // repair: never ahead of the chapter in front, a Hard win needs its standard win
         const open = i === 0 || this.cleared(i - 1), x = this.done[i];
         if (!open) Object.assign(x, blank());
         if (x.eightHard && !x.eight) x.eightHard = false; if (x.nineHard && !x.nine) x.nineHard = false;
@@ -45,12 +45,12 @@ export class CampaignProgress {
   get complete() { return this.current >= CHAPTER_COUNT; }
   get started() { return this.cleared(0) || this.tries.some((t) => t > 0); }
   /** 'beaten', 'current' or 'locked'. */
-  state(i) { return this.cleared(i) ? 'beaten' : (this.unlockAll || i === this.current) ? 'current' : 'locked'; }
+  state(i) { return this.cleared(i) ? 'beaten' : (this.unlockAll || i === this.current || (this.grandfathered && MODES.some(m=>this.has(i,m)))) ? 'current' : 'locked'; }
   has(i, mode) { return !!(this.done[i] && this.done[i][mode]); }
   /** Can this match be played now? Standard matches and the challenge need the chapter open; a Hard match also needs its standard win. */
-  available(i, mode) { if (!this.done[i] || !MODES.includes(mode) || this.state(i) === 'locked') return false; const need = UNLOCKED_BY[mode]; return this.unlockAll || !need || this.has(i, need); }
+  available(i, mode) { if (!this.done[i] || !MODES.includes(mode)) return false; if (this.grandfathered && this.has(i, mode)) return true; if (!this.unlockAll && i !== this.current && !this.cleared(i)) return false; const need = UNLOCKED_BY[mode]; return this.unlockAll || !need || this.has(i, need); }
   /** What a locked Hard match is waiting for (a mode name), or null. */
-  waitingFor(i, mode) { const need = UNLOCKED_BY[mode]; return !this.unlockAll && need && !this.has(i, need) ? need : null; }
+  waitingFor(i, mode) { const need = UNLOCKED_BY[mode]; return !this.unlockAll && need && !this.has(i, need) && !(this.grandfathered && this.has(i,mode)) ? need : null; }
   /** The earned badges of one chapter, in shelf order. */
   badges(i) { return MODES.map((m) => this.has(i, m)); }
   count(mode) { return this.done.filter((x) => x[mode]).length; }
@@ -65,7 +65,7 @@ export class CampaignProgress {
     if (first) this._save();
     return { first, cleared: !was && this.cleared(i) };
   }
-  reset() { this.done = Array.from({ length: CHAPTER_COUNT }, blank); this.tries.fill(0); this.epilogueSeen = false; this._save(); }
+  reset() { this.done = Array.from({ length: CHAPTER_COUNT }, blank); this.tries.fill(0); this.epilogueSeen = false; this.grandfathered = false; this._save(); }
   markEpilogue() { this.epilogueSeen = true; this._save(); }
-  _save() { try { this.storage && this.storage.setItem(KEY, JSON.stringify({ v: 2, done: this.done, tries: this.tries, epilogueSeen: this.epilogueSeen })); } catch { /* ignore */ } }
+  _save() { try { this.storage && this.storage.setItem(KEY, JSON.stringify({ v: 2, done: this.done, tries: this.tries, epilogueSeen: this.epilogueSeen, grandfathered: this.grandfathered })); } catch { /* ignore */ } }
 }

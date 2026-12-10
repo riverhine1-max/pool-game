@@ -37,7 +37,8 @@ export class HUD {
     const sb = $('shoot-button');
     sb.addEventListener('pointerdown', (e) => { e.preventDefault(); sb.setPointerCapture(e.pointerId); g.chargeStart('button'); });
     sb.addEventListener('pointerup', () => g.chargeEnd());
-    sb.addEventListener('pointercancel', () => g.chargeEnd());
+    sb.addEventListener('pointercancel', () => g.cancelPointer());
+    sb.addEventListener('lostpointercapture', () => { if (g.charging && g.chargeSource === 'button') g.cancelPointer(); });
 
     const pad = $('english-pad');
     let dragging = false;

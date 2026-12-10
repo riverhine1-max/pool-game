@@ -16,7 +16,7 @@ const DEFAULTS = {
   pool: false,
   wave: false,
   wins: [0, 0],          // lifetime: [you, opponent]
-  name1: 'RIVER',
+  name1: 'PLAYER 1',
   name2: 'PLAYER 2',
   raceTo: 3,
   mode: '8ball',

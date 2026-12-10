@@ -1357,33 +1357,3 @@ body.aim3d #english3d { display: flex; }
 #rc-opts button { padding: 11px 16px; border-radius: 8px; border: 1.5px solid rgba(217,177,92,.7); background: rgba(8,6,5,.9); color: #f4ead2; font: 600 clamp(12px, 2vh, 15px)/1.1 inherit; letter-spacing: .16em; cursor: pointer; }
 #rc-opts button:hover, #rc-opts button:focus { background: linear-gradient(180deg, #f3d684, #b98a2e); color: #2a1a05; outline: none; }
 
-/* ---------------------------------------------------------------- The Midnight Rail (hub overlay; labels fade, the scene never does) */
-#mr-screen { pointer-events: none; }
-#mr-screen .menu-col { pointer-events: none; opacity: 0; transition: opacity .5s ease; }
-#mr-screen.on .menu-col { opacity: 1; pointer-events: auto; }
-#mr-screen:not(.on) .menu-col * { pointer-events: none; }
-#mr-screen .menu-item { animation: none; }
-.mr-panel { position: fixed; right: 3vw; top: 8vh; bottom: 8vh; width: min(46vw, 640px); padding: 18px 22px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; border: 1.5px solid rgba(217,177,92,.8); border-radius: 10px; background: linear-gradient(180deg, rgba(30,20,12,.95), rgba(8,6,5,.96)); color: #f4ead2; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
-.mr-panel.hidden { display: none; }
-.mr-panel h2 { margin: 0; font-weight: 500; letter-spacing: .2em; font-size: clamp(16px, 3vh, 24px); color: #f6e3a4; }
-.mrp-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.mrp-card { padding: 0; border: 1.5px solid rgba(217,177,92,.4); border-radius: 6px; background: #0a0705; color: #f4ead2; cursor: pointer; overflow: hidden; text-align: center; }
-.mrp-card.on { border-color: #f6e3a4; box-shadow: 0 0 14px rgba(246,227,164,.5); } .mrp-card.locked { filter: grayscale(1) brightness(.55); }
-.mrp-card img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; } .mrp-card b { display: block; font-size: 11px; letter-spacing: .12em; padding: 4px 2px 0; } .mrp-card em { display: block; font-style: normal; font-size: 9px; letter-spacing: .14em; color: #e6c36a; padding-bottom: 5px; }
-.mrp-info { display: flex; flex-direction: column; gap: 2px; } .mrp-info b { letter-spacing: .1em; } .mrp-info span { font-size: 12px; opacity: .8; letter-spacing: .06em; }
-.mrp-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.mrp-mode, .mrp-go, .mrp-game button, .mrp-chip, .mrp-table button { padding: 9px 10px; border: 1px solid rgba(217,177,92,.7); border-radius: 6px; background: rgba(8,6,5,.9); color: #f4ead2; font: 600 12px/1.15 inherit; letter-spacing: .14em; cursor: pointer; text-align: center; }
-.mrp-mode small { display: block; font-weight: 400; font-size: 9px; letter-spacing: .1em; opacity: .75; margin-top: 3px; } .mrp-mode.done { border-color: #78ff96; }
-.mrp-mode:hover:not(:disabled), .mrp-go:hover, .mrp-game button.on, .mrp-chip.on, .mrp-table button:hover:not(:disabled) { background: linear-gradient(180deg, #f3d684, #b98a2e); color: #2a1a05; }
-.mrp-mode:disabled, .mrp-chip:disabled, .mrp-table button:disabled { opacity: .35; cursor: default; }
-.mrp-game { display: flex; gap: 8px; } .mrp-game button { flex: 1; } .mrp-chips { display: flex; gap: 6px; flex-wrap: wrap; } .mrp-go { padding: 12px; font-size: 14px; }
-.mrp-sp { font-size: 11px; letter-spacing: .16em; } .mrp-sp b { font-size: 24px; color: #f6e3a4; margin-right: 6px; } .mrp-sp small { display: block; opacity: .6; }
-.mrp-scroll { flex: 1; overflow-y: auto; min-height: 0; } .mrp-table { width: 100%; border-collapse: collapse; font-size: 12px; letter-spacing: .06em; } .mrp-table td { padding: 5px 6px; border-bottom: 1px solid rgba(217,177,92,.18); } .mrp-table tr.own td:nth-child(2) { color: #f6e3a4; } .mrp-table small { display: block; opacity: .6; font-size: 9px; }
-.mrp-note { margin: 0; font-size: 11px; letter-spacing: .08em; opacity: .75; line-height: 1.4; }
-@media (max-width: 800px) { .mr-panel { left: 3vw; right: 3vw; width: auto; top: 46vh; bottom: 4vh; } }
-.mrp-wall { display: flex; flex-direction: column; gap: 10px; margin: 6px 0; }
-.mrp-wall-row { display: flex; align-items: center; gap: 8px; }
-.mrp-wall-row b { width: 74px; letter-spacing: .14em; font-size: 12px; color: #f6e3a4; }
-.mrp-wall-row .mrp-chip { min-width: 52px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 6px; }
-.mrp-wall-row .mrp-chip small { font-size: 9px; opacity: .7; letter-spacing: .08em; }
-.mrp-wall-row .mrp-chip:disabled { opacity: .35; cursor: default; }
